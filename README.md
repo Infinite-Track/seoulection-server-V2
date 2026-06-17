@@ -15,7 +15,7 @@ Seoulection is an AI-based K-Beauty curation service that helps overseas consume
 ## Key Features
 
 ### 1. AI 피부 분석 (Skin Analysis)
-- 셀카 1장으로 최대 27가지 피부 특성 자동 분석 (Haut AI)
+- 셀카 1장으로 최대 27가지 피부 특성 자동 분석 (Haut AI or Other API)
 - 피부 타입 / 트러블 여부 / 민감도 기반 개인 피부 프로파일 생성
 
 ### 2. 신뢰도 기반 제품 추천
@@ -65,8 +65,3 @@ Supabase를 활용해 빠르게 배포하고 초기 유저 검증에 집중합�
     └── [Video Summary Service] — YouTube 수집, Gemini 영상 분석
 ```
 
----
-
-## License
-
-This project is licensed under the MIT License.
