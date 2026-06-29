@@ -6,4 +6,4 @@
 ## 테스트 방법
 
 ## 관련 이슈
-Closes #SEO-
+Closes #YTZU-
