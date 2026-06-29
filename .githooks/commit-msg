@@ -1,0 +1,15 @@
+#!/bin/sh
+
+FIRST_LINE=$(head -1 "$1")
+VALID_TYPES="feat|fix|refactor|test|docs|chore"
+
+if ! echo "$FIRST_LINE" | grep -qE "^($VALID_TYPES): .+"; then
+  echo ""
+  echo "커밋 메시지 형식이 올바르지 않습니다."
+  echo ""
+  echo "  형식: {타입}: {제목} [#YTZU-이슈번호]"
+  echo "  예시: feat: 로그인 API 구현 [#YTZU-12]"
+  echo "  타입: feat | fix | refactor | test | docs | chore"
+  echo ""
+  exit 1
+fi
