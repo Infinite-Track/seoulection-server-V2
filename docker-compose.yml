@@ -1,0 +1,46 @@
+# 로컬 개발용 DB 스택 (Postgres + Mongo).
+# 팀원 누구나: docker compose up -d --wait  →  ./gradlew bootRun
+#   --wait: 아래 healthcheck가 통과할 때까지(=DB가 연결 받을 준비될 때까지) 블록.
+#   이거 없이 up -d 직후 bootRun 하면 DB 기동 전이라 connection refused로 첫 부팅이 깨질 수 있음.
+# 실제 이미지 버전은 개발자 로컬에서 띄워 쓰던 것과 동일하게 고정.
+# ⚠️ 로컬 전용 설정. 운영 비밀번호/키는 여기 넣지 말 것(환경변수로).
+
+services:
+  postgres:
+    image: postgres:17
+    container_name: seoulection-pg
+    environment:
+      POSTGRES_DB: seoulection
+      # 로컬 전용: 비번 없이 접속 허용. app의 spring.datasource.password 빈값과 일치.
+      POSTGRES_HOST_AUTH_METHOD: trust
+    ports:
+      - "5432:5432"
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+    healthcheck:
+      # seoulection DB가 연결을 받을 준비가 됐는지 확인.
+      test: ["CMD-SHELL", "pg_isready -U postgres -d seoulection"]
+      interval: 5s
+      timeout: 3s
+      retries: 5
+      start_period: 10s
+
+  mongo:
+    image: mongo:8
+    container_name: seoulection-mongo
+    # 인증 없음 — app의 mongodb://localhost:27017/seoulection(무인증)과 일치.
+    ports:
+      - "27017:27017"
+    volumes:
+      - mongodata:/data/db
+    healthcheck:
+      # mongo:8은 mongosh 내장. ping이 통하면 연결 가능.
+      test: ["CMD", "mongosh", "--quiet", "--eval", "db.adminCommand('ping').ok"]
+      interval: 5s
+      timeout: 3s
+      retries: 5
+      start_period: 10s
+
+volumes:
+  pgdata:
+  mongodata:
