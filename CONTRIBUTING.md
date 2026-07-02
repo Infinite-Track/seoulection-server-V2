@@ -11,6 +11,7 @@ git config core.hooksPath .githooks
 ---
 
 ## 브랜치 네이밍
+브랜치는 Jira Automation으로 생성되며, Jira 이슈 키를 반드시 포함합니다.
 
 ```
 {타입}/{Jira이슈번호}-{설명}
@@ -27,9 +28,9 @@ git config core.hooksPath .githooks
 
 **예시**
 ```
-feat/YTZU-12-로그인-API
-fix/YTZU-34-이메일-중복-체크
-chore/YTZU-5-postgresql-의존성-추가
+feat/SEOUL-12-login-api
+fix/SEOUL-34-email-validation
+chore/SEOUL-5-postgresql
 ```
 
 ---
@@ -46,16 +47,16 @@ chore/YTZU-5-postgresql-의존성-추가
 
 **예시**
 ```
-feat: 로그인 API 구현 [#YTZU-12]
-fix: 이메일 중복 체크 누락 수정 [#YTZU-34]
-refactor: UserService 응답 변환 분리 [#YTZU-20]
-test: AuthController 회원가입 테스트 추가 [#YTZU-15]
-chore: PostgreSQL 의존성 추가 [#YTZU-5]
+feat: 로그인 API 구현 [#SEOUL-12]
+fix: 이메일 중복 체크 누락 수정 [#SEOUL-34]
+refactor: UserService 응답 변환 분리 [#SEOUL-20]
+test: AuthController 회원가입 테스트 추가 [#SEOUL-15]
+chore: PostgreSQL 의존성 추가 [#SEOUL-5]
 ```
 
 **본문이 필요한 경우** — "왜" 변경했는지 한 줄 추가
 ```
-fix: 로그인 실패 시 500 반환 수정 [#YTZU-34]
+fix: 로그인 실패 시 500 반환 수정 [#SEOUL-34]
 
 MethodArgumentNotValidException 핸들러 누락으로 인한 오류
 ```
@@ -67,7 +68,7 @@ MethodArgumentNotValidException 핸들러 누락으로 인한 오류
 - **제목**: 커밋 메시지 형식과 동일
 - **베이스 브랜치**: `main`
 - **머지 조건**: 팀원 1명 이상 승인
-- **머지 방식**: Squash and Merge
+- **머지 방식**: Squash and Merge (Squash merge 커밋 메시지에 [#{Jira이슈번호}] 포함)
 
 **PR 본문 템플릿**
 ```
@@ -78,8 +79,6 @@ MethodArgumentNotValidException 핸들러 누락으로 인한 오류
 
 ## 테스트 방법
 
-## 관련 이슈
-Closes #YTZU-
 ```
 
 ---
@@ -95,25 +94,39 @@ Closes #YTZU-
 | **Task** | 기술 작업 | User 엔티티 설계, PostgreSQL 설정 |
 | **Bug** | 버그 | 로그인 실패 시 500 반환 |
 
-계층 구조: `Epic → Story → Task / Bug`
+계층 구조: `Epic → Story / Task / Bug`
 
-### 이슈 제목 형식
+### 개발 작업 필드
+
+코드 변경이 필요한 Jira 이슈는 아래 필드를 설정합니다.
+
+| 필드 | 값 | 용도 |
+|---|---|---|
+| `Development Required` | `Yes` / `No` | GitHub 브랜치/PR이 필요한 작업인지 구분 |
+| `Repository` | `seoulection-server` 등 | 브랜치를 생성할 GitHub 저장소 |
+| `Work Category` | `feat` / `fix` / `refactor` / `test` / `docs` / `chore` | 브랜치/커밋/PR prefix |
+| `Branch Slug` | 예: `login-api` | 브랜치명에 사용할 짧은 영어 kebab-case 설명 |
+
+#### 필드 입력 규칙
+
+- `Development Required = No`
+   - GitHub 브랜치를 생성하지 않습니다.
+   - `Repository`, `Work Category`, `Branch Slug`는 비워둡니다.
+
+- `Development Required = Yes`
+   - `Repository`를 반드시 선택합니다.
+   - `Branch Slug`를 반드시 입력합니다.
+   - `Task`는 `Work Category`를 반드시 선택합니다.
+   - `Bug`는 `Work Category`를 사용하지 않고 `fix` 브랜치로 생성합니다.
+
+#### 브랜치 자동 생성 규칙
+
+Jira 이슈가 `진행 중`으로 이동되면, Jira Automation이 GitHub 브랜치를 자동 생성합니다.
+
+Task:
 
 ```
-{타입 prefix}: {한 줄 설명}
-```
-
-| Jira 타입 | prefix |
-|---|---|
-| Story | `feat:` |
-| Task | `chore:` / `refactor:` / `test:` |
-| Bug | `fix:` |
-
-**예시**
-```
-feat: 이메일 로그인 API 구현
-fix: 이메일 중복 가입 허용되는 오류
-chore: PostgreSQL 로컬 환경 설정
+{Work Category}/{Jira이슈번호}-{Branch Slug}
 ```
 
 ### 이슈 상태 흐름
@@ -122,13 +135,13 @@ chore: PostgreSQL 로컬 환경 설정
 백로그 → 할 일 → 진행 중 → 리뷰 중 → 완료
 ```
 
-| 상태 | 의미 | GitHub 연동 자동 전환 |
-|---|---|---|
-| 백로그 | 스프린트 미배정 | — |
-| 할 일 | 스프린트 배정됨 | — |
-| 진행 중 | 개발 시작 | 브랜치 생성 (`YTZU-12` 포함) |
-| 리뷰 중 | PR 오픈 | PR 오픈 |
-| 완료 | 머지됨 | PR 머지 |
+| 상태 | 의미 | GitHub 연동 자동 전환           |
+|---|---|---------------------------|
+| 백로그 | 스프린트 미배정 | —                         |
+| 할 일 | 스프린트 배정됨 | —                         |
+| 진행 중 | 개발 시작 | 브랜치 자동 생성 (`SEOUL-12` 포함) |
+| 리뷰 중 | PR 오픈 | PR 오픈                     |
+| 완료 | 머지됨 | PR 머지                     |
 
 ### 스프린트
 
@@ -144,4 +157,4 @@ chore: PostgreSQL 로컬 환경 설정
    - PR 오픈 → 이슈 상태를 `리뷰 중`으로 전환
    - PR 머지 → 이슈 상태를 `완료`로 전환
 
-연동 후 브랜치명(`feat/YTZU-12-...`)과 커밋 메시지(`[#YTZU-12]`)에 이슈 키가 있으면 Jira 이슈에 자동으로 연결됩니다.
+연동 후 브랜치명(`feat/SEOUL-12-...`)과 커밋 메시지(`[#SEOUL-12]`)에 이슈 키가 있으면 Jira 이슈에 자동으로 연결됩니다.

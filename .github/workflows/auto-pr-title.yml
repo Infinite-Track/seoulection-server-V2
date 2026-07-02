@@ -16,7 +16,7 @@ jobs:
           script: |
             const branch = context.payload.pull_request.head.ref;
 
-            // feat/YTZU-12-로그인-API 또는 feat/로그인-API 형식 파싱
+            // feat/SEOUL-12-로그인-API 또는 feat/로그인-API 형식 파싱
             // 이슈키는 프로젝트 무관하게 [대문자]+-[숫자] 형태면 인식 (예: YTZU-12, ABC-3)
             const match = branch.match(/^(\w+)\/(?:([A-Z]+-\d+)-)?(.+)$/);
             if (!match) return;
