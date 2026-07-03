@@ -1,0 +1,63 @@
+package com.seoulection.user.domain.exception;
+
+/**
+ * 인증·계정 관련 도메인 예외.
+ *
+ * <p>{@link com.seoulection.skin.domain.exception.SkinAnalysisException}과 동형 —
+ * 실패 "원인"만 {@link Reason}으로 분류해 들고, HTTP 상태코드 같은 웹 관심사는 모른다.
+ * Reason → HTTP 상태 매핑은 {@link com.seoulection.common.GlobalExceptionHandler}가 담당한다.
+ *
+ * <p>{@code message}는 <b>로그용 내부 상세</b>(예: 어떤 이메일인지, 자격증명 중 무엇이 틀렸는지)다.
+ * 사용자에게는 {@link Reason#userMessage()}만 노출한다 — 특히 로그인 실패는 이메일/비번 중
+ * 무엇이 틀렸는지 사용자에게 구분해 알리지 않는다(계정 열거 공격 방지).
+ *
+ * <p>세션 자체가 없는 "미인증"은 도메인 무관 횡단 관심사라
+ * {@link com.seoulection.common.UnauthenticatedException}가 따로 담당한다(여기 아님).
+ */
+public class AuthException extends RuntimeException {
+
+    /**
+     * 인증/계정 실패 원인. 각 값은 외부 노출용 <b>안정적 에러코드</b>와
+     * <b>사용자 안내 메시지</b>를 직접 들고 있다(한글 문자열 하드코딩 분산 방지).
+     */
+    public enum Reason {
+        /** 로그인 실패(이메일 없음 또는 비밀번호 불일치) — 어느 쪽인지 구분해 노출하지 않는다. → 401 */
+        INVALID_CREDENTIALS("INVALID_CREDENTIALS",
+                "이메일 또는 비밀번호가 올바르지 않습니다."),
+        /** 이미 가입된 이메일로 재가입 시도 — 사전검사 통과 후 동시성으로 뚫린 경우 포함. → 409 */
+        DUPLICATE_EMAIL("DUPLICATE_EMAIL",
+                "이미 사용 중인 이메일입니다.");
+
+        private final String code;
+        private final String userMessage;
+
+        Reason(String code, String userMessage) {
+            this.code = code;
+            this.userMessage = userMessage;
+        }
+
+        public String code() {
+            return code;
+        }
+
+        public String userMessage() {
+            return userMessage;
+        }
+    }
+
+    private final Reason reason;
+
+    public AuthException(Reason reason, String internalDetail) {
+        super(internalDetail);
+        this.reason = reason;
+    }
+
+    public AuthException(Reason reason, String internalDetail, Throwable cause) {
+        super(internalDetail, cause);
+        this.reason = reason;
+    }
+
+    public Reason reason() {
+        return reason;
+    }
+}

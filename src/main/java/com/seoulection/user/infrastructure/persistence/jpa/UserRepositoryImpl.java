@@ -1,0 +1,34 @@
+package com.seoulection.user.infrastructure.persistence.jpa;
+
+import com.seoulection.user.domain.entity.User;
+import com.seoulection.user.domain.repository.UserRepository;
+import lombok.RequiredArgsConstructor;
+import org.springframework.stereotype.Repository;
+
+import java.util.Optional;
+
+/**
+ * 사용자 저장소 포트({@link UserRepository})의 JPA <b>어댑터</b>.
+ * Spring Data 리포지토리에 위임하고, 경계에서 도메인↔영속 엔티티를 변환한다.
+ */
+@Repository
+@RequiredArgsConstructor
+public class UserRepositoryImpl implements UserRepository {
+
+    private final UserJpaRepository jpaRepository;
+
+    @Override
+    public User save(User user) {
+        return jpaRepository.save(UserJpaEntity.fromDomain(user)).toDomain();
+    }
+
+    @Override
+    public Optional<User> findByEmail(String email) {
+        return jpaRepository.findByEmail(email).map(UserJpaEntity::toDomain);
+    }
+
+    @Override
+    public boolean existsByEmail(String email) {
+        return jpaRepository.existsByEmail(email);
+    }
+}

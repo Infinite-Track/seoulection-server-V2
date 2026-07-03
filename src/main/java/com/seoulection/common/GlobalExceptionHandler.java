@@ -1,0 +1,104 @@
+package com.seoulection.common;
+
+import com.seoulection.skin.domain.exception.SkinAnalysisException;
+import com.seoulection.skin.domain.exception.SkinAnalysisException.Reason;
+import com.seoulection.user.domain.exception.AuthException;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
+import org.springframework.http.HttpStatus;
+import org.springframework.http.ResponseEntity;
+import org.springframework.web.bind.MethodArgumentNotValidException;
+import org.springframework.web.bind.annotation.ExceptionHandler;
+import org.springframework.web.bind.annotation.RestControllerAdvice;
+import org.springframework.web.multipart.MaxUploadSizeExceededException;
+import org.springframework.web.multipart.support.MissingServletRequestPartException;
+
+/**
+ * 컨트롤러 전역 예외 처리. 모든 에러를 {@link ApiResponse} 실패 포맷으로 통일한다.
+ */
+@RestControllerAdvice
+public class GlobalExceptionHandler {
+
+    private static final Logger log = LoggerFactory.getLogger(GlobalExceptionHandler.class);
+
+    /**
+     * 피부 분석 실패 → 원인({@link Reason})별로 상태코드를 가른다.
+     * 사용자에겐 {@link Reason#userMessage()}만 노출하고, 내부 상세는 로그로만 남긴다.
+     */
+    @ExceptionHandler(SkinAnalysisException.class)
+    public ResponseEntity<ApiResponse<Void>> handleSkinAnalysis(SkinAnalysisException e) {
+        Reason reason = e.reason();
+        HttpStatus status = switch (reason) {
+            case NO_FACE, BAD_IMAGE -> HttpStatus.BAD_REQUEST;                 // 사용자가 고칠 수 있음
+            case ANALYZER_AUTH, ANALYZER_UNAVAILABLE -> HttpStatus.SERVICE_UNAVAILABLE; // 우리 쪽 문제
+        };
+        // 서버 측 문제(503)는 주의 깊게, 사용자 측 문제(400)는 정보성으로 기록
+        if (status.is5xxServerError()) {
+            log.error("피부 분석 실패 reason={}: {}", reason, e.getMessage(), e);
+        } else {
+            log.info("피부 분석 거절 reason={}: {}", reason, e.getMessage());
+        }
+        return ResponseEntity.status(status)
+                .body(ApiResponse.fail(reason.code(), reason.userMessage()));
+    }
+
+    /** 로그인(세션) 필요한데 인증 정보 없음 → 401 */
+    @ExceptionHandler(UnauthenticatedException.class)
+    public ResponseEntity<ApiResponse<Void>> handleUnauthenticated(UnauthenticatedException e) {
+        return ResponseEntity.status(HttpStatus.UNAUTHORIZED)
+                .body(ApiResponse.fail("UNAUTHENTICATED", e.getMessage()));
+    }
+
+    /**
+     * 인증·계정 실패 → 원인({@link AuthException.Reason})별 상태코드.
+     * 내부 상세(어떤 이메일/무엇이 틀렸는지)는 로그로만 남기고, 사용자에겐 userMessage만 노출.
+     */
+    @ExceptionHandler(AuthException.class)
+    public ResponseEntity<ApiResponse<Void>> handleAuth(AuthException e) {
+        AuthException.Reason reason = e.reason();
+        HttpStatus status = switch (reason) {
+            case INVALID_CREDENTIALS -> HttpStatus.UNAUTHORIZED;   // 401 자격증명 오류
+            case DUPLICATE_EMAIL -> HttpStatus.CONFLICT;           // 409 리소스 충돌
+        };
+        log.info("인증 실패 reason={}: {}", reason, e.getMessage());
+        return ResponseEntity.status(status)
+                .body(ApiResponse.fail(reason.code(), reason.userMessage()));
+    }
+
+    /** 요청 바디 검증 실패(@Valid) → 400. 첫 필드 오류 메시지를 사용자에게 노출. */
+    @ExceptionHandler(MethodArgumentNotValidException.class)
+    public ResponseEntity<ApiResponse<Void>> handleValidation(MethodArgumentNotValidException e) {
+        String msg = e.getBindingResult().getFieldErrors().stream()
+                .findFirst().map(fe -> fe.getDefaultMessage()).orElse("잘못된 입력입니다.");
+        return ResponseEntity.badRequest().body(ApiResponse.fail("INVALID_INPUT", msg));
+    }
+
+    /** 잘못된 입력(이미지 누락, 형식 오류 등) → 400 */
+    @ExceptionHandler(IllegalArgumentException.class)
+    public ResponseEntity<ApiResponse<Void>> handleIllegalArgument(IllegalArgumentException e) {
+        return ResponseEntity.badRequest()
+                .body(ApiResponse.fail("INVALID_INPUT", e.getMessage()));
+    }
+
+    /** 이미지 파트 자체가 누락된 요청 → 400 */
+    @ExceptionHandler(MissingServletRequestPartException.class)
+    public ResponseEntity<ApiResponse<Void>> handleMissingPart(MissingServletRequestPartException e) {
+        return ResponseEntity.badRequest()
+                .body(ApiResponse.fail("INVALID_INPUT", "셀카 이미지를 첨부해 주세요."));
+    }
+
+    /** 업로드 용량 초과 → 413 */
+    @ExceptionHandler(MaxUploadSizeExceededException.class)
+    public ResponseEntity<ApiResponse<Void>> handleMaxSize(MaxUploadSizeExceededException e) {
+        return ResponseEntity.status(HttpStatus.CONTENT_TOO_LARGE) // 구 PAYLOAD_TOO_LARGE (Boot 4/Spring 7에서 개명·deprecated)
+                .body(ApiResponse.fail("FILE_TOO_LARGE", "이미지 용량이 너무 큽니다. (최대 5MB)"));
+    }
+
+    /** 예상치 못한 서버 오류 → 500 */
+    @ExceptionHandler(Exception.class)
+    public ResponseEntity<ApiResponse<Void>> handleUnexpected(Exception e) {
+        log.error("처리되지 않은 예외", e); // 사용자에겐 상세를 숨기되, 서버 로그엔 남긴다
+        return ResponseEntity.status(HttpStatus.INTERNAL_SERVER_ERROR)
+                .body(ApiResponse.fail("INTERNAL_ERROR", "일시적인 오류가 발생했습니다. 잠시 후 다시 시도해 주세요."));
+    }
+}
