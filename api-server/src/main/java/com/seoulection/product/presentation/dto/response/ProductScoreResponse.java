@@ -1,0 +1,50 @@
+package com.seoulection.product.presentation.dto.response;
+
+import com.fasterxml.jackson.annotation.JsonProperty;
+import com.seoulection.product.application.dto.ProductScoreResult;
+
+import java.util.List;
+
+public record ProductScoreResponse(
+        @JsonProperty("product_id")
+        String productId,
+        @JsonProperty("product_name")
+        String productName,
+        String brand,
+        String category,
+        @JsonProperty("final_score")
+        double finalScore,
+        @JsonProperty("match_score")
+        double matchScore,
+        @JsonProperty("cosine_similarity")
+        double cosineSimilarity,
+        @JsonProperty("need_weighted_product_strength")
+        double needWeightedProductStrength,
+        @JsonProperty("skin_type_score")
+        double skinTypeScore,
+        @JsonProperty("risk_penalty")
+        double riskPenalty,
+        boolean filtered,
+        @JsonProperty("filter_reasons")
+        List<String> filterReasons,
+        @JsonProperty("matched_features")
+        List<String> matchedFeatures
+) {
+    public static ProductScoreResponse from(ProductScoreResult result) {
+        return new ProductScoreResponse(
+                result.productId(),
+                result.productName(),
+                result.brand(),
+                result.category(),
+                result.finalScore(),
+                result.matchScore(),
+                result.cosineSimilarity(),
+                result.needWeightedProductStrength(),
+                result.skinTypeScore(),
+                result.riskPenalty(),
+                result.filtered(),
+                result.filterReasons(),
+                result.matchedFeatures()
+        );
+    }
+}
