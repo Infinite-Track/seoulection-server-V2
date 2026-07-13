@@ -7,6 +7,7 @@ import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.context.annotation.Import;
+import org.springframework.data.redis.core.StringRedisTemplate;
 
 import java.time.Duration;
 import java.util.List;
@@ -15,6 +16,7 @@ import java.util.concurrent.Callable;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 import java.util.concurrent.Future;
+import java.util.concurrent.TimeUnit;
 import java.util.stream.IntStream;
 
 import static org.assertj.core.api.Assertions.assertThat;
@@ -28,6 +30,9 @@ class RedisRefreshTokenStoreTest {
 
     @Autowired
     RefreshTokenStore store;
+
+    @Autowired
+    StringRedisTemplate redis;
 
     @Test
     @DisplayName("저장한 토큰은 한 번 소비되고, 두 번째 소비는 빈 값이다 (회전)")
@@ -44,6 +49,37 @@ class RedisRefreshTokenStoreTest {
     @DisplayName("저장되지 않은 토큰은 소비되지 않는다")
     void consume_unknownToken() {
         assertThat(store.consume("never-saved")).isEmpty();
+    }
+
+    @Test
+    @DisplayName("★ 저장 시 TTL이 걸린다 — 안 걸면 리프레시 토큰이 영원히 유효해진다")
+    void save_setsExpiry() {
+        String token = "ttl-" + System.nanoTime();
+        store.save(token, 7L, Duration.ofDays(14));
+
+        Long ttlSeconds = redis.getExpire("refresh:" + token, TimeUnit.SECONDS);
+
+        // -1이면 "TTL 없음"(영구). 그러면 유출된 리프레시 토큰이 회수될 때까지 무한히 살아있다.
+        assertThat(ttlSeconds)
+                .as("리프레시 토큰은 2주 뒤 저장소가 스스로 지워야 한다(정리 배치 없이)")
+                .isNotNull()
+                .isGreaterThan(0)
+                .isLessThanOrEqualTo(Duration.ofDays(14).toSeconds());
+    }
+
+    @Test
+    @DisplayName("★ TTL이 지나 만료된 리프레시 토큰은 거부된다 (= 재로그인 필요)")
+    void expiredToken_isRejected() throws InterruptedException {
+        String token = "expiring-" + System.nanoTime();
+        store.save(token, 7L, Duration.ofSeconds(1)); // 수명을 1초로 줄여 만료를 실제로 재현
+
+        Thread.sleep(1_500); // Redis가 키를 지우기를 기다린다 (consume은 삭제를 동반하므로 미리 확인하지 않는다)
+
+        // 키가 사라지면 '모르는 토큰'과 완전히 같아진다 — 만료·위조·이미 회전됨이 전부
+        // 같은 빈 값이라 사유가 구별되지 않는다(SC-003). 사용자에겐 401 → 재로그인.
+        assertThat(store.consume(token))
+                .as("2주(테스트에선 1초)가 지난 리프레시 토큰은 갱신에 쓸 수 없다")
+                .isEmpty();
     }
 
     @Test

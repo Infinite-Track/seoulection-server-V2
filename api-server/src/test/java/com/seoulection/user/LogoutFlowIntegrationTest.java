@@ -8,6 +8,7 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
 import org.springframework.context.annotation.Import;
+import org.springframework.data.redis.core.StringRedisTemplate;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.MediaType;
 import org.springframework.mock.web.MockMultipartFile;
@@ -36,12 +37,16 @@ class LogoutFlowIntegrationTest {
     @Autowired
     ObjectMapper objectMapper;
 
+    @Autowired
+    StringRedisTemplate redis;
+
+    private String email;
     private String accessToken;
     private String refreshToken;
 
     @BeforeEach
     void login() throws Exception {
-        String email = "logout-%s@b.com".formatted(System.nanoTime());
+        email = "logout-%s@b.com".formatted(System.nanoTime());
         mockMvc.perform(post("/api/v1/auth/signup")
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("""
@@ -107,6 +112,38 @@ class LogoutFlowIntegrationTest {
                         .content("""
                                 {"refreshToken":"%s"}""".formatted(refreshToken)))
                 .andExpect(status().isUnauthorized());
+    }
+
+    @Test
+    @DisplayName("★ 만료된 리프레시로 갱신하면 401 — 사용자는 재로그인해야 한다")
+    void expiredRefreshToken_cannotRefresh() throws Exception {
+        // 저장소에서 리프레시를 지워 '2주 TTL이 지나 Redis가 키를 삭제한' 상태를 만든다.
+        // (실제 만료를 2주 기다릴 수는 없다. 만료 = 키 부재이므로 결과가 동일하다.)
+        redis.delete("refresh:" + refreshToken);
+
+        mockMvc.perform(post("/api/v1/auth/refresh")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {"refreshToken":"%s"}""".formatted(refreshToken)))
+                .andExpect(status().isUnauthorized())
+                .andExpect(jsonPath("$.error.code").value("UNAUTHENTICATED"))
+                .andExpect(jsonPath("$.accessToken").doesNotExist());
+    }
+
+    @Test
+    @DisplayName("리프레시가 만료돼도 로그인은 된다 — 비밀번호로 신원을 다시 증명하는 것이라 무관하다")
+    void expiredRefreshToken_doesNotBlockLogin() throws Exception {
+        redis.delete("refresh:" + refreshToken); // 리프레시 만료 상태
+
+        // 여기서 로그인까지 막으면 사용자가 영영 못 들어온다. 만료는 "다시 로그인하라"는 뜻이지
+        // "이 계정을 잠근다"는 뜻이 아니다.
+        mockMvc.perform(post("/api/v1/auth/login")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {"email":"%s","password":"pw123456"}""".formatted(email)))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.accessToken").isNotEmpty())
+                .andExpect(jsonPath("$.refreshToken").isNotEmpty());
     }
 
     @Test
