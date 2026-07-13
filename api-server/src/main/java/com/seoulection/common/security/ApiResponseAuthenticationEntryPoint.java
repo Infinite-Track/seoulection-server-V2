@@ -39,6 +39,15 @@ public class ApiResponseAuthenticationEntryPoint implements AuthenticationEntryP
         // 상세를 실어 보낸다. 본문만 통일하고 이걸 두면 실패 사유가 헤더로 샌다(SC-003).
         response.setHeader(HttpHeaders.WWW_AUTHENTICATE, "Bearer");
 
+        // 토큰이 틀린 게 아니라 '검증을 못 한' 경우(저장소 장애)는 401이 아니라 503이다.
+        // 401을 주면 클라이언트가 로그인 만료로 오해해 갱신을 시도하고, 그것도 실패해
+        // 사용자를 로그아웃시켜 버린다 — Redis가 잠깐 죽은 것뿐인데 전 사용자가 튕겨나간다.
+        if (Boolean.TRUE.equals(request.getAttribute(JwtAuthenticationFilter.STORE_UNAVAILABLE_ATTRIBUTE))) {
+            errorWriter.write(response, HttpStatus.SERVICE_UNAVAILABLE, "SERVICE_UNAVAILABLE",
+                    "일시적인 오류가 발생했습니다. 잠시 후 다시 시도해 주세요.");
+            return;
+        }
+
         errorWriter.write(response, HttpStatus.UNAUTHORIZED, "UNAUTHENTICATED", MESSAGE);
     }
 }

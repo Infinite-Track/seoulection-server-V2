@@ -135,6 +135,14 @@ public class NimbusTokenIssuer implements TokenIssuer, TokenVerifier {
         }
 
         String tokenId = jwt.getClaimAsString(CLAIM_TOKEN_ID);
+        // jti 없는 토큰은 취소 대상으로 지목할 수 없다 → 블랙리스트를 우회하는 토큰이 된다.
+        // (그런 토큰으로 로그아웃하면 blacklist:null 키가 생겨 다른 토큰까지 오판한다.)
+        // 우리 발급 경로는 항상 jti를 넣으므로 여기 걸리는 토큰은 우리가 만든 게 아니다.
+        if (tokenId == null || tokenId.isBlank()) {
+            log.info("jti 없는 액세스 토큰 — 우리가 발급한 토큰이 아니다");
+            throw new UnauthenticatedException("로그인이 필요합니다.");
+        }
+
         // 서명이 유효해도 로그아웃된 토큰이면 죽은 것이다. 이 조회 1회가 "즉시 강제 로그아웃"의 대가다.
         if (blacklist.isRevoked(tokenId)) {
             log.info("취소된 액세스 토큰 사용 시도: jti={}", tokenId);

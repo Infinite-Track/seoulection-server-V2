@@ -20,6 +20,7 @@ import tools.jackson.databind.ObjectMapper;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.BDDMockito.given;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.multipart;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
@@ -86,6 +87,24 @@ class StoreUnavailableTest {
         assertThat(status)
                 .as("저장소 장애를 '통과'로 처리하면 로그아웃된 토큰이 되살아난다")
                 .isNotEqualTo(200);
+    }
+
+    @Test
+    @DisplayName("★ 저장소가 죽어도 공개 엔드포인트는 동작한다 — 토큰을 달고 불러도 503이 되면 안 된다")
+    void storeDown_publicEndpoint_stillWorks() throws Exception {
+        String accessToken = loginAndGetAccessToken();
+        given(blacklist.isRevoked(any())).willThrow(new RedisConnectionFailureException("redis down"));
+
+        // 프론트 HTTP 인터셉터는 보통 '모든' 요청에 액세스 토큰을 붙인다. 공개 엔드포인트에도 붙는다.
+        // 필터는 경로를 모르므로 토큰이 있으면 무조건 검증을 시도하고, 그때 Redis에 닿는다.
+        // 여기서 필터가 곧바로 503을 쓰고 체인을 끊으면 '공개' 엔드포인트가 통째로 죽는다.
+        int status = mockMvc.perform(get("/api/v1/products/nonexistent")
+                        .header(HttpHeaders.AUTHORIZATION, "Bearer " + accessToken))
+                .andReturn().getResponse().getStatus();
+
+        assertThat(status)
+                .as("공개 엔드포인트는 토큰 검증이 필요 없으므로 저장소 장애와 무관해야 한다")
+                .isNotEqualTo(503);
     }
 
     /** 로그인은 블랙리스트를 건드리지 않으므로 저장소가 죽기 전에 미리 토큰을 받아둔다. */

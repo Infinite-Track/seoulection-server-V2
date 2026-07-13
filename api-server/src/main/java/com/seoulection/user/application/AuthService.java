@@ -8,6 +8,7 @@ import com.seoulection.user.application.dto.result.UserResult;
 import com.seoulection.user.domain.vo.IssuedToken;
 import com.seoulection.user.domain.vo.TokenPair;
 import lombok.RequiredArgsConstructor;
+import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
 
 import java.time.Duration;
@@ -19,6 +20,7 @@ import java.time.Instant;
  * <p><b>자격 검증은 {@link UserService}가 그대로 한다.</b> 이 클래스는 "검증된 사용자에게 토큰을 준다"만
  * 얹는다 — 비밀번호 대조 책임을 여기로 옮기면 UserService가 하는 일이 모호해진다.
  */
+@Slf4j
 @Service
 @RequiredArgsConstructor
 public class AuthService {
@@ -57,7 +59,15 @@ public class AuthService {
      * <p><b>멱등하다</b>(FR-017): 이미 없는 리프레시를 지우거나 이미 죽은 액세스를 다시 죽여도 예외가 아니다.
      */
     public void logout(AuthenticatedUser user, String refreshToken) {
-        refreshTokenStore.consume(refreshToken); // 없으면 그만 — 반환값을 보지 않는다(멱등)
+        refreshTokenStore.consume(refreshToken)
+                // 소유자 불일치는 거부하지 않는다 — 새 공격면이 아니다(남의 리프레시 토큰 32바이트를
+                // 이미 알고 있다면 그냥 갱신해 계정을 쓰면 되지, 굳이 지울 이유가 없다).
+                // 다만 정상 클라이언트에선 일어날 수 없는 일이라 탈취 신호로 보고 로그를 남긴다.
+                .filter(owner -> !owner.equals(user.userId()))
+                .ifPresent(owner -> log.warn(
+                        "로그아웃 요청의 리프레시 토큰 소유자가 액세스 토큰 주체와 다르다: refreshOwner={}, accessSubject={}",
+                        owner, user.userId()));
+
         accessTokenBlacklist.revoke(user.tokenId(), user.expiresAt());
     }
 

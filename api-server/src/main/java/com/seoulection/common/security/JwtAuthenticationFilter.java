@@ -36,8 +36,14 @@ public class JwtAuthenticationFilter extends OncePerRequestFilter {
 
     private static final String BEARER_PREFIX = "Bearer ";
 
+    /**
+     * "토큰 저장소에 닿지 못해 검증을 마치지 못했다"는 표시.
+     * {@link ApiResponseAuthenticationEntryPoint}가 이걸 보고 401 대신 503을 낸다.
+     */
+    static final String STORE_UNAVAILABLE_ATTRIBUTE =
+            JwtAuthenticationFilter.class.getName() + ".STORE_UNAVAILABLE";
+
     private final TokenVerifier tokenVerifier;
-    private final ApiResponseErrorWriter errorWriter;
 
     @Override
     protected void doFilterInternal(HttpServletRequest request, HttpServletResponse response,
@@ -53,16 +59,18 @@ public class JwtAuthenticationFilter extends OncePerRequestFilter {
                 SecurityContextHolder.clearContext();
             } catch (DataAccessException e) {
                 // 토큰 저장소(Redis)에 닿지 못했다 → 취소 여부를 확인할 수 없다.
-                // 확인 불가를 '통과'로 처리하지 않는다(fail-closed): 여기서 요청을 끊는다.
                 //
-                // ⚠️ 401이 아니라 503이다. 401을 주면 클라이언트가 "로그인 만료"로 오해해 갱신을 시도하고,
-                // 그것도 실패해 결국 사용자를 로그아웃시켜 버린다 — Redis가 잠깐 죽은 것뿐인데
-                // 전 사용자가 튕겨나가는 건 과잉 피해다. 503은 "서버 문제, 재시도하라"는 정직한 신호다.
-                log.error("토큰 저장소 접근 실패 — 인증을 거부한다(fail-closed)", e);
+                // ⚠️ 여기서 곧바로 503을 쓰고 체인을 끊으면 안 된다. 이 필터는 <b>경로를 보지 않으므로</b>
+                // 공개 엔드포인트(상품 조회 등)까지 막아버린다 — 프론트가 모든 요청에 토큰을 붙이는 건
+                // 표준 관행이라 실제로 재현된다. 인증이 필요한 요청인지 아닌지는 authorizeHttpRequests가 안다.
+                //
+                // 그래서 '확인 실패'라는 사실만 요청에 표시해 두고 체인을 잇는다:
+                //   - 공개 엔드포인트 → 인증이 필요 없으니 그대로 통과(200).
+                //   - 보호 엔드포인트 → EntryPoint가 발동하고, 이 표시를 보고 401 대신 503을 낸다.
+                // 결과적으로 보호 기능만 fail-closed가 된다(FR-020).
+                log.error("토큰 저장소 접근 실패 — 보호 엔드포인트는 거부된다(fail-closed)", e);
                 SecurityContextHolder.clearContext();
-                errorWriter.write(response, HttpStatus.SERVICE_UNAVAILABLE, "SERVICE_UNAVAILABLE",
-                        "일시적인 오류가 발생했습니다. 잠시 후 다시 시도해 주세요.");
-                return; // 체인을 잇지 않는다
+                request.setAttribute(STORE_UNAVAILABLE_ATTRIBUTE, Boolean.TRUE);
             }
         }
         filterChain.doFilter(request, response);

@@ -8,6 +8,7 @@ import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.dao.QueryTimeoutException;
 import org.springframework.data.redis.RedisConnectionFailureException;
+import org.springframework.data.redis.RedisSystemException;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.MethodArgumentNotValidException;
@@ -126,7 +127,7 @@ public class GlobalExceptionHandler {
      * <p>이건 컨트롤러 구역(로그인·갱신)용이다. 보호 엔드포인트는 저장소 조회가 <b>필터 안</b>에서
      * 일어나 여기 닿지 못하므로, {@code JwtAuthenticationFilter}가 같은 응답을 직접 쓴다.
      */
-    @ExceptionHandler({RedisConnectionFailureException.class, QueryTimeoutException.class})
+    @ExceptionHandler({RedisConnectionFailureException.class, RedisSystemException.class, QueryTimeoutException.class})
     public ResponseEntity<ApiResponse<Void>> handleStoreUnavailable(RuntimeException e) {
         log.error("토큰 저장소 접근 실패", e); // 내부 상세(주소·스택)는 로그로만
         return ResponseEntity.status(HttpStatus.SERVICE_UNAVAILABLE)
