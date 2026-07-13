@@ -1,6 +1,8 @@
 package com.seoulection.user.presentation;
 
+import com.seoulection.common.UnauthenticatedException;
 import com.seoulection.common.security.ApiResponseAuthenticationEntryPoint;
+import com.seoulection.common.security.ApiResponseErrorWriter;
 import com.seoulection.common.security.JwtAuthenticationFilter;
 import com.seoulection.common.security.SecurityConfig;
 import com.seoulection.common.security.TokenVerifier;
@@ -44,7 +46,8 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
  * (likely-mistakes #11 / .dev/learnings/boot4-security-slice-silent-pass.md)
  */
 @WebMvcTest(AuthController.class)
-@Import({SecurityConfig.class, JwtAuthenticationFilter.class, ApiResponseAuthenticationEntryPoint.class})
+@Import({SecurityConfig.class, JwtAuthenticationFilter.class,
+        ApiResponseAuthenticationEntryPoint.class, ApiResponseErrorWriter.class})
 @ImportAutoConfiguration({SecurityAutoConfiguration.class, SecurityFilterAutoConfiguration.class})
 class AuthControllerTest {
 
@@ -145,6 +148,37 @@ class AuthControllerTest {
                 .andExpect(status().isUnauthorized())
                 .andExpect(jsonPath("$.success").value(false))
                 .andExpect(jsonPath("$.error.code").value("INVALID_CREDENTIALS"))
+                .andExpect(jsonPath("$.accessToken").doesNotExist());
+    }
+
+    @Test
+    @DisplayName("갱신은 토큰 없이 호출 가능하고(공개), 새 액세스 + 새 리프레시를 돌려준다 (회전)")
+    void refresh_rotatesBothTokens() throws Exception {
+        Instant expiresAt = Instant.now().plus(30, ChronoUnit.MINUTES);
+        given(authService.refresh(any())).willReturn(new TokenPair(
+                new IssuedToken("new-access", expiresAt),
+                new IssuedToken("new-refresh", expiresAt.plus(14, ChronoUnit.DAYS))));
+
+        mockMvc.perform(post("/api/v1/auth/refresh")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"refreshToken\":\"old-refresh\"}"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.accessToken").value("new-access"))
+                // 리프레시도 함께 교체된다 — 이전 것은 죽었으므로 클라이언트가 반드시 갈아끼워야 한다.
+                .andExpect(jsonPath("$.refreshToken").value("new-refresh"));
+    }
+
+    @Test
+    @DisplayName("이미 쓴/위조된/만료된 리프레시는 전부 같은 401 (사유를 구분하지 않는다)")
+    void refresh_invalidToken_returns401() throws Exception {
+        given(authService.refresh(any()))
+                .willThrow(new UnauthenticatedException("로그인이 필요합니다."));
+
+        mockMvc.perform(post("/api/v1/auth/refresh")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"refreshToken\":\"already-rotated\"}"))
+                .andExpect(status().isUnauthorized())
+                .andExpect(jsonPath("$.error.code").value("UNAUTHENTICATED"))
                 .andExpect(jsonPath("$.accessToken").doesNotExist());
     }
 }

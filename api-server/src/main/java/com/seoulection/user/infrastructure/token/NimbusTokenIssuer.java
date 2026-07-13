@@ -4,6 +4,7 @@ import com.nimbusds.jose.jwk.source.ImmutableSecret;
 import com.seoulection.common.UnauthenticatedException;
 import com.seoulection.common.security.AuthenticatedUser;
 import com.seoulection.common.security.TokenVerifier;
+import com.seoulection.user.application.AccessTokenBlacklist;
 import com.seoulection.user.application.TokenIssuer;
 import com.seoulection.user.domain.vo.IssuedToken;
 import com.seoulection.user.domain.vo.TokenPair;
@@ -55,12 +56,15 @@ public class NimbusTokenIssuer implements TokenIssuer, TokenVerifier {
     private final JwtDecoder decoder;
     private final Duration accessTokenTtl;
     private final Duration refreshTokenTtl;
+    private final AccessTokenBlacklist blacklist;
     private final SecureRandom random = new SecureRandom();
 
     public NimbusTokenIssuer(
             @Value("${jwt.secret}") String secret,
             @Value("${jwt.access-token-ttl}") Duration accessTokenTtl,
-            @Value("${jwt.refresh-token-ttl}") Duration refreshTokenTtl) {
+            @Value("${jwt.refresh-token-ttl}") Duration refreshTokenTtl,
+            AccessTokenBlacklist blacklist) {
+        this.blacklist = blacklist;
         // ⚠️ Nimbus는 짧은 키를 생성 시점에 거부하지 않는다(테스트로 확인함 — 조용히 만들어진다).
         // 따라서 길이 검증을 여기서 직접 한다. 짧은 키로 기동하면 서명 강도가 HS256 요구에 못 미친 채
         // "잘 도는 것처럼" 보이므로, 기동 자체를 실패시킨다(FR-019).
@@ -116,20 +120,31 @@ public class NimbusTokenIssuer implements TokenIssuer, TokenVerifier {
     /**
      * {@inheritDoc}
      *
-     * <p>서명·만료 검증은 {@link JwtDecoder}가 한다. <b>취소(블랙리스트) 확인은 아직 없다</b> —
-     * Phase 4(US4)에서 이 자리에 추가된다.
+     * <p>서명·만료는 {@link JwtDecoder}가, <b>취소 여부는 블랙리스트</b>가 판정한다.
+     * 세 검사 중 무엇이 실패하든 <b>같은 예외</b>를 던진다 — 사유를 구분해 알려주면 공격자에게
+     * "이 토큰은 서명은 맞는데 로그아웃됐다" 같은 정보를 준다(FR-004/SC-003).
      */
     @Override
     public AuthenticatedUser verify(String token) {
+        Jwt jwt;
         try {
-            Jwt jwt = decoder.decode(token); // 서명 불일치·만료·형식 오류 모두 JwtException
-            return new AuthenticatedUser(
-                    Long.valueOf(jwt.getSubject()),
-                    jwt.getClaimAsString(CLAIM_TOKEN_ID));
-        } catch (JwtException | NumberFormatException e) {
-            // 실패 사유(서명/만료/형식)를 구분해 알려주면 공격자에게 정보를 준다 → 로그에만 남기고
-            // 사용자에겐 구분 없는 단일 예외를 던진다(FR-004/SC-003).
+            jwt = decoder.decode(token); // 서명 불일치·만료·형식 오류 모두 JwtException
+        } catch (JwtException e) {
             log.info("액세스 토큰 검증 실패: {}", e.getMessage());
+            throw new UnauthenticatedException("로그인이 필요합니다.");
+        }
+
+        String tokenId = jwt.getClaimAsString(CLAIM_TOKEN_ID);
+        // 서명이 유효해도 로그아웃된 토큰이면 죽은 것이다. 이 조회 1회가 "즉시 강제 로그아웃"의 대가다.
+        if (blacklist.isRevoked(tokenId)) {
+            log.info("취소된 액세스 토큰 사용 시도: jti={}", tokenId);
+            throw new UnauthenticatedException("로그인이 필요합니다.");
+        }
+
+        try {
+            return new AuthenticatedUser(Long.valueOf(jwt.getSubject()), tokenId, jwt.getExpiresAt());
+        } catch (NumberFormatException e) {
+            log.info("액세스 토큰의 subject가 사용자 PK가 아님: {}", jwt.getSubject());
             throw new UnauthenticatedException("로그인이 필요합니다.");
         }
     }

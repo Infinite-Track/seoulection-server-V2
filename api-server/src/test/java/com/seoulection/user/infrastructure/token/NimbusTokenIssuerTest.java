@@ -3,6 +3,7 @@ package com.seoulection.user.infrastructure.token;
 import com.nimbusds.jose.jwk.source.ImmutableSecret;
 import com.seoulection.common.UnauthenticatedException;
 import com.seoulection.common.security.AuthenticatedUser;
+import com.seoulection.user.application.AccessTokenBlacklist;
 import com.seoulection.user.domain.vo.TokenPair;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
@@ -18,6 +19,8 @@ import javax.crypto.spec.SecretKeySpec;
 import java.nio.charset.StandardCharsets;
 import java.time.Duration;
 import java.time.Instant;
+import java.util.HashSet;
+import java.util.Set;
 import java.util.UUID;
 
 import static org.assertj.core.api.Assertions.assertThat;
@@ -32,7 +35,28 @@ class NimbusTokenIssuerTest {
     private static final Duration ACCESS_TTL = Duration.ofMinutes(30);
     private static final Duration REFRESH_TTL = Duration.ofDays(14);
 
-    private final NimbusTokenIssuer issuer = new NimbusTokenIssuer(SECRET, ACCESS_TTL, REFRESH_TTL);
+    /** 취소 여부만 기억하는 인메모리 블랙리스트. 외부 의존이 없으니 모킹하지 않고 실제 구현을 쓴다. */
+    private final InMemoryBlacklist blacklist = new InMemoryBlacklist();
+
+    private final NimbusTokenIssuer issuer = newIssuer(SECRET, ACCESS_TTL, REFRESH_TTL);
+
+    private NimbusTokenIssuer newIssuer(String secret, Duration accessTtl, Duration refreshTtl) {
+        return new NimbusTokenIssuer(secret, accessTtl, refreshTtl, blacklist);
+    }
+
+    static class InMemoryBlacklist implements AccessTokenBlacklist {
+        private final Set<String> revoked = new HashSet<>();
+
+        @Override
+        public void revoke(String tokenId, Instant expiresAt) {
+            revoked.add(tokenId);
+        }
+
+        @Override
+        public boolean isRevoked(String tokenId) {
+            return revoked.contains(tokenId);
+        }
+    }
 
     @Test
     @DisplayName("발급한 액세스 토큰은 검증을 통과하고 사용자 PK와 토큰 식별자를 복원한다")
@@ -70,7 +94,7 @@ class NimbusTokenIssuerTest {
     @Test
     @DisplayName("서명이 다른(위조된) 토큰은 거부된다")
     void forgedToken_rejected() {
-        NimbusTokenIssuer attacker = new NimbusTokenIssuer(
+        NimbusTokenIssuer attacker = newIssuer(
                 "attacker-secret-key-different-but-long-enough!", ACCESS_TTL, REFRESH_TTL);
         String forged = attacker.issue(1L).accessToken().value();
 
@@ -98,10 +122,23 @@ class NimbusTokenIssuerTest {
     }
 
     @Test
+    @DisplayName("취소된(로그아웃된) 토큰은 서명이 유효해도 거부된다 — 위조와 구별되지 않는다")
+    void revokedToken_rejected() {
+        TokenPair tokens = issuer.issue(1L);
+        AuthenticatedUser user = issuer.verify(tokens.accessToken().value()); // 아직 유효
+
+        blacklist.revoke(user.tokenId(), user.expiresAt());
+
+        assertThatThrownBy(() -> issuer.verify(tokens.accessToken().value()))
+                .isInstanceOf(UnauthenticatedException.class)
+                .hasMessage("로그인이 필요합니다."); // 위조·만료와 동일한 메시지
+    }
+
+    @Test
     @DisplayName("시크릿이 32바이트 미만이면 생성 자체가 실패한다 (서명이 무력한 채로 기동 금지)")
     void shortSecret_failsFast() {
         // Nimbus 자체는 짧은 키를 거부하지 않는다 → NimbusTokenIssuer가 직접 막는다(FR-019).
-        assertThatThrownBy(() -> new NimbusTokenIssuer("too-short", ACCESS_TTL, REFRESH_TTL))
+        assertThatThrownBy(() -> newIssuer("too-short", ACCESS_TTL, REFRESH_TTL))
                 .isInstanceOf(IllegalStateException.class)
                 .hasMessageContaining("32바이트");
     }

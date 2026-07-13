@@ -1,5 +1,7 @@
 package com.seoulection.common.security;
 
+import java.time.Instant;
+
 /**
  * 검증된 토큰에서 복원된 <b>"지금 이 요청을 보낸 사용자"</b>.
  *
@@ -15,9 +17,11 @@ package com.seoulection.common.security;
  *
  * <p><b>담지 않는 것:</b> 이메일·닉네임·비밀번호. 요청 처리에 필요 없는 정보를 SecurityContext에 실어 나르지 않는다.
  *
- * @param userId  사용자 PK
- * @param tokenId 이 요청에 쓰인 액세스 토큰의 {@code jti}.
- *                로그아웃 시 <b>어느 토큰을 블랙리스트에 올릴지 지목</b>하기 위해 필요하다.
+ * @param userId    사용자 PK
+ * @param tokenId   이 요청에 쓰인 액세스 토큰의 {@code jti}.
+ *                  로그아웃 시 <b>어느 토큰을 블랙리스트에 올릴지 지목</b>하기 위해 필요하다.
+ * @param expiresAt 이 토큰의 만료 시각. 블랙리스트 항목의 TTL을 <b>정확히 남은 수명만큼</b>만 잡기 위해 필요하다
+ *                  — 그래야 어차피 만료로 죽을 토큰의 기록이 저장소에 영원히 쌓이지 않는다(SC-008).
  */
-public record AuthenticatedUser(Long userId, String tokenId) {
+public record AuthenticatedUser(Long userId, String tokenId, Instant expiresAt) {
 }

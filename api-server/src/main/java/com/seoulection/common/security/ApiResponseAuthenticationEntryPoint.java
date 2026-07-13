@@ -1,15 +1,13 @@
 package com.seoulection.common.security;
 
-import com.seoulection.common.ApiResponse;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
+import lombok.RequiredArgsConstructor;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpStatus;
-import org.springframework.http.MediaType;
 import org.springframework.security.core.AuthenticationException;
 import org.springframework.security.web.AuthenticationEntryPoint;
 import org.springframework.stereotype.Component;
-import tools.jackson.databind.ObjectMapper;
 
 import java.io.IOException;
 
@@ -23,20 +21,16 @@ import java.io.IOException;
  * (상태코드만 단언하는 테스트는 이 깨짐을 못 잡는다.)
  *
  * <p>따라서 이 클래스는 {@code GlobalExceptionHandler.handleUnauthenticated()}와
- * <b>똑같은 본문</b>을 내야 한다. 401을 만드는 곳이 두 군데가 됐으므로, 둘이 어긋나면
- * 클라이언트 입장에선 "같은 401인데 어떨 땐 파싱되고 어떨 땐 안 되는" API가 된다.
+ * <b>똑같은 본문</b>을 내야 한다.
  */
 @Component
+@RequiredArgsConstructor
 public class ApiResponseAuthenticationEntryPoint implements AuthenticationEntryPoint {
 
     /** 실패 사유(서명 불일치/만료/취소/형식 오류)를 구분하지 않는 단일 메시지. FR-004/SC-003. */
     private static final String MESSAGE = "로그인이 필요합니다.";
 
-    private final ObjectMapper objectMapper; // Jackson 3 — tools.jackson.* (com.fasterxml가 아니다)
-
-    public ApiResponseAuthenticationEntryPoint(ObjectMapper objectMapper) {
-        this.objectMapper = objectMapper;
-    }
+    private final ApiResponseErrorWriter errorWriter;
 
     @Override
     public void commence(HttpServletRequest request, HttpServletResponse response,
@@ -45,10 +39,6 @@ public class ApiResponseAuthenticationEntryPoint implements AuthenticationEntryP
         // 상세를 실어 보낸다. 본문만 통일하고 이걸 두면 실패 사유가 헤더로 샌다(SC-003).
         response.setHeader(HttpHeaders.WWW_AUTHENTICATE, "Bearer");
 
-        response.setStatus(HttpStatus.UNAUTHORIZED.value());
-        response.setContentType(MediaType.APPLICATION_JSON_VALUE);
-        response.setCharacterEncoding("UTF-8");
-        objectMapper.writeValue(response.getOutputStream(),
-                ApiResponse.fail("UNAUTHENTICATED", MESSAGE));
+        errorWriter.write(response, HttpStatus.UNAUTHORIZED, "UNAUTHENTICATED", MESSAGE);
     }
 }

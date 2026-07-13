@@ -1,20 +1,27 @@
 package com.seoulection.user.presentation;
 
 import com.seoulection.common.ApiResponse;
+import com.seoulection.common.security.AuthenticatedUser;
 import com.seoulection.user.application.AuthService;
 import com.seoulection.user.application.UserService;
 import com.seoulection.user.application.dto.command.LoginCommand;
 import com.seoulection.user.application.dto.command.SignUpCommand;
 import com.seoulection.user.application.dto.result.UserResult;
 import com.seoulection.user.presentation.dto.request.LoginRequest;
+import com.seoulection.user.presentation.dto.request.LogoutRequest;
+import com.seoulection.user.presentation.dto.request.RefreshRequest;
 import com.seoulection.user.presentation.dto.request.SignUpRequest;
 import com.seoulection.user.presentation.dto.response.LoginResponse;
+import com.seoulection.user.presentation.dto.response.TokenResponse;
 import com.seoulection.user.presentation.dto.response.UserResponse;
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
+import org.springframework.http.HttpStatus;
+import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.ResponseStatus;
 import org.springframework.web.bind.annotation.RestController;
 
 @RestController
@@ -41,5 +48,29 @@ public class AuthController {
     public LoginResponse login(@Valid @RequestBody LoginRequest request) {
         return ApiResponse.bare(LoginResponse.from(
                 authService.login(new LoginCommand(request.email(), request.password()))));
+    }
+
+    /**
+     * 액세스 토큰 갱신 — 리프레시 토큰을 새 토큰 쌍으로 교환한다(회전).
+     *
+     * <p><b>공개 엔드포인트다.</b> 액세스 토큰이 만료된 상태에서 부르는 것이므로 인증을 요구할 수 없다.
+     * 인증은 리프레시 토큰이 저장소에 있는가로 대신한다.
+     */
+    @PostMapping("/refresh")
+    public TokenResponse refresh(@Valid @RequestBody RefreshRequest request) {
+        return ApiResponse.bare(TokenResponse.from(authService.refresh(request.refreshToken())));
+    }
+
+    /**
+     * 로그아웃 — 리프레시를 지우고 이 요청에 쓰인 액세스 토큰을 즉시 무효화한다.
+     *
+     * <p><b>보호 엔드포인트다.</b> 블랙리스트에 올릴 대상이 {@code Authorization} 헤더로 온 바로 그 토큰이므로,
+     * 인증을 통과해야만 "어느 토큰을 죽일지" 알 수 있다.
+     */
+    @PostMapping("/logout")
+    @ResponseStatus(HttpStatus.NO_CONTENT)
+    public void logout(@Valid @RequestBody LogoutRequest request,
+                       @AuthenticationPrincipal AuthenticatedUser user) {
+        authService.logout(user, request.refreshToken());
     }
 }

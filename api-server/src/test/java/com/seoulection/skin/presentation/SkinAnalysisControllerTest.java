@@ -2,6 +2,7 @@ package com.seoulection.skin.presentation;
 
 import com.seoulection.common.UnauthenticatedException;
 import com.seoulection.common.security.ApiResponseAuthenticationEntryPoint;
+import com.seoulection.common.security.ApiResponseErrorWriter;
 import com.seoulection.common.security.AuthenticatedUser;
 import com.seoulection.common.security.JwtAuthenticationFilter;
 import com.seoulection.common.security.SecurityConfig;
@@ -43,7 +44,8 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
  */
 @WebMvcTest(SkinAnalysisController.class)
 @Import({SkinAnalysisService.class, MockSkinAnalyzer.class,
-        SecurityConfig.class, JwtAuthenticationFilter.class, ApiResponseAuthenticationEntryPoint.class})
+        SecurityConfig.class, JwtAuthenticationFilter.class,
+        ApiResponseAuthenticationEntryPoint.class, ApiResponseErrorWriter.class})
 @ImportAutoConfiguration({SecurityAutoConfiguration.class, SecurityFilterAutoConfiguration.class})
 class SkinAnalysisControllerTest {
 
@@ -64,7 +66,8 @@ class SkinAnalysisControllerTest {
 
     @BeforeEach
     void setUp() {
-        when(tokenVerifier.verify(VALID_TOKEN)).thenReturn(new AuthenticatedUser(1L, "token-id-1"));
+        when(tokenVerifier.verify(VALID_TOKEN)).thenReturn(
+                new AuthenticatedUser(1L, "token-id-1", java.time.Instant.now().plusSeconds(1800)));
         // 그 외 어떤 토큰이든(위조·만료·취소) 검증 실패 — 사유를 구분하지 않는다.
         when(tokenVerifier.verify(org.mockito.ArgumentMatchers.argThat(t -> !VALID_TOKEN.equals(t))))
                 .thenThrow(new UnauthenticatedException("로그인이 필요합니다."));
