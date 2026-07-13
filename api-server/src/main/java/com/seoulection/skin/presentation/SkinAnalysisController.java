@@ -1,12 +1,12 @@
 package com.seoulection.skin.presentation;
 
 import com.seoulection.common.ApiResponse;
-import com.seoulection.common.UnauthenticatedException;
+import com.seoulection.common.security.AuthenticatedUser;
 import com.seoulection.skin.application.SkinAnalysisService;
 import com.seoulection.skin.application.dto.result.SkinAnalysisReportResult;
-import jakarta.servlet.http.HttpSession;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.MediaType;
+import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
@@ -30,22 +30,17 @@ public class SkinAnalysisController {
 
     private final SkinAnalysisService skinAnalysisService;
 
+    /**
+     * 인증은 이미 Security 필터에서 끝났다 — 여기 도달했다는 것 자체가 유효한 토큰을 가졌다는 뜻이다.
+     * 따라서 입력 검증보다 인증이 먼저라는 순서(FR-009)도 필터체인이 구조적으로 보장한다.
+     */
     @PostMapping(value = "/analyze", consumes = MediaType.MULTIPART_FORM_DATA_VALUE)
-    public SkinAnalysisReportResult analyze(@RequestParam("image") MultipartFile image, HttpSession session) {
-        Long userId = currentUserId(session); // 입력 처리 전에 인증부터 — 미로그인은 401
+    public SkinAnalysisReportResult analyze(@RequestParam("image") MultipartFile image,
+                                            @AuthenticationPrincipal AuthenticatedUser user) {
         validateImage(image);
 
         byte[] imageData = readBytes(image);
-        return ApiResponse.bare(skinAnalysisService.analyze(imageData, userId));
-    }
-
-    /** 로그인 시 세션에 담긴 사용자 PK. 없으면 401(분석은 로그인 필수). */
-    private Long currentUserId(HttpSession session) {
-        Object userId = session.getAttribute("userId");
-        if (userId == null) {
-            throw new UnauthenticatedException("로그인이 필요합니다.");
-        }
-        return (Long) userId;
+        return ApiResponse.bare(skinAnalysisService.analyze(imageData, user.userId()));
     }
 
     private void validateImage(MultipartFile image) {

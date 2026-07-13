@@ -1,0 +1,136 @@
+package com.seoulection.user.infrastructure.token;
+
+import com.nimbusds.jose.jwk.source.ImmutableSecret;
+import com.seoulection.common.UnauthenticatedException;
+import com.seoulection.common.security.AuthenticatedUser;
+import com.seoulection.common.security.TokenVerifier;
+import com.seoulection.user.application.TokenIssuer;
+import com.seoulection.user.domain.vo.IssuedToken;
+import com.seoulection.user.domain.vo.TokenPair;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
+import org.springframework.beans.factory.annotation.Value;
+import org.springframework.security.oauth2.jose.jws.MacAlgorithm;
+import org.springframework.security.oauth2.jwt.JwsHeader;
+import org.springframework.security.oauth2.jwt.Jwt;
+import org.springframework.security.oauth2.jwt.JwtClaimsSet;
+import org.springframework.security.oauth2.jwt.JwtDecoder;
+import org.springframework.security.oauth2.jwt.JwtEncoder;
+import org.springframework.security.oauth2.jwt.JwtEncoderParameters;
+import org.springframework.security.oauth2.jwt.JwtException;
+import org.springframework.security.oauth2.jwt.NimbusJwtDecoder;
+import org.springframework.security.oauth2.jwt.NimbusJwtEncoder;
+import org.springframework.stereotype.Component;
+
+import javax.crypto.SecretKey;
+import javax.crypto.spec.SecretKeySpec;
+import java.nio.charset.StandardCharsets;
+import java.security.SecureRandom;
+import java.time.Duration;
+import java.time.Instant;
+import java.util.Base64;
+import java.util.UUID;
+
+/**
+ * JWT 발급·검증 어댑터 — {@link TokenIssuer}(발급)와 {@link TokenVerifier}(검증)를 함께 구현한다.
+ *
+ * <p><b>왜 jjwt가 아니라 Nimbus인가:</b> {@code io.jsonwebtoken:jjwt-jackson}은 Jackson 2를 전이 의존으로
+ * 끌고 온다. 이 프로젝트는 Jackson 3({@code tools.jackson.*})이라, 넣는 순간 클래스패스에 둘이 공존하고
+ * 없어야 할 {@code com.fasterxml.jackson.databind.ObjectMapper}가 잡히기 시작한다.
+ * Spring Security가 이미 Nimbus 기반 {@link JwtEncoder}/{@link JwtDecoder}를 제공하므로 그걸 쓴다.
+ * (근거: specs/002-jwt-auth/research.md R1)
+ */
+@Component
+public class NimbusTokenIssuer implements TokenIssuer, TokenVerifier {
+
+    private static final Logger log = LoggerFactory.getLogger(NimbusTokenIssuer.class);
+
+    /** 블랙리스트로 개별 토큰을 지목하기 위한 클레임. 이게 없으면 "이 토큰만" 죽일 수 없다. */
+    private static final String CLAIM_TOKEN_ID = "jti";
+
+    /** HS256 서명에 필요한 최소 키 길이(256비트 = 32바이트). 미달이면 서명 강도가 알고리즘 요구에 못 미친다. */
+    private static final int MIN_SECRET_BYTES = 32;
+
+    private final JwtEncoder encoder;
+    private final JwtDecoder decoder;
+    private final Duration accessTokenTtl;
+    private final Duration refreshTokenTtl;
+    private final SecureRandom random = new SecureRandom();
+
+    public NimbusTokenIssuer(
+            @Value("${jwt.secret}") String secret,
+            @Value("${jwt.access-token-ttl}") Duration accessTokenTtl,
+            @Value("${jwt.refresh-token-ttl}") Duration refreshTokenTtl) {
+        // ⚠️ Nimbus는 짧은 키를 생성 시점에 거부하지 않는다(테스트로 확인함 — 조용히 만들어진다).
+        // 따라서 길이 검증을 여기서 직접 한다. 짧은 키로 기동하면 서명 강도가 HS256 요구에 못 미친 채
+        // "잘 도는 것처럼" 보이므로, 기동 자체를 실패시킨다(FR-019).
+        byte[] secretBytes = secret.getBytes(StandardCharsets.UTF_8);
+        if (secretBytes.length < MIN_SECRET_BYTES) {
+            throw new IllegalStateException(
+                    "jwt.secret이 너무 짧습니다. HS256은 최소 %d바이트가 필요한데 %d바이트입니다. (예: openssl rand -base64 48)"
+                            .formatted(MIN_SECRET_BYTES, secretBytes.length));
+        }
+
+        SecretKey key = new SecretKeySpec(secretBytes, "HmacSHA256");
+        this.encoder = new NimbusJwtEncoder(new ImmutableSecret<>(key));
+        this.decoder = NimbusJwtDecoder.withSecretKey(key).macAlgorithm(MacAlgorithm.HS256).build();
+        this.accessTokenTtl = accessTokenTtl;
+        this.refreshTokenTtl = refreshTokenTtl;
+    }
+
+    @Override
+    public TokenPair issue(Long userId) {
+        return new TokenPair(issueAccessToken(userId), issueRefreshToken());
+    }
+
+    private IssuedToken issueAccessToken(Long userId) {
+        Instant now = Instant.now();
+        Instant expiresAt = now.plus(accessTokenTtl);
+
+        // 이메일·닉네임은 담지 않는다. JWT는 서명됐을 뿐 암호화되지 않아 누구나 내용을 디코드할 수 있다.
+        JwtClaimsSet claims = JwtClaimsSet.builder()
+                .subject(String.valueOf(userId))
+                .claim(CLAIM_TOKEN_ID, UUID.randomUUID().toString())
+                .issuedAt(now)
+                .expiresAt(expiresAt)
+                .build();
+
+        String value = encoder.encode(
+                JwtEncoderParameters.from(JwsHeader.with(MacAlgorithm.HS256).build(), claims)).getTokenValue();
+        return new IssuedToken(value, expiresAt);
+    }
+
+    /**
+     * 리프레시 토큰은 <b>JWT가 아니라 불투명(opaque) 랜덤 문자열</b>이다.
+     *
+     * <p>어차피 저장소 조회로 유효성을 판정하므로(저장소에 없으면 거부) 서명 검증을 덧붙여봐야
+     * 같은 판정을 두 번 하는 것이고, "서명은 유효한데 저장소엔 없는" 상태를 다루는 코드만 늘어난다.
+     */
+    private IssuedToken issueRefreshToken() {
+        byte[] bytes = new byte[32];
+        random.nextBytes(bytes);
+        String value = Base64.getUrlEncoder().withoutPadding().encodeToString(bytes);
+        return new IssuedToken(value, Instant.now().plus(refreshTokenTtl));
+    }
+
+    /**
+     * {@inheritDoc}
+     *
+     * <p>서명·만료 검증은 {@link JwtDecoder}가 한다. <b>취소(블랙리스트) 확인은 아직 없다</b> —
+     * Phase 4(US4)에서 이 자리에 추가된다.
+     */
+    @Override
+    public AuthenticatedUser verify(String token) {
+        try {
+            Jwt jwt = decoder.decode(token); // 서명 불일치·만료·형식 오류 모두 JwtException
+            return new AuthenticatedUser(
+                    Long.valueOf(jwt.getSubject()),
+                    jwt.getClaimAsString(CLAIM_TOKEN_ID));
+        } catch (JwtException | NumberFormatException e) {
+            // 실패 사유(서명/만료/형식)를 구분해 알려주면 공격자에게 정보를 준다 → 로그에만 남기고
+            // 사용자에겐 구분 없는 단일 예외를 던진다(FR-004/SC-003).
+            log.info("액세스 토큰 검증 실패: {}", e.getMessage());
+            throw new UnauthenticatedException("로그인이 필요합니다.");
+        }
+    }
+}

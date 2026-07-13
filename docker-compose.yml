@@ -41,6 +41,21 @@ services:
       retries: 5
       start_period: 10s
 
+  redis:
+    image: redis:8
+    container_name: seoulection-redis
+    # 리프레시 토큰 보관 + 액세스 토큰 블랙리스트. 인증 없음(로컬 전용).
+    # 데이터는 전부 TTL로 자동 만료되는 단명 상태라 volume을 두지 않는다 —
+    # 재시작 시 날아가도 사용자는 재로그인하면 그만이고, 영속화는 오히려 취소된 토큰을 되살릴 위험이 있다.
+    ports:
+      - "6379:6379"
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 5s
+      timeout: 3s
+      retries: 5
+      start_period: 5s
+
 volumes:
   pgdata:
   mongodata:

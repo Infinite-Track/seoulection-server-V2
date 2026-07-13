@@ -1,14 +1,15 @@
 package com.seoulection.user.presentation;
 
 import com.seoulection.common.ApiResponse;
+import com.seoulection.user.application.AuthService;
 import com.seoulection.user.application.UserService;
 import com.seoulection.user.application.dto.command.LoginCommand;
 import com.seoulection.user.application.dto.command.SignUpCommand;
 import com.seoulection.user.application.dto.result.UserResult;
 import com.seoulection.user.presentation.dto.request.LoginRequest;
 import com.seoulection.user.presentation.dto.request.SignUpRequest;
+import com.seoulection.user.presentation.dto.response.LoginResponse;
 import com.seoulection.user.presentation.dto.response.UserResponse;
-import jakarta.servlet.http.HttpSession;
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
 import org.springframework.web.bind.annotation.PostMapping;
@@ -21,9 +22,8 @@ import org.springframework.web.bind.annotation.RestController;
 @RequiredArgsConstructor
 public class AuthController {
 
-    private static final String SESSION_USER_ID = "userId";
-
     private final UserService userService;
+    private final AuthService authService;
 
     @PostMapping("/signup")
     public UserResponse signup(@Valid @RequestBody SignUpRequest request) {
@@ -32,15 +32,14 @@ public class AuthController {
         return ApiResponse.bare(UserResponse.from(user));
     }
 
+    /**
+     * 로그인 → 액세스·리프레시 토큰 발급.
+     *
+     * <p>세션을 만들지 않는다. 로그인 상태는 클라이언트가 든 토큰에만 있다.
+     */
     @PostMapping("/login")
-    public UserResponse login(@Valid @RequestBody LoginRequest request, HttpSession session) {
-        UserResult user = userService.login(new LoginCommand(request.email(), request.password()));
-        session.setAttribute(SESSION_USER_ID, user.id());
-        return ApiResponse.bare(UserResponse.from(user));
-    }
-
-    @PostMapping("/logout")
-    public void logout(HttpSession session) {
-        session.invalidate();
+    public LoginResponse login(@Valid @RequestBody LoginRequest request) {
+        return ApiResponse.bare(LoginResponse.from(
+                authService.login(new LoginCommand(request.email(), request.password()))));
     }
 }
