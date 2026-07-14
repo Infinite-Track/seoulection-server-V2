@@ -22,13 +22,24 @@ public class RedisAccessTokenBlacklist implements AccessTokenBlacklist {
     private static final String KEY_PREFIX = "blacklist:";
     private static final String PRESENT = "1";
 
+    /**
+     * {@code NimbusJwtDecoder}의 기본 시계 오차 허용치. <b>디코더는 {@code exp}가 지난 토큰도 이만큼은 유효로 본다.</b>
+     *
+     * <p>기록을 {@code exp}에 정확히 끊으면, 그 사이(만료 직후 60초) 동안 <b>디코더는 통과시키는데 블랙리스트 키는
+     * 이미 사라져</b> 로그아웃한 토큰이 되살아난다. 기록을 오차 허용치만큼 더 살려 그 창을 닫는다.
+     * 대가는 Redis에 남는 양이 30분치에서 31분치가 되는 것뿐이다.
+     */
+    private static final Duration CLOCK_SKEW_MARGIN = Duration.ofSeconds(60);
+
     private final StringRedisTemplate redis;
 
     @Override
     public void revoke(String tokenId, Instant expiresAt) {
-        Duration remaining = Duration.between(Instant.now(), expiresAt);
+        // 여유분을 더한 뒤에 음수를 판정한다 — 만료 직후(오차 허용치 안) 토큰은 아직 검증을 통과하므로
+        // "이미 만료됐으니 기록할 필요 없다"가 성립하지 않는다.
+        Duration remaining = Duration.between(Instant.now(), expiresAt).plus(CLOCK_SKEW_MARGIN);
         if (remaining.isNegative() || remaining.isZero()) {
-            return; // 이미 만료된 토큰 — 어차피 검증에서 걸린다. 기록할 이유가 없다.
+            return; // 오차 허용치까지 지난 토큰 — 어떤 경로로도 검증을 통과할 수 없다. 기록할 이유가 없다.
         }
         redis.opsForValue().set(key(tokenId), PRESENT, remaining);
     }
