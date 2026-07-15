@@ -6,6 +6,9 @@ import com.seoulection.skin.domain.exception.SkinAnalysisException.Reason;
 import com.seoulection.user.domain.exception.AuthException;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+import org.springframework.dao.QueryTimeoutException;
+import org.springframework.data.redis.RedisConnectionFailureException;
+import org.springframework.data.redis.RedisSystemException;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.MethodArgumentNotValidException;
@@ -112,6 +115,23 @@ public class GlobalExceptionHandler {
     public ResponseEntity<ApiResponse<Void>> handleMaxSize(MaxUploadSizeExceededException e) {
         return ResponseEntity.status(HttpStatus.CONTENT_TOO_LARGE) // 구 PAYLOAD_TOO_LARGE (Boot 4/Spring 7에서 개명·deprecated)
                 .body(ApiResponse.fail("FILE_TOO_LARGE", "이미지 용량이 너무 큽니다. (최대 5MB)"));
+    }
+
+    /**
+     * 토큰 저장소(Redis) 접근 실패 → 503. <b>401이 아니다.</b>
+     *
+     * <p>401을 주면 클라이언트가 "로그인이 만료됐다"고 오해해 갱신을 시도하고, 그것도 실패해
+     * 결국 사용자를 로그아웃시켜 버린다. Redis가 잠깐 죽은 것뿐인데 전 사용자가 튕겨나가는 건 과잉 피해다.
+     * 503은 "서버 문제이니 잠시 후 재시도하라"는 정직한 신호다.
+     *
+     * <p>이건 컨트롤러 구역(로그인·갱신)용이다. 보호 엔드포인트는 저장소 조회가 <b>필터 안</b>에서
+     * 일어나 여기 닿지 못하므로, {@code JwtAuthenticationFilter}가 같은 응답을 직접 쓴다.
+     */
+    @ExceptionHandler({RedisConnectionFailureException.class, RedisSystemException.class, QueryTimeoutException.class})
+    public ResponseEntity<ApiResponse<Void>> handleStoreUnavailable(RuntimeException e) {
+        log.error("토큰 저장소 접근 실패", e); // 내부 상세(주소·스택)는 로그로만
+        return ResponseEntity.status(HttpStatus.SERVICE_UNAVAILABLE)
+                .body(ApiResponse.fail("SERVICE_UNAVAILABLE", "일시적인 오류가 발생했습니다. 잠시 후 다시 시도해 주세요."));
     }
 
     /** 예상치 못한 서버 오류 → 500 */
