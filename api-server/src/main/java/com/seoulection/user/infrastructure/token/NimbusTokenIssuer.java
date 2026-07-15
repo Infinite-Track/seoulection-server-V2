@@ -6,6 +6,7 @@ import com.seoulection.common.security.AuthenticatedUser;
 import com.seoulection.common.security.TokenVerifier;
 import com.seoulection.user.application.AccessTokenBlacklist;
 import com.seoulection.user.application.TokenIssuer;
+import com.seoulection.user.application.TokenGenerationStore;
 import com.seoulection.user.domain.vo.IssuedToken;
 import com.seoulection.user.domain.vo.TokenPair;
 import org.slf4j.Logger;
@@ -49,6 +50,9 @@ public class NimbusTokenIssuer implements TokenIssuer, TokenVerifier {
     /** 블랙리스트로 개별 토큰을 지목하기 위한 클레임. 이게 없으면 "이 토큰만" 죽일 수 없다. */
     private static final String CLAIM_TOKEN_ID = "jti";
 
+    /** 이 토큰이 속한 세대. 현재 세대와 다르면 죽은 토큰이다({@link TokenGenerationStore}). */
+    private static final String CLAIM_GENERATION = "gen";
+
     /** HS256 서명에 필요한 최소 키 길이(256비트 = 32바이트). 미달이면 서명 강도가 알고리즘 요구에 못 미친다. */
     private static final int MIN_SECRET_BYTES = 32;
 
@@ -57,14 +61,17 @@ public class NimbusTokenIssuer implements TokenIssuer, TokenVerifier {
     private final Duration accessTokenTtl;
     private final Duration refreshTokenTtl;
     private final AccessTokenBlacklist blacklist;
+    private final TokenGenerationStore generationStore;
     private final SecureRandom random = new SecureRandom();
 
     public NimbusTokenIssuer(
             @Value("${jwt.secret}") String secret,
             @Value("${jwt.access-token-ttl}") Duration accessTokenTtl,
             @Value("${jwt.refresh-token-ttl}") Duration refreshTokenTtl,
-            AccessTokenBlacklist blacklist) {
+            AccessTokenBlacklist blacklist,
+            TokenGenerationStore generationStore) {
         this.blacklist = blacklist;
+        this.generationStore = generationStore;
         // ⚠️ Nimbus는 짧은 키를 생성 시점에 거부하지 않는다(테스트로 확인함 — 조용히 만들어진다).
         // 따라서 길이 검증을 여기서 직접 한다. 짧은 키로 기동하면 서명 강도가 HS256 요구에 못 미친 채
         // "잘 도는 것처럼" 보이므로, 기동 자체를 실패시킨다(FR-019).
@@ -83,11 +90,11 @@ public class NimbusTokenIssuer implements TokenIssuer, TokenVerifier {
     }
 
     @Override
-    public TokenPair issue(Long userId) {
-        return new TokenPair(issueAccessToken(userId), issueRefreshToken());
+    public TokenPair issue(Long userId, long generation) {
+        return new TokenPair(issueAccessToken(userId, generation), issueRefreshToken());
     }
 
-    private IssuedToken issueAccessToken(Long userId) {
+    private IssuedToken issueAccessToken(Long userId, long generation) {
         Instant now = Instant.now();
         Instant expiresAt = now.plus(accessTokenTtl);
 
@@ -95,6 +102,7 @@ public class NimbusTokenIssuer implements TokenIssuer, TokenVerifier {
         JwtClaimsSet claims = JwtClaimsSet.builder()
                 .subject(String.valueOf(userId))
                 .claim(CLAIM_TOKEN_ID, UUID.randomUUID().toString())
+                .claim(CLAIM_GENERATION, generation)
                 .issuedAt(now)
                 .expiresAt(expiresAt)
                 .build();
@@ -149,11 +157,28 @@ public class NimbusTokenIssuer implements TokenIssuer, TokenVerifier {
             throw new UnauthenticatedException("로그인이 필요합니다.");
         }
 
+        Long userId;
         try {
-            return new AuthenticatedUser(Long.valueOf(jwt.getSubject()), tokenId, jwt.getExpiresAt());
+            userId = Long.valueOf(jwt.getSubject());
         } catch (NumberFormatException e) {
             log.info("액세스 토큰의 subject가 사용자 PK가 아님: {}", jwt.getSubject());
             throw new UnauthenticatedException("로그인이 필요합니다.");
         }
+
+        // 개별 취소(블랙리스트)와 달리, 이건 "이 사용자의 옛 세대 토큰 전부"를 한 번에 죽인다.
+        // 비밀번호 변경이 다른 기기의 세션을 즉시 끊는 것이 이 검사 하나에 달려 있다.
+        //
+        // ⚠️ 처음엔 "이 시각 이전 발급 토큰 무효"(타임스탬프)로 짰다가 테스트에서 뒤집혔다.
+        // iat는 초 단위라 비밀번호 변경과 같은 초에 발급된 토큰이 비교를 통과해 살아남는다.
+        // 정수 비교인 세대에는 그 창이 없다.
+        // JSON 정수가 Integer로 올지 Long으로 올지는 파서에 달렸다 — 구체 타입에 기대지 않는다.
+        Long generation = jwt.getClaim(CLAIM_GENERATION) instanceof Number n ? n.longValue() : null;
+        // 세대 클레임이 없는 토큰은 현재 세대와 비교할 수 없다 → 거부한다(무효화를 우회하는 구멍이 된다).
+        if (generation == null || generation != generationStore.current(userId)) {
+            log.info("옛 세대(또는 세대 없는) 액세스 토큰 사용 시도: userId={}, tokenGen={}", userId, generation);
+            throw new UnauthenticatedException("로그인이 필요합니다.");
+        }
+
+        return new AuthenticatedUser(userId, tokenId, jwt.getExpiresAt());
     }
 }

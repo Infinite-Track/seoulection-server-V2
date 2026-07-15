@@ -26,4 +26,14 @@ public record User(
     public static User create(String email, String hashedPassword, String nickname) {
         return new User(null, email, hashedPassword, nickname, Instant.now());
     }
+
+    /** 닉네임만 바꾼 새 값. record라 원본은 그대로 두고 사본을 만든다(setter 없음). */
+    public User withNickname(String newNickname) {
+        return new User(id, email, password, newNickname, createdAt);
+    }
+
+    /** 비밀번호만 바꾼 새 값. {@code newHashedPassword}는 <b>이미 해시된</b> 값이어야 한다. */
+    public User withPassword(String newHashedPassword) {
+        return new User(id, email, newHashedPassword, nickname, createdAt);
+    }
 }

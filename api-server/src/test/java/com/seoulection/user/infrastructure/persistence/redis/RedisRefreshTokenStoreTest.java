@@ -2,6 +2,7 @@ package com.seoulection.user.infrastructure.persistence.redis;
 
 import com.seoulection.TestcontainersConfiguration;
 import com.seoulection.user.application.RefreshTokenStore;
+import com.seoulection.user.application.RefreshTokenStore.StoredRefreshToken;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -38,11 +39,25 @@ class RedisRefreshTokenStoreTest {
     @DisplayName("저장한 토큰은 한 번 소비되고, 두 번째 소비는 빈 값이다 (회전)")
     void consume_onlyOnce() {
         String token = "token-" + System.nanoTime();
-        store.save(token, 7L, Duration.ofMinutes(5));
+        store.save(token, 7L, 0L, Duration.ofMinutes(5));
 
-        assertThat(store.consume(token)).contains(7L);
+        assertThat(store.consume(token)).map(StoredRefreshToken::userId).contains(7L);
         // 한 번 쓴 리프레시 토큰은 죽는다(FR-012).
         assertThat(store.consume(token)).isEmpty();
+    }
+
+    @Test
+    @DisplayName("★ 발급 당시의 세대가 함께 보관된다 — 이게 없으면 비밀번호 변경이 리프레시를 못 죽인다")
+    void save_keepsGeneration() {
+        String token = "gen-" + System.nanoTime();
+        // 리프레시 토큰은 불투명 랜덤 문자열이라 토큰 자체에 아무 정보가 없다. 저장소가 기억하지 않으면
+        // 현재 세대와 비교할 방법이 사라지고, 공격자가 옛 리프레시로 새 액세스 토큰을 받아 그대로 복귀한다.
+        store.save(token, 7L, 3L, Duration.ofDays(14));
+
+        assertThat(store.consume(token))
+                .map(StoredRefreshToken::generation)
+                .as("발급 당시 세대가 저장·복원되어야 한다")
+                .contains(3L);
     }
 
     @Test
@@ -55,7 +70,7 @@ class RedisRefreshTokenStoreTest {
     @DisplayName("★ 저장 시 TTL이 걸린다 — 안 걸면 리프레시 토큰이 영원히 유효해진다")
     void save_setsExpiry() {
         String token = "ttl-" + System.nanoTime();
-        store.save(token, 7L, Duration.ofDays(14));
+        store.save(token, 7L, 0L, Duration.ofDays(14));
 
         Long ttlSeconds = redis.getExpire("refresh:" + token, TimeUnit.SECONDS);
 
@@ -71,7 +86,7 @@ class RedisRefreshTokenStoreTest {
     @DisplayName("★ TTL이 지나 만료된 리프레시 토큰은 거부된다 (= 재로그인 필요)")
     void expiredToken_isRejected() throws InterruptedException {
         String token = "expiring-" + System.nanoTime();
-        store.save(token, 7L, Duration.ofSeconds(1)); // 수명을 1초로 줄여 만료를 실제로 재현
+        store.save(token, 7L, 0L, Duration.ofSeconds(1)); // 수명을 1초로 줄여 만료를 실제로 재현
 
         Thread.sleep(1_500); // Redis가 키를 지우기를 기다린다 (consume은 삭제를 동반하므로 미리 확인하지 않는다)
 
@@ -86,13 +101,13 @@ class RedisRefreshTokenStoreTest {
     @DisplayName("★ 같은 토큰으로 10개가 동시에 갱신을 시도하면 정확히 1개만 성공한다 (FR-013/SC-007)")
     void consume_isAtomicUnderConcurrency() throws Exception {
         String token = "concurrent-" + System.nanoTime();
-        store.save(token, 7L, Duration.ofMinutes(5));
+        store.save(token, 7L, 0L, Duration.ofMinutes(5));
 
         int attempts = 10;
         ExecutorService pool = Executors.newFixedThreadPool(attempts);
         try {
-            List<Callable<Optional<Long>>> tasks = IntStream.range(0, attempts)
-                    .<Callable<Optional<Long>>>mapToObj(i -> () -> store.consume(token))
+            List<Callable<Optional<StoredRefreshToken>>> tasks = IntStream.range(0, attempts)
+                    .<Callable<Optional<StoredRefreshToken>>>mapToObj(i -> () -> store.consume(token))
                     .toList();
 
             long winners = pool.invokeAll(tasks).stream()

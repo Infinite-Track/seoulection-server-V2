@@ -1,5 +1,7 @@
 package com.seoulection.user.application;
 
+import com.seoulection.common.UnauthenticatedException;
+import com.seoulection.user.application.dto.command.ChangePasswordCommand;
 import com.seoulection.user.application.dto.command.LoginCommand;
 import com.seoulection.user.application.dto.command.SignUpCommand;
 import com.seoulection.user.application.dto.result.UserResult;
@@ -45,5 +47,42 @@ public class UserService {
             throw new AuthException(Reason.INVALID_CREDENTIALS, "비밀번호 불일치: " + command.email());
         }
         return UserResult.from(user);
+    }
+
+    /** 내 정보 조회. */
+    public UserResult findMe(Long userId) {
+        return UserResult.from(require(userId));
+    }
+
+    /** 닉네임 변경. 이메일·비밀번호는 건드리지 않는다. */
+    public UserResult updateNickname(Long userId, String nickname) {
+        return UserResult.from(userRepository.save(require(userId).withNickname(nickname)));
+    }
+
+    /**
+     * 비밀번호 변경 — <b>현재 비밀번호를 다시 확인한 뒤에만</b> 바꾼다.
+     *
+     * <p>토큰만으로 바꾸게 하면, 잠깐 자리를 비운 사이 열린 화면을 만진 사람이 계정을 통째로 빼앗는다.
+     * 토큰은 "이 기기가 로그인돼 있다"는 증거일 뿐 "지금 본인이 앉아 있다"는 증거가 아니다.
+     *
+     * <p><b>기존 세션 무효화는 여기서 하지 않는다.</b> 이 서비스는 사용자 정보만 알고 토큰은 모른다 —
+     * 세션을 끊는 일은 토큰을 아는 {@link AuthService}가 이 메서드를 호출한 뒤 이어서 한다.
+     */
+    public void changePassword(Long userId, ChangePasswordCommand command) {
+        User user = require(userId);
+        if (!passwordEncoder.matches(command.currentPassword(), user.password())) {
+            // 로그인 실패(401)와 달리 이건 400이다 — 토큰은 멀쩡하고 요청 본문의 값이 틀린 것이다.
+            throw new AuthException(Reason.INVALID_PASSWORD, "현재 비밀번호 불일치: userId=" + userId);
+        }
+        userRepository.save(user.withPassword(passwordEncoder.encode(command.newPassword())));
+    }
+
+    /**
+     * 토큰은 유효한데 사용자 행이 없다 = 탈퇴했거나 데이터가 어긋난 상태.
+     * 이 토큰으로는 더 할 수 있는 게 없으므로 재로그인을 요구한다(401).
+     */
+    private User require(Long userId) {
+        return userRepository.findById(userId)
+                .orElseThrow(() -> new UnauthenticatedException("로그인이 필요합니다."));
     }
 }

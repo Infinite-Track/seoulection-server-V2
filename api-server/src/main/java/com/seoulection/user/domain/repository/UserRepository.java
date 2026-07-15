@@ -12,6 +12,9 @@ public interface UserRepository {
 
     User save(User user);
 
+    /** 토큰의 subject(사용자 PK)로 찾는다. 내 정보 조회·수정은 이메일이 아니라 이걸로 시작한다. */
+    Optional<User> findById(Long id);
+
     Optional<User> findByEmail(String email);
 
     boolean existsByEmail(String email);
