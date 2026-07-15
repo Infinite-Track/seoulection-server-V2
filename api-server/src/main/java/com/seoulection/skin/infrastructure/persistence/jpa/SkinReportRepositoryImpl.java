@@ -26,4 +26,9 @@ public class SkinReportRepositoryImpl implements SkinReportRepository {
     public Optional<SkinReport> findById(Long id) {
         return jpaRepository.findById(id).map(SkinReportJpaEntity::toDomain);
     }
+
+    @Override
+    public Optional<SkinReport> findLatestByUserId(Long userId) {
+        return jpaRepository.findFirstByUserIdOrderByAnalyzedAtDesc(userId).map(SkinReportJpaEntity::toDomain);
+    }
 }
