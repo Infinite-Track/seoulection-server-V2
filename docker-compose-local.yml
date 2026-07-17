@@ -37,7 +37,7 @@ services:
     container_name: seoulection-local-redis
     # 토큰 상태(리프레시 보관·블랙리스트)는 전부 TTL로 만료되는 단명 데이터 → volume 없음.
     ports:
-      - "6379:6379"
+      - "6380:6379"
     healthcheck:
       test: ["CMD", "redis-cli", "ping"]
       interval: 5s
@@ -81,7 +81,7 @@ services:
       SKIN_ANALYZER: mock
       AILABTOOLS_API_KEY: ${AILABTOOLS_API_KEY:-}
     ports:
-      - "8080:8080"
+      - "8082:8080"
     depends_on:
       postgres:
         condition: service_healthy

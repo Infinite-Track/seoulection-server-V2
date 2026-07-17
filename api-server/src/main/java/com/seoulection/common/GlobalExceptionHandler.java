@@ -1,5 +1,6 @@
 package com.seoulection.common;
 
+import com.seoulection.like.domain.exception.ProductLikeException;
 import com.seoulection.product.domain.exception.ProductException;
 import com.seoulection.skin.domain.exception.SkinAnalysisException;
 import com.seoulection.skin.domain.exception.SkinAnalysisException.Reason;
@@ -89,6 +90,26 @@ public class GlobalExceptionHandler {
                 .body(ApiResponse.fail(reason.code(), reason.userMessage()));
     }
 
+    /** 상품 좋아요 실패 → 원인별 상태코드. */
+    @ExceptionHandler(ProductLikeException.class)
+    public ResponseEntity<ApiResponse<Void>> handleProductLike(ProductLikeException e) {
+        ProductLikeException.Reason reason = e.reason();
+        HttpStatus status = switch (reason) {
+            case INVALID_USER_ID, INVALID_PRODUCT_ID -> HttpStatus.BAD_REQUEST;
+            case INVALID_CREATED_AT -> HttpStatus.INTERNAL_SERVER_ERROR;
+        };
+
+        if (status.is5xxServerError()) {
+            log.error("상품 좋아요 처리 실패 reason={}: {}", reason, e.getMessage(), e);
+            return ResponseEntity.status(status)
+                    .body(ApiResponse.fail("INTERNAL_ERROR", "일시적인 오류가 발생했습니다."));
+        }
+
+        log.info("상품 좋아요 요청 거절 reason={}: {}", reason, e.getMessage());
+        return ResponseEntity.status(status)
+                .body(ApiResponse.fail(reason.code(), reason.userMessage()));
+    }
+
     /** 요청 바디 검증 실패(@Valid) → 400. 첫 필드 오류 메시지를 사용자에게 노출. */
     @ExceptionHandler(MethodArgumentNotValidException.class)
     public ResponseEntity<ApiResponse<Void>> handleValidation(MethodArgumentNotValidException e) {
@@ -142,4 +163,5 @@ public class GlobalExceptionHandler {
         return ResponseEntity.status(HttpStatus.INTERNAL_SERVER_ERROR)
                 .body(ApiResponse.fail("INTERNAL_ERROR", "일시적인 오류가 발생했습니다. 잠시 후 다시 시도해 주세요."));
     }
+
 }
