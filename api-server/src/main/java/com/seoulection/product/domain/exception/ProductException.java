@@ -4,6 +4,7 @@ public class ProductException extends RuntimeException {
 
     public enum Reason {
         INVALID_PRODUCT_ID("INVALID_PRODUCT_ID", "올바르지 않은 상품 ID입니다."),
+        INVALID_PRODUCT_QUERY("INVALID_PRODUCT_QUERY", "올바르지 않은 상품 조회 조건입니다."),
         PRODUCT_NOT_FOUND("PRODUCT_NOT_FOUND", "상품을 찾을 수 없습니다."),
         SKIN_REPORT_NOT_FOUND("SKIN_REPORT_NOT_FOUND", "피부 분석 결과를 찾을 수 없습니다."),
         SKIN_REPORT_FORBIDDEN("SKIN_REPORT_FORBIDDEN", "해당 피부 분석 결과에 접근할 수 없습니다."),

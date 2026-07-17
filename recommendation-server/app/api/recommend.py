@@ -21,6 +21,7 @@ def recommend(request: RecommendRequest):
 
     try:
         results = service.recommend(
+            batch_id=request.batch_id,
             user_id=request.user_id,
             skin_report_id=request.skin_report_id,
             skin_type_code=request.skin_type_code,
@@ -31,6 +32,7 @@ def recommend(request: RecommendRequest):
         raise HTTPException(status_code=404, detail=str(error))
 
     return {
+        "batch_id": request.batch_id,
         "user_id": request.user_id,
         "results": results,
     }

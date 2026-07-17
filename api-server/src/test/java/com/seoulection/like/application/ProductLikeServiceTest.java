@@ -4,9 +4,9 @@ import com.seoulection.like.application.dto.ProductLikeStatusResult;
 import com.seoulection.like.domain.entity.ProductLike;
 import com.seoulection.like.domain.repository.ProductLikeRepository;
 import com.seoulection.like.domain.vo.UserId;
-import com.seoulection.product.domain.entity.Product;
+import com.seoulection.product.domain.entity.ProductCatalog;
 import com.seoulection.product.domain.exception.ProductException;
-import com.seoulection.product.domain.repository.ProductRepository;
+import com.seoulection.product.domain.repository.ProductCatalogRepository;
 import com.seoulection.product.domain.vo.ProductId;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
@@ -34,7 +34,7 @@ class ProductLikeServiceTest {
     ProductLikeRepository productLikeRepository;
 
     @Mock
-    ProductRepository productRepository;
+    ProductCatalogRepository productCatalogRepository;
 
     @InjectMocks
     ProductLikeService service;
@@ -42,8 +42,8 @@ class ProductLikeServiceTest {
     @Test
     @DisplayName("존재하는 상품에 좋아요를 등록한다")
     void add_existingProduct() {
-        given(productRepository.findById(any()))
-                .willReturn(Optional.of(mock(Product.class)));
+        given(productCatalogRepository.findById(any()))
+                .willReturn(Optional.of(mock(ProductCatalog.class)));
 
         service.add(1L, PRODUCT_ID);
 
@@ -56,7 +56,7 @@ class ProductLikeServiceTest {
     @Test
     @DisplayName("존재하지 않는 상품에는 좋아요를 등록하지 않는다")
     void add_missingProduct_isRejected() {
-        given(productRepository.findById(any())).willReturn(Optional.empty());
+        given(productCatalogRepository.findById(any())).willReturn(Optional.empty());
 
         assertThatThrownBy(() -> service.add(1L, PRODUCT_ID))
                 .isInstanceOf(ProductException.class)
@@ -88,6 +88,6 @@ class ProductLikeServiceTest {
         service.remove(1L, PRODUCT_ID);
 
         then(productLikeRepository).should().delete(userId, productId);
-        then(productRepository).shouldHaveNoInteractions();
+        then(productCatalogRepository).shouldHaveNoInteractions();
     }
 }

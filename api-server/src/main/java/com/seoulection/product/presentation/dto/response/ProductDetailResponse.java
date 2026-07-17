@@ -3,6 +3,8 @@ package com.seoulection.product.presentation.dto.response;
 import com.fasterxml.jackson.annotation.JsonProperty;
 import com.seoulection.product.application.dto.ProductDetailResult;
 
+import java.math.BigDecimal;
+
 public record ProductDetailResponse(
         @JsonProperty("product_id")
         String productId,
@@ -10,40 +12,15 @@ public record ProductDetailResponse(
         String productName,
         String brand,
         String category,
-        double water,
-        @JsonProperty("oily_intensity")
-        double oilyIntensity,
-        double pores,
-        double blackhead,
-        double acne,
-        double wrinkle,
-        @JsonProperty("dark_circle")
-        double darkCircle,
-        double sensitivity,
-        double melanin,
-        double rough,
-        @JsonProperty("red_spot")
-        double redSpot,
-        @JsonProperty("allergen_risk")
-        double allergenRisk,
-        @JsonProperty("comedogenicity_risk")
-        double comedogenicityRisk,
-        @JsonProperty("fragrance_risk")
-        double fragranceRisk,
-        @JsonProperty("irritancy_risk")
-        double irritancyRisk,
-        @JsonProperty("pregnancy_risk")
-        double pregnancyRisk,
-        @JsonProperty("skin_type_dry")
-        double skinTypeDry,
-        @JsonProperty("skin_type_oily")
-        double skinTypeOily,
-        @JsonProperty("skin_type_combination")
-        double skinTypeCombination,
-        @JsonProperty("skin_type_normal")
-        double skinTypeNormal,
-        @JsonProperty("summarized_at")
-        String summarizedAt
+        @JsonProperty("thumbnail_url")
+        String thumbnailUrl,
+        @JsonProperty("mention_count")
+        Long mentionCount,
+        @JsonProperty("ad_ratio")
+        BigDecimal adRatio,
+        String content,
+        String url,
+        String domain
 ) {
     public static ProductDetailResponse from(ProductDetailResult product) {
         return new ProductDetailResponse(
@@ -51,27 +28,12 @@ public record ProductDetailResponse(
                 product.productName(),
                 product.brand(),
                 product.category(),
-                product.water(),
-                product.oilyIntensity(),
-                product.pores(),
-                product.blackhead(),
-                product.acne(),
-                product.wrinkle(),
-                product.darkCircle(),
-                product.sensitivity(),
-                product.melanin(),
-                product.rough(),
-                product.redSpot(),
-                product.allergenRisk(),
-                product.comedogenicityRisk(),
-                product.fragranceRisk(),
-                product.irritancyRisk(),
-                product.pregnancyRisk(),
-                product.skinTypeDry(),
-                product.skinTypeOily(),
-                product.skinTypeCombination(),
-                product.skinTypeNormal(),
-                product.summarizedAt()
+                product.thumbnailUrl(),
+                product.mentionCount(),
+                product.adRatio(),
+                product.content(),
+                product.url(),
+                product.domain()
         );
     }
 }

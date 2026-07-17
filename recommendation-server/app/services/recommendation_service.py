@@ -12,6 +12,7 @@ class RecommendationService:
 
     def recommend(
             self,
+            batch_id,
             user_id: int,
             skin_report_id: int,
             skin_type_code: str,
@@ -58,6 +59,7 @@ class RecommendationService:
         results = scored_products[:limit]
 
         self.recommendation_history_repository.save(
+            batch_id=batch_id,
             user_id=user_id,
             skin_report_id=skin_report_id,
             products=results,

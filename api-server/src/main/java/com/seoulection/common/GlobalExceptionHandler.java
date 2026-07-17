@@ -2,6 +2,7 @@ package com.seoulection.common;
 
 import com.seoulection.like.domain.exception.ProductLikeException;
 import com.seoulection.product.domain.exception.ProductException;
+import com.seoulection.recommendation.domain.exception.RecommendationHistoryException;
 import com.seoulection.skin.domain.exception.SkinAnalysisException;
 import com.seoulection.skin.domain.exception.SkinAnalysisException.Reason;
 import com.seoulection.user.domain.exception.AuthException;
@@ -15,6 +16,7 @@ import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.MethodArgumentNotValidException;
 import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.RestControllerAdvice;
+import org.springframework.web.method.annotation.MethodArgumentTypeMismatchException;
 import org.springframework.web.multipart.MaxUploadSizeExceededException;
 import org.springframework.web.multipart.support.MissingServletRequestPartException;
 
@@ -76,7 +78,7 @@ public class GlobalExceptionHandler {
     public ResponseEntity<ApiResponse<Void>> handleProduct(ProductException e) {
         ProductException.Reason reason = e.reason();
         HttpStatus status = switch (reason) {
-            case INVALID_PRODUCT_ID, SKIN_REPORT_NOT_FOUND -> HttpStatus.BAD_REQUEST;
+            case INVALID_PRODUCT_ID, INVALID_PRODUCT_QUERY, SKIN_REPORT_NOT_FOUND -> HttpStatus.BAD_REQUEST;
             case PRODUCT_NOT_FOUND -> HttpStatus.NOT_FOUND;
             case SKIN_REPORT_FORBIDDEN -> HttpStatus.FORBIDDEN;
             case RECOMMENDATION_UNAVAILABLE -> HttpStatus.SERVICE_UNAVAILABLE;
@@ -110,12 +112,36 @@ public class GlobalExceptionHandler {
                 .body(ApiResponse.fail(reason.code(), reason.userMessage()));
     }
 
+    /** 추천 이력 커서·페이지 요청 오류 → 400. */
+    @ExceptionHandler(RecommendationHistoryException.class)
+    public ResponseEntity<ApiResponse<Void>> handleRecommendationHistory(
+            RecommendationHistoryException e
+    ) {
+        RecommendationHistoryException.Reason reason = e.reason();
+        HttpStatus status = switch (reason) {
+            case INVALID_CURSOR, INVALID_PAGE_SIZE, INVALID_FEEDBACK_SCORE -> HttpStatus.BAD_REQUEST;
+            case RECOMMENDATION_BATCH_NOT_FOUND -> HttpStatus.NOT_FOUND;
+        };
+        log.info("추천 이력 요청 거절 reason={}: {}", reason, e.getMessage());
+        return ResponseEntity.status(status)
+                .body(ApiResponse.fail(reason.code(), reason.userMessage()));
+    }
+
     /** 요청 바디 검증 실패(@Valid) → 400. 첫 필드 오류 메시지를 사용자에게 노출. */
     @ExceptionHandler(MethodArgumentNotValidException.class)
     public ResponseEntity<ApiResponse<Void>> handleValidation(MethodArgumentNotValidException e) {
         String msg = e.getBindingResult().getFieldErrors().stream()
                 .findFirst().map(fe -> fe.getDefaultMessage()).orElse("잘못된 입력입니다.");
         return ResponseEntity.badRequest().body(ApiResponse.fail("INVALID_INPUT", msg));
+    }
+
+    /** 경로 변수·쿼리 파라미터 형식 오류(UUID 등) → 400 */
+    @ExceptionHandler(MethodArgumentTypeMismatchException.class)
+    public ResponseEntity<ApiResponse<Void>> handleTypeMismatch(
+            MethodArgumentTypeMismatchException e
+    ) {
+        return ResponseEntity.badRequest()
+                .body(ApiResponse.fail("INVALID_INPUT", "요청 값의 형식이 올바르지 않습니다."));
     }
 
     /** 잘못된 입력(이미지 누락, 형식 오류 등) → 400 */
@@ -163,5 +189,4 @@ public class GlobalExceptionHandler {
         return ResponseEntity.status(HttpStatus.INTERNAL_SERVER_ERROR)
                 .body(ApiResponse.fail("INTERNAL_ERROR", "일시적인 오류가 발생했습니다. 잠시 후 다시 시도해 주세요."));
     }
-
 }

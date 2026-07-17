@@ -1,4 +1,7 @@
+from uuid import UUID
+
 from pydantic import BaseModel
+
 
 class SkinCategorySnapshot(BaseModel):
     key: str
@@ -7,6 +10,7 @@ class SkinCategorySnapshot(BaseModel):
 
 
 class RecommendRequest(BaseModel):
+    batch_id: UUID
     user_id: int
     skin_report_id: int
     skin_type_code: str
@@ -33,5 +37,6 @@ class ProductScore(BaseModel):
 
 
 class RecommendResponse(BaseModel):
+    batch_id: UUID
     user_id: int
     results: list[ProductScore]

@@ -5,7 +5,7 @@ import com.seoulection.like.domain.entity.ProductLike;
 import com.seoulection.like.domain.repository.ProductLikeRepository;
 import com.seoulection.like.domain.vo.UserId;
 import com.seoulection.product.domain.exception.ProductException;
-import com.seoulection.product.domain.repository.ProductRepository;
+import com.seoulection.product.domain.repository.ProductCatalogRepository;
 import com.seoulection.product.domain.vo.ProductId;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
@@ -17,7 +17,7 @@ import org.springframework.transaction.annotation.Transactional;
 public class ProductLikeService {
 
     private final ProductLikeRepository productLikeRepository;
-    private final ProductRepository productRepository;
+    private final ProductCatalogRepository productCatalogRepository;
 
     /** 같은 좋아요 요청이 반복되어도 하나만 저장한다. */
     @Transactional
@@ -25,7 +25,7 @@ public class ProductLikeService {
         UserId userId = new UserId(rawUserId);
         ProductId productId = new ProductId(rawProductId);
 
-        productRepository.findById(productId)
+        productCatalogRepository.findById(productId)
                 .orElseThrow(() -> new ProductException(
                         ProductException.Reason.PRODUCT_NOT_FOUND,
                         "좋아요 대상 상품 없음 productId=" + productId.value()

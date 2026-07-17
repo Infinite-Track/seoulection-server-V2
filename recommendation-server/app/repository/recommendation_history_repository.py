@@ -25,11 +25,13 @@ class RecommendationHistoryRepository:
 
     def save(
             self,
+            batch_id,
             user_id: int,
             skin_report_id: int,
             products: list[dict],
     ) -> None:
         self.collection.insert_one({
+            "batch_id": str(batch_id),
             "user_id": user_id,
             "skin_report_id": skin_report_id,
             "products": [

@@ -1,0 +1,24 @@
+package com.seoulection.product.domain.repository;
+
+import com.seoulection.product.domain.entity.ProductCatalog;
+import com.seoulection.product.domain.entity.ProductCatalogSummary;
+import com.seoulection.product.domain.vo.ProductCatalogCursor;
+import com.seoulection.product.domain.vo.ProductCatalogSearchCondition;
+import com.seoulection.product.domain.vo.ProductId;
+
+import java.util.Collection;
+import java.util.List;
+import java.util.Optional;
+
+public interface ProductCatalogRepository {
+
+    Optional<ProductCatalog> findById(ProductId productId);
+
+    List<ProductCatalogSummary> findSummariesByIds(Collection<String> productIds);
+
+    List<ProductCatalogSummary> search(
+            ProductCatalogSearchCondition condition,
+            ProductCatalogCursor cursor,
+            int limit
+    );
+}
