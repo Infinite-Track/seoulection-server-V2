@@ -26,7 +26,16 @@ public class AuthException extends RuntimeException {
                 "이메일 또는 비밀번호가 올바르지 않습니다."),
         /** 이미 가입된 이메일로 재가입 시도 — 사전검사 통과 후 동시성으로 뚫린 경우 포함. → 409 */
         DUPLICATE_EMAIL("DUPLICATE_EMAIL",
-                "이미 사용 중인 이메일입니다.");
+                "이미 사용 중인 이메일입니다."),
+        /**
+         * 비밀번호 변경 시 <b>현재 비밀번호</b>가 틀림. → 400 (401이 아니다)
+         *
+         * <p>이건 인증 실패가 아니다 — 토큰은 멀쩡하고, 요청 <b>본문</b>의 값이 틀린 것이다.
+         * 401을 주면 클라이언트가 "로그인이 만료됐다"고 오해해 토큰 갱신을 시도하고,
+         * 갱신은 성공하는데 화면은 여전히 안 되는 이상한 상태에 빠진다.
+         */
+        INVALID_PASSWORD("INVALID_PASSWORD",
+                "현재 비밀번호가 올바르지 않습니다.");
 
         private final String code;
         private final String userMessage;

@@ -1,5 +1,6 @@
 package com.seoulection.skin.application.dto.result;
 
+import com.seoulection.skin.domain.entity.SkinReport;
 import com.seoulection.skin.domain.vo.CategoryScore;
 
 import java.time.Instant;
@@ -16,6 +17,21 @@ public record SkinAnalysisReportResult(
     public static SkinAnalysisReportResult of(Long skinReportId, SkinCategoryReport report) {
         return new SkinAnalysisReportResult(
                 skinReportId,
+                report.skinType(),
+                report.skinTypeCode(),
+                report.categories(),
+                report.topConcerns(),
+                report.analyzedAt()
+        );
+    }
+
+    /**
+     * 저장된 리포트를 그대로 옮긴다(조회 경로). 분석 직후 응답과 <b>같은 형태</b>여야 한다 —
+     * 프론트가 "방금 분석한 결과"와 "저장된 내 프로필"을 같은 파서로 다룰 수 있게.
+     */
+    public static SkinAnalysisReportResult from(SkinReport report) {
+        return new SkinAnalysisReportResult(
+                report.id(),
                 report.skinType(),
                 report.skinTypeCode(),
                 report.categories(),

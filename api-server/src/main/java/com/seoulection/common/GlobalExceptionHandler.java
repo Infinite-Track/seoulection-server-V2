@@ -63,6 +63,7 @@ public class GlobalExceptionHandler {
         HttpStatus status = switch (reason) {
             case INVALID_CREDENTIALS -> HttpStatus.UNAUTHORIZED;   // 401 자격증명 오류
             case DUPLICATE_EMAIL -> HttpStatus.CONFLICT;           // 409 리소스 충돌
+            case INVALID_PASSWORD -> HttpStatus.BAD_REQUEST;       // 400 토큰은 멀쩡, 본문 값이 틀림
         };
         log.info("인증 실패 reason={}: {}", reason, e.getMessage());
         return ResponseEntity.status(status)
