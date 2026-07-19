@@ -51,8 +51,8 @@ class RecommendationFeedbackServiceTest {
     }
 
     @Test
-    @DisplayName("같은 배치에 다시 피드백하면 최초 생성 시각을 유지하고 점수를 수정한다")
-    void submit_existingFeedback() {
+    @DisplayName("같은 배치에는 피드백을 한 번만 제출할 수 있다")
+    void submit_existingFeedback_isRejected() {
         Instant createdAt = Instant.parse("2026-07-17T03:00:00Z");
         RecommendationBatchFeedback existing = RecommendationBatchFeedback.create(
                 BATCH_ID,
@@ -62,15 +62,14 @@ class RecommendationFeedbackServiceTest {
         given(repository.existsBatchByIdAndUserId(BATCH_ID, 7L)).willReturn(true);
         given(repository.findByBatchId(BATCH_ID)).willReturn(Optional.of(existing));
 
-        service.submit(7L, BATCH_ID, new BigDecimal("4.0"));
+        assertThatThrownBy(() -> service.submit(7L, BATCH_ID, new BigDecimal("4.0")))
+                .isInstanceOf(RecommendationHistoryException.class)
+                .extracting(e -> ((RecommendationHistoryException) e).reason())
+                .isEqualTo(RecommendationHistoryException.Reason.FEEDBACK_ALREADY_SUBMITTED);
 
-        ArgumentCaptor<RecommendationBatchFeedback> captor =
-                ArgumentCaptor.forClass(RecommendationBatchFeedback.class);
-        then(repository).should().save(captor.capture());
-        RecommendationBatchFeedback saved = captor.getValue();
-        assertThat(saved.score()).isEqualByComparingTo("4.0");
-        assertThat(saved.createdAt()).isEqualTo(createdAt);
-        assertThat(saved.updatedAt()).isAfter(createdAt);
+        then(repository).should().existsBatchByIdAndUserId(BATCH_ID, 7L);
+        then(repository).should().findByBatchId(BATCH_ID);
+        then(repository).shouldHaveNoMoreInteractions();
     }
 
     @Test

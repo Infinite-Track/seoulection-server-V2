@@ -33,10 +33,13 @@ public class RecommendationFeedbackService {
             );
         }
 
-        RecommendationBatchFeedback feedback = repository.findByBatchId(batchId)
-                .map(existing -> existing.changeScore(score, now))
-                .orElse(submitted);
+        if (repository.findByBatchId(batchId).isPresent()) {
+            throw new RecommendationHistoryException(
+                    RecommendationHistoryException.Reason.FEEDBACK_ALREADY_SUBMITTED,
+                    "이미 추천 피드백이 존재함 batchId=" + batchId
+            );
+        }
 
-        repository.save(feedback);
+        repository.save(submitted);
     }
 }

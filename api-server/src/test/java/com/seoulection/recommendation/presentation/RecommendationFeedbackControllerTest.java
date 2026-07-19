@@ -8,6 +8,7 @@ import com.seoulection.common.security.JwtAuthenticationFilter;
 import com.seoulection.common.security.SecurityConfig;
 import com.seoulection.common.security.TokenVerifier;
 import com.seoulection.recommendation.application.RecommendationFeedbackService;
+import com.seoulection.recommendation.domain.exception.RecommendationHistoryException;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
@@ -28,6 +29,7 @@ import java.util.UUID;
 
 import static org.mockito.BDDMockito.given;
 import static org.mockito.BDDMockito.then;
+import static org.mockito.BDDMockito.willThrow;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
@@ -71,6 +73,23 @@ class RecommendationFeedbackControllerTest {
                 .andExpect(status().isNoContent());
 
         then(service).should().submit(7L, BATCH_ID, new BigDecimal("4.5"));
+    }
+
+    @Test
+    @DisplayName("같은 추천 배치에 피드백을 다시 제출하면 충돌로 거절한다")
+    void submit_alreadySubmitted() throws Exception {
+        willThrow(new RecommendationHistoryException(
+                RecommendationHistoryException.Reason.FEEDBACK_ALREADY_SUBMITTED,
+                "이미 추천 피드백이 존재함 batchId=" + BATCH_ID
+        )).given(service).submit(7L, BATCH_ID, new BigDecimal("4.5"));
+
+        mockMvc.perform(put("/api/v1/recommendations/{batchId}/feedback", BATCH_ID)
+                        .header(HttpHeaders.AUTHORIZATION, "Bearer " + VALID_TOKEN)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"score\":4.5}"))
+                .andExpect(status().isConflict())
+                .andExpect(jsonPath("$.error.code")
+                        .value("RECOMMENDATION_FEEDBACK_ALREADY_SUBMITTED"));
     }
 
     @Test

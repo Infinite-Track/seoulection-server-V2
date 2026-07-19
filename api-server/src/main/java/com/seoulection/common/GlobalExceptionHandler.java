@@ -122,6 +122,7 @@ public class GlobalExceptionHandler {
         RecommendationHistoryException.Reason reason = e.reason();
         HttpStatus status = switch (reason) {
             case INVALID_CURSOR, INVALID_PAGE_SIZE, INVALID_FEEDBACK_SCORE -> HttpStatus.BAD_REQUEST;
+            case FEEDBACK_ALREADY_SUBMITTED -> HttpStatus.CONFLICT;
             case RECOMMENDATION_BATCH_NOT_FOUND -> HttpStatus.NOT_FOUND;
         };
         log.info("추천 이력 요청 거절 reason={}: {}", reason, e.getMessage());
