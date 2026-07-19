@@ -35,6 +35,26 @@ public class ProductCatalogRepositoryImpl implements ProductCatalogRepository {
     }
 
     @Override
+    public List<ProductCatalogSummary> findTrending(int limit) {
+        return toSummaries(productCatalogJpaRepository.findTrending(limit));
+    }
+
+    @Override
+    public List<ProductCatalogSummary> findCleanAndSafe(int limit) {
+        return toSummaries(productCatalogJpaRepository.findCleanAndSafe(limit));
+    }
+
+    @Override
+    public List<ProductCatalogSummary> findNewest(int limit) {
+        return toSummaries(productCatalogJpaRepository.findNewest(limit));
+    }
+
+    @Override
+    public List<ProductCatalogSummary> findLatestSunscreens(int limit) {
+        return toSummaries(productCatalogJpaRepository.findLatestSunscreens(limit));
+    }
+
+    @Override
     public List<ProductCatalogSummary> search(
             ProductCatalogSearchCondition condition,
             ProductCatalogCursor cursor,
@@ -47,6 +67,14 @@ public class ProductCatalogRepositoryImpl implements ProductCatalogRepository {
                 cursor == null ? "" : cursor.productId(),
                 PageRequest.of(0, limit)
         ).stream()
+                .map(ProductCatalogJpaEntity::toSummary)
+                .toList();
+    }
+
+    private List<ProductCatalogSummary> toSummaries(
+            List<ProductCatalogJpaEntity> products
+    ) {
+        return products.stream()
                 .map(ProductCatalogJpaEntity::toSummary)
                 .toList();
     }

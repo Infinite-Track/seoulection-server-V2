@@ -1,11 +1,13 @@
 package com.seoulection.like.infrastructure.persistence.jpa;
 
+import org.springframework.data.domain.Pageable;
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.Modifying;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
 
 import java.time.Instant;
+import java.util.List;
 
 interface ProductLikeJpaRepository extends JpaRepository<ProductLikeJpaEntity, Long> {
 
@@ -33,4 +35,29 @@ interface ProductLikeJpaRepository extends JpaRepository<ProductLikeJpaEntity, L
     );
 
     boolean existsByUserIdAndProductId(Long userId, String productId);
+
+    List<ProductLikeJpaEntity> findByUserIdOrderByCreatedAtDescProductIdDesc(
+            Long userId,
+            Pageable pageable
+    );
+
+    @Query("""
+            select productLike
+            from ProductLikeJpaEntity productLike
+            where productLike.userId = :userId
+              and (
+                    productLike.createdAt < :cursorLikedAt
+                    or (
+                        productLike.createdAt = :cursorLikedAt
+                        and productLike.productId < :cursorProductId
+                    )
+              )
+            order by productLike.createdAt desc, productLike.productId desc
+            """)
+    List<ProductLikeJpaEntity> findHistoryAfter(
+            @Param("userId") Long userId,
+            @Param("cursorLikedAt") Instant cursorLikedAt,
+            @Param("cursorProductId") String cursorProductId,
+            Pageable pageable
+    );
 }

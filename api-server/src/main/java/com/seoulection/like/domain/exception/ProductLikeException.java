@@ -17,6 +17,16 @@ public class ProductLikeException extends RuntimeException {
         INVALID_CREATED_AT(
                 "INVALID_CREATED_AT",
                 "올바르지 않은 좋아요 정보입니다."
+        ),
+
+        INVALID_CURSOR(
+                "INVALID_CURSOR",
+                "좋아요 이력 커서가 올바르지 않습니다."
+        ),
+
+        INVALID_PAGE_SIZE(
+                "INVALID_PAGE_SIZE",
+                "좋아요 이력 조회 개수가 올바르지 않습니다."
         );
 
         private final String code;

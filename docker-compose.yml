@@ -17,6 +17,7 @@ services:
       - "5432:5432"
     volumes:
       - pgdata:/var/lib/postgresql/data
+      - ./postgres-init:/docker-entrypoint-initdb.d:ro
     healthcheck:
       # seoulection DB가 연결을 받을 준비가 됐는지 확인.
       test: ["CMD-SHELL", "pg_isready -U postgres -d seoulection"]

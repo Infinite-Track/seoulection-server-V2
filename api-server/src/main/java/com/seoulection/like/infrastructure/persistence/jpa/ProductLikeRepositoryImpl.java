@@ -2,10 +2,14 @@ package com.seoulection.like.infrastructure.persistence.jpa;
 
 import com.seoulection.like.domain.entity.ProductLike;
 import com.seoulection.like.domain.repository.ProductLikeRepository;
+import com.seoulection.like.domain.vo.ProductLikeCursor;
 import com.seoulection.like.domain.vo.UserId;
 import com.seoulection.product.domain.vo.ProductId;
 import lombok.RequiredArgsConstructor;
+import org.springframework.data.domain.PageRequest;
 import org.springframework.stereotype.Repository;
+
+import java.util.List;
 
 @Repository
 @RequiredArgsConstructor
@@ -36,5 +40,28 @@ public class ProductLikeRepositoryImpl implements ProductLikeRepository {
                 userId.value(),
                 productId.value()
         ) == 1;
+    }
+
+    @Override
+    public List<ProductLike> findHistory(
+            UserId userId,
+            ProductLikeCursor cursor,
+            int limit
+    ) {
+        List<ProductLikeJpaEntity> entities = cursor == null
+                ? jpaRepository.findByUserIdOrderByCreatedAtDescProductIdDesc(
+                        userId.value(),
+                        PageRequest.of(0, limit)
+                )
+                : jpaRepository.findHistoryAfter(
+                        userId.value(),
+                        cursor.likedAt(),
+                        cursor.productId(),
+                        PageRequest.of(0, limit)
+                );
+
+        return entities.stream()
+                .map(ProductLikeJpaEntity::toDomain)
+                .toList();
     }
 }

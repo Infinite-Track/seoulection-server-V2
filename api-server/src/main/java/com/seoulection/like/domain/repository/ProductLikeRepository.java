@@ -2,7 +2,10 @@ package com.seoulection.like.domain.repository;
 
 import com.seoulection.like.domain.entity.ProductLike;
 import com.seoulection.like.domain.vo.UserId;
+import com.seoulection.like.domain.vo.ProductLikeCursor;
 import com.seoulection.product.domain.vo.ProductId;
+
+import java.util.List;
 
 public interface ProductLikeRepository {
 
@@ -13,4 +16,10 @@ public interface ProductLikeRepository {
     boolean delete(UserId userId, ProductId productId);
 
     boolean exists(UserId userId, ProductId productId);
+
+    List<ProductLike> findHistory(
+            UserId userId,
+            ProductLikeCursor cursor,
+            int limit
+    );
 }

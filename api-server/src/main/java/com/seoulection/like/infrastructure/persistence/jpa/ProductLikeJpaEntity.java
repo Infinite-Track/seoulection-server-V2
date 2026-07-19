@@ -1,5 +1,8 @@
 package com.seoulection.like.infrastructure.persistence.jpa;
 
+import com.seoulection.like.domain.entity.ProductLike;
+import com.seoulection.like.domain.vo.UserId;
+import com.seoulection.product.domain.vo.ProductId;
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
 import jakarta.persistence.GeneratedValue;
@@ -36,4 +39,12 @@ class ProductLikeJpaEntity {
 
     @Column(name = "created_at", nullable = false, updatable = false)
     private Instant createdAt;
+
+    ProductLike toDomain() {
+        return new ProductLike(
+                new UserId(userId),
+                new ProductId(productId),
+                createdAt
+        );
+    }
 }

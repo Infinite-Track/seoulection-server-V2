@@ -16,6 +16,14 @@ public interface ProductCatalogRepository {
 
     List<ProductCatalogSummary> findSummariesByIds(Collection<String> productIds);
 
+    List<ProductCatalogSummary> findTrending(int limit);
+
+    List<ProductCatalogSummary> findCleanAndSafe(int limit);
+
+    List<ProductCatalogSummary> findNewest(int limit);
+
+    List<ProductCatalogSummary> findLatestSunscreens(int limit);
+
     List<ProductCatalogSummary> search(
             ProductCatalogSearchCondition condition,
             ProductCatalogCursor cursor,

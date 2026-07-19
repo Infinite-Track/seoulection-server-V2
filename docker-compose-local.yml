@@ -10,6 +10,7 @@ services:
       - "5433:5432"
     volumes:
       - local-pgdata:/var/lib/postgresql/data
+      - ./postgres-init:/docker-entrypoint-initdb.d:ro
     healthcheck:
       test: ["CMD-SHELL", "pg_isready -U postgres -d seoulection"]
       interval: 5s
@@ -45,20 +46,37 @@ services:
       retries: 10
       start_period: 5s
 
+  admin-server:
+    image: seoulection-admin:local
+    build:
+      context: ../seoulection-admin
+      dockerfile: Dockerfile
+    container_name: seoulection-local-admin-server
+    environment:
+      MONGODB_URI: mongodb://mongo:27017/seoulection
+      SERVER_PORT: 8081
+    ports:
+      - "8081:8081"
+    depends_on:
+      mongo:
+        condition: service_healthy
+
+
   recommendation-server:
     build:
       context: ./recommendation-server
       dockerfile: Dockerfile
     container_name: seoulection-local-recommendation-server
     environment:
-      MONGO_URI: mongodb://mongo:27017
-      MONGO_DB_NAME: seoulection
-      PRODUCTS_COLLECTION: products_normalized
-      RECOMMENDATION_HISTORY_COLLECTION: recommendation_history
+      DATABASE_URL: postgresql://postgres@postgres:5432/seoulection
+      REDIS_URL: redis://redis:6379/0
+      RECOMMENDATION_EXCLUSION_TTL_DAYS: 30
     ports:
       - "8000:8000"
     depends_on:
-      mongo:
+      postgres:
+        condition: service_healthy
+      redis:
         condition: service_healthy
 
   api-server:

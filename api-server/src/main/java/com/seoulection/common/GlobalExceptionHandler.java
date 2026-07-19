@@ -98,7 +98,8 @@ public class GlobalExceptionHandler {
     public ResponseEntity<ApiResponse<Void>> handleProductLike(ProductLikeException e) {
         ProductLikeException.Reason reason = e.reason();
         HttpStatus status = switch (reason) {
-            case INVALID_USER_ID, INVALID_PRODUCT_ID -> HttpStatus.BAD_REQUEST;
+            case INVALID_USER_ID, INVALID_PRODUCT_ID, INVALID_CURSOR, INVALID_PAGE_SIZE ->
+                    HttpStatus.BAD_REQUEST;
             case INVALID_CREATED_AT -> HttpStatus.INTERNAL_SERVER_ERROR;
         };
 

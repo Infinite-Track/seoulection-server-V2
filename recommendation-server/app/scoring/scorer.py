@@ -77,7 +77,7 @@ def score_product(
         final_score = -9999.0
 
     return {
-        "product_id": str(product.get("_id")) if product.get("_id") else None,
+        "product_id": product.get("product_id"),
         "product_name": product.get("product_name", ""),
         "brand": product.get("brand"),
         "category": product.get("category"),
