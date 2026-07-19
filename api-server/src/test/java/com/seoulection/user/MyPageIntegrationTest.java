@@ -17,6 +17,7 @@ import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.ObjectMapper;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.multipart;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.patch;
@@ -245,7 +246,71 @@ class MyPageIntegrationTest {
                 .andExpect(jsonPath("$.error.code").value("UNAUTHENTICATED"));
     }
 
+    // ── 회원 탈퇴 ───────────────────────────────────────────────────────
+
+    @Test
+    @DisplayName("★ 탈퇴하면 204 + 모든 토큰이 죽고 재로그인도 안 된다 (soft-delete)")
+    void withdraw_killsAllSessionsAndBlocksLogin() throws Exception {
+        // 다른 기기에서도 로그인해 둔 상태(같은 계정, 다른 토큰).
+        String otherDeviceAccess = login().get("accessToken").asString();
+        assertThat(meStatus(otherDeviceAccess)).isEqualTo(200);
+
+        withdraw(PASSWORD).andExpect(status().isNoContent());
+
+        // 다른 기기 토큰도 만료를 기다리지 않고 즉시 죽는다(세대 무효화).
+        assertThat(meStatus(otherDeviceAccess))
+                .as("탈퇴하면 다른 기기 토큰도 즉시 죽어야 한다")
+                .isEqualTo(401);
+        // 탈퇴한 계정으로는 재로그인 불가 — @SQLRestriction으로 조회에서 사라져 자격증명 검증에서 튕긴다.
+        loginWith(PASSWORD).andExpect(status().isUnauthorized());
+    }
+
+    @Test
+    @DisplayName("★ 현재 비밀번호가 틀리면 400이고 계정은 지워지지 않는다")
+    void withdraw_wrongPassword_isRejectedAndKeepsAccount() throws Exception {
+        withdraw("wrong-password")
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.error.code").value("INVALID_PASSWORD"));
+
+        // 안 지워졌으니 여전히 로그인·조회가 된다.
+        loginWith(PASSWORD).andExpect(status().isOk());
+        assertThat(meStatus(accessToken)).isEqualTo(200);
+    }
+
+    @Test
+    @DisplayName("토큰 없이 탈퇴하려 하면 401")
+    void withdraw_withoutToken_isRejected() throws Exception {
+        mockMvc.perform(delete("/api/v1/users/me")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {"password":"%s"}""".formatted(PASSWORD)))
+                .andExpect(status().isUnauthorized());
+    }
+
+    @Test
+    @DisplayName("탈퇴한 이메일로 재가입하면 409 중복 (이메일 점유는 유지된다)")
+    void withdraw_thenSameEmailSignup_isDuplicate() throws Exception {
+        withdraw(PASSWORD).andExpect(status().isNoContent());
+
+        // @SQLRestriction으로 사전검사(existsByEmail)는 통과하지만, unique 제약을 든 죽은 행이 남아
+        // 저장 단계에서 걸린다 → 500이 아니라 깔끔한 409 DUPLICATE_EMAIL.
+        mockMvc.perform(post("/api/v1/auth/signup")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {"email":"%s","password":"%s","nickname":"재가입"}""".formatted(email, PASSWORD)))
+                .andExpect(status().isConflict())
+                .andExpect(jsonPath("$.error.code").value("DUPLICATE_EMAIL"));
+    }
+
     // ── 헬퍼 ───────────────────────────────────────────────────────────
+
+    private ResultActions withdraw(String password) throws Exception {
+        return mockMvc.perform(delete("/api/v1/users/me")
+                .header(HttpHeaders.AUTHORIZATION, "Bearer " + accessToken)
+                .contentType(MediaType.APPLICATION_JSON)
+                .content("""
+                        {"password":"%s"}""".formatted(password)));
+    }
 
     private JsonNode login() throws Exception {
         return objectMapper.readTree(loginWith(PASSWORD)

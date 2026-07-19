@@ -7,15 +7,19 @@ import com.seoulection.user.application.UserService;
 import com.seoulection.user.application.dto.command.ChangePasswordCommand;
 import com.seoulection.user.presentation.dto.request.ChangePasswordRequest;
 import com.seoulection.user.presentation.dto.request.UpdateNicknameRequest;
+import com.seoulection.user.presentation.dto.request.WithdrawRequest;
 import com.seoulection.user.presentation.dto.response.TokenResponse;
 import com.seoulection.user.presentation.dto.response.UserResponse;
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
+import org.springframework.http.HttpStatus;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
+import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PatchMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.ResponseStatus;
 import org.springframework.web.bind.annotation.RestController;
 
 /**
@@ -59,5 +63,16 @@ public class UserController {
                                         @AuthenticationPrincipal AuthenticatedUser user) {
         return ApiResponse.bare(TokenResponse.from(authService.changePassword(
                 user, new ChangePasswordCommand(request.currentPassword(), request.newPassword()))));
+    }
+
+    /**
+     * 회원 탈퇴 — soft-delete. 비밀번호 재확인 후 이 사용자의 모든 토큰이 무효화된다(전 기기 즉시 로그아웃).
+     * 본문·봉투 없이 204. 클라이언트는 로컬 토큰을 폐기하고 로그인 화면으로 보낸다.
+     */
+    @DeleteMapping("/me")
+    @ResponseStatus(HttpStatus.NO_CONTENT)
+    public void withdraw(@Valid @RequestBody WithdrawRequest request,
+                         @AuthenticationPrincipal AuthenticatedUser user) {
+        authService.withdraw(user, request.password());
     }
 }

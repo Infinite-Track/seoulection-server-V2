@@ -102,6 +102,18 @@ public class AuthService {
         return issueAndStore(user.userId(), newGeneration);
     }
 
+    /**
+     * 회원 탈퇴 — 비밀번호 재확인 후 soft-delete 하고, <b>이 사용자의 모든 토큰을 무효화</b>한다.
+     *
+     * <p><b>왜 토큰 무효화가 필수인가:</b> 액세스 토큰은 필터에서 DB 조회 없이 검증되므로, soft-delete만으로는
+     * 아직 살아있는 액세스 토큰(gen 일치)이 사용자 행을 안 읽는 엔드포인트(예: 설문 제출)에 도달할 수 있다.
+     * 세대를 올리면 액세스·리프레시가 <b>필터 단계에서</b> 즉시 거부된다.
+     */
+    public void withdraw(AuthenticatedUser user, String password) {
+        userService.withdraw(user.userId(), password); // 비번 틀리면 400으로 여기서 끝
+        tokenGenerationStore.invalidateAll(user.userId());
+    }
+
     private TokenPair issueAndStore(Long userId, long generation) {
         TokenPair tokens = tokenIssuer.issue(userId, generation);
         IssuedToken refresh = tokens.refreshToken();

@@ -36,4 +36,10 @@ public class UserRepositoryImpl implements UserRepository {
     public boolean existsByEmail(String email) {
         return jpaRepository.existsByEmail(email);
     }
+
+    @Override
+    public void delete(User user) {
+        // deleteById → 활성 행을 로드(@SQLRestriction)해 remove → @SQLDelete가 UPDATE deleted_at 실행(soft-delete).
+        jpaRepository.deleteById(user.id());
+    }
 }

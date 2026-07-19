@@ -78,6 +78,21 @@ public class UserService {
     }
 
     /**
+     * 회원 탈퇴 — <b>현재 비밀번호를 재확인한 뒤에만</b> soft-delete 한다(changePassword와 같은 이유:
+     * 잠깐 열어둔 화면 탈취 방지). soft-delete는 어댑터의 {@code @SQLDelete}가 처리하며,
+     * 이후 {@code @SQLRestriction}으로 이 유저는 모든 조회에서 사라진다.
+     *
+     * <p><b>기존 세션 무효화는 여기서 하지 않는다.</b> 토큰을 아는 {@link AuthService}가 이 메서드 뒤에 이어서 한다.
+     */
+    public void withdraw(Long userId, String password) {
+        User user = require(userId);
+        if (!passwordEncoder.matches(password, user.password())) {
+            throw new AuthException(Reason.INVALID_PASSWORD, "현재 비밀번호 불일치(탈퇴): userId=" + userId);
+        }
+        userRepository.delete(user);
+    }
+
+    /**
      * 토큰은 유효한데 사용자 행이 없다 = 탈퇴했거나 데이터가 어긋난 상태.
      * 이 토큰으로는 더 할 수 있는 게 없으므로 재로그인을 요구한다(401).
      */

@@ -18,4 +18,7 @@ public interface UserRepository {
     Optional<User> findByEmail(String email);
 
     boolean existsByEmail(String email);
+
+    /** 회원 탈퇴. 구현은 soft-delete다(어댑터의 @SQLDelete가 deleted_at을 찍는다). */
+    void delete(User user);
 }

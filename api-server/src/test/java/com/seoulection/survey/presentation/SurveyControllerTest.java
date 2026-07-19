@@ -1,0 +1,175 @@
+package com.seoulection.survey.presentation;
+
+import com.seoulection.TestcontainersConfiguration;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.DisplayName;
+import org.junit.jupiter.api.Test;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
+import org.springframework.context.annotation.Import;
+import org.springframework.http.HttpHeaders;
+import org.springframework.http.MediaType;
+import org.springframework.test.web.servlet.MockMvc;
+import tools.jackson.databind.JsonNode;
+import tools.jackson.databind.ObjectMapper;
+
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
+
+/**
+ * 설문 제출·조회 엔드포인트 — <b>진짜 토큰과 진짜 Postgres</b>로 끝까지 확인한다.
+ *
+ * <p>슬라이스({@code @WebMvcTest})를 쓰지 않는 이유: Boot 4의 웹 슬라이스는 security 자동설정을
+ * 하나도 안 불러와서, 인증이 <b>안 걸린 채로 초록불</b>이 난다(likely-mistakes #11).
+ * {@code TokenVerifier}를 {@code @MockitoBean}으로 갈아끼우지도 않는다 — 그 빈은 {@code TokenIssuer}까지
+ * 겸하는 단일 빈이라 mock으로 덮으면 {@code AuthService} 주입이 깨져 컨텍스트가 안 뜬다.
+ * 그래서 {@code MyPageIntegrationTest}처럼 실제 signup→login으로 진짜 액세스 토큰을 발급받아 태운다.
+ */
+@SpringBootTest
+@AutoConfigureMockMvc
+@Import(TestcontainersConfiguration.class)
+class SurveyControllerTest {
+
+    private static final String PASSWORD = "pw123456";
+
+    @Autowired
+    MockMvc mockMvc;
+
+    @Autowired
+    ObjectMapper objectMapper;
+
+    private String accessToken;
+
+    @BeforeEach
+    void signUpAndLogin() throws Exception {
+        accessToken = signUpAndLoginFreshUser();
+    }
+
+    // ── 제출 (POST /api/v1/survey) — bare 반환이라 봉투 없음: $.* (not $.data.*) ──
+
+    @Test
+    @DisplayName("유효한 토큰으로 제출하면 200 + bare 결과, 회피 배열은 선언 순서로 정규화된다")
+    void submit_authenticated_returnsBareResult() throws Exception {
+        // 뒤섞어 넣어도 응답은 선언 순서(PREGNANT → FRAGRANCE_ALLERGY)
+        mockMvc.perform(post("/api/v1/survey")
+                        .header(HttpHeaders.AUTHORIZATION, "Bearer " + accessToken)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {"avoidances":["FRAGRANCE_ALLERGY","PREGNANT"],"concerns":["ACNE"]}"""))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.avoidances[0]").value("PREGNANT"))
+                .andExpect(jsonPath("$.avoidances[1]").value("FRAGRANCE_ALLERGY"))
+                .andExpect(jsonPath("$.concerns[0]").value("ACNE"))
+                .andExpect(jsonPath("$.submittedAt").isNotEmpty());
+    }
+
+    @Test
+    @DisplayName("★ 토큰 없이 제출하면 401 — 200이 나오면 Security가 아예 안 걸린 것이다")
+    void submit_withoutToken_returns401() throws Exception {
+        mockMvc.perform(post("/api/v1/survey")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {"avoidances":[],"concerns":[]}"""))
+                .andExpect(status().isUnauthorized())
+                .andExpect(jsonPath("$.error.code").value("UNAUTHENTICATED"));
+    }
+
+    @Test
+    @DisplayName("NONE + 다른 항목 동시 선택은 도메인 불변식 위반 → 400 INVALID_INPUT")
+    void submit_noneWithOthers_returns400() throws Exception {
+        mockMvc.perform(post("/api/v1/survey")
+                        .header(HttpHeaders.AUTHORIZATION, "Bearer " + accessToken)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {"avoidances":["NONE","PREGNANT"],"concerns":[]}"""))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.error.code").value("INVALID_INPUT"));
+    }
+
+    @Test
+    @DisplayName("목록 밖 enum 값은 역직렬화 단계에서 400 INVALID_INPUT (500으로 새지 않는다 — T010)")
+    void submit_unknownEnumValue_returns400NotF500() throws Exception {
+        mockMvc.perform(post("/api/v1/survey")
+                        .header(HttpHeaders.AUTHORIZATION, "Bearer " + accessToken)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {"avoidances":["FOO"],"concerns":[]}"""))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.error.code").value("INVALID_INPUT"));
+    }
+
+    @Test
+    @DisplayName("concerns 빈 배열 제출은 허용 → 200 (@NotEmpty가 아니라 @NotNull)")
+    void submit_emptyConcerns_returns200() throws Exception {
+        mockMvc.perform(post("/api/v1/survey")
+                        .header(HttpHeaders.AUTHORIZATION, "Bearer " + accessToken)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {"avoidances":["NONE"],"concerns":[]}"""))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.concerns").isEmpty());
+    }
+
+    // ── 조회 (GET /me) — bare 반환이라 봉투 없음: $.response.* (not $.data.*) ──
+
+    @Test
+    @DisplayName("제출 후 조회하면 200 + $.response 에 넣은 값이 재현된다 (bare — 봉투 없음)")
+    void mySurvey_afterSubmit_reproducesResponse() throws Exception {
+        mockMvc.perform(post("/api/v1/survey")
+                        .header(HttpHeaders.AUTHORIZATION, "Bearer " + accessToken)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {"avoidances":["PREGNANT"],"concerns":["ACNE","PORES"]}"""))
+                .andExpect(status().isOk());
+
+        mockMvc.perform(get("/api/v1/survey/me").header(HttpHeaders.AUTHORIZATION, "Bearer " + accessToken))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.response.avoidances[0]").value("PREGNANT"))
+                .andExpect(jsonPath("$.response.concerns[0]").value("ACNE"))
+                .andExpect(jsonPath("$.response.concerns[1]").value("PORES"))
+                .andExpect(jsonPath("$.response.submittedAt").isNotEmpty());
+    }
+
+    @Test
+    @DisplayName("제출한 적 없는 사용자 조회는 200 + $.response 필드 생략 (오류 아님, skin/me 패턴)")
+    void mySurvey_neverSubmitted_returnsNullResponse() throws Exception {
+        // 방금 새로 가입한 사용자(=설문 낸 적 없음)의 토큰으로 조회.
+        String freshUser = signUpAndLoginFreshUser();
+
+        mockMvc.perform(get("/api/v1/survey/me").header(HttpHeaders.AUTHORIZATION, "Bearer " + freshUser))
+                .andExpect(status().isOk())
+                // null 필드는 직렬화에서 생략된다(MySurveyResult(null) → $.response 키 자체가 없음). skin/me의 $.report 선례와 동일.
+                .andExpect(jsonPath("$.response").doesNotExist());
+    }
+
+    @Test
+    @DisplayName("★ 토큰 없이 조회하면 401 — 200이 나오면 Security가 아예 안 걸린 것이다")
+    void mySurvey_withoutToken_returns401() throws Exception {
+        mockMvc.perform(get("/api/v1/survey/me"))
+                .andExpect(status().isUnauthorized())
+                .andExpect(jsonPath("$.error.code").value("UNAUTHENTICATED"));
+    }
+
+    // ── 헬퍼 ───────────────────────────────────────────────────────────
+
+    /** 유니크 이메일로 signup → login 하고 액세스 토큰을 돌려준다. nanoTime 이메일이라 서로 오염되지 않는다. */
+    private String signUpAndLoginFreshUser() throws Exception {
+        String email = "survey-%s@b.com".formatted(System.nanoTime());
+        mockMvc.perform(post("/api/v1/auth/signup")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {"email":"%s","password":"%s","nickname":"설문"}""".formatted(email, PASSWORD)))
+                .andExpect(status().isOk());
+
+        JsonNode tokens = objectMapper.readTree(mockMvc.perform(post("/api/v1/auth/login")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {"email":"%s","password":"%s"}""".formatted(email, PASSWORD)))
+                .andExpect(status().isOk())
+                .andReturn().getResponse().getContentAsString());
+        return tokens.get("accessToken").asString();
+    }
+}
