@@ -52,7 +52,38 @@ class AiLabToolsErrorsTest {
     void httpServerErrors() {
         assertEquals(Reason.ANALYZER_UNAVAILABLE, AiLabToolsErrors.forHttpStatus(500, "boom", null).reason());
         assertEquals(Reason.ANALYZER_UNAVAILABLE, AiLabToolsErrors.forHttpStatus(503, "", null).reason());
-        assertEquals(Reason.ANALYZER_UNAVAILABLE, AiLabToolsErrors.forHttpStatus(400, "{}", null).reason());
+        assertEquals(Reason.ANALYZER_UNAVAILABLE, AiLabToolsErrors.forHttpStatus(404, "{}", null).reason());
+    }
+
+    /**
+     * 실 응답(2026-07-19). 얼굴 미검출은 HTTP 200 본문이 아니라 422로 온다.
+     * 이걸 ANALYZER_UNAVAILABLE(503)로 두면 "서비스 불안정"이라 안내되어
+     * 사용자가 같은 사진으로 재시도만 반복하게 된다.
+     */
+    @Test
+    @DisplayName("422 + face 문구 → NO_FACE (사용자가 고칠 수 있음)")
+    void http422FaceUnrecognizable() {
+        String realBody = """
+                {"error_code":422,"error_code_str":"FILE_CONTENT_NON_COMPLIANCE",\
+                "error_detail":{"code":"ERROR_FACE_UNRECOGNIZABLE","message":"INVALID_IMAGE_FACE",\
+                "status_code":422,"code_message":"Unable to recognize face."},\
+                "error_msg":"File content does not meet requirements. - INVALID_IMAGE_FACE"}""";
+        assertEquals(Reason.NO_FACE, AiLabToolsErrors.forHttpStatus(422, realBody, null).reason());
+    }
+
+    @Test
+    @DisplayName("400 형식 거절(face 무관) → BAD_IMAGE")
+    void http400UnsupportedFormat() {
+        String realBody = """
+                {"error_code":400,"error_code_str":"UNSUPPORTED_PARAMETER_VALUES",\
+                "error_msg":"Invalid parameter values. - image: Only JPEG, JPG are supported."}""";
+        assertEquals(Reason.BAD_IMAGE, AiLabToolsErrors.forHttpStatus(400, realBody, null).reason());
+    }
+
+    @Test
+    @DisplayName("본문이 null 이어도 터지지 않고 BAD_IMAGE")
+    void httpContentErrorWithNullBody() {
+        assertEquals(Reason.BAD_IMAGE, AiLabToolsErrors.forHttpStatus(422, null, null).reason());
     }
 
     @Test

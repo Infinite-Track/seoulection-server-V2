@@ -96,7 +96,10 @@ services:
       #   export JWT_SECRET=$(openssl rand -base64 48)
       JWT_SECRET: "${JWT_SECRET:?JWT_SECRET 환경변수를 설정하세요 — export JWT_SECRET=$(openssl rand -base64 48)}"
       RECOMMENDATION_SERVER_BASE_URL: http://recommendation-server:8000
-      SKIN_ANALYZER: mock
+      # 기본은 mock. 실제 AiLabTools를 쓰려면 호스트에서 켠다(키 있는 사람만):
+      #   export AILABTOOLS_API_KEY='...' && export SKIN_ANALYZER=ailabtools
+      # ⚠️ 실 API는 호출당 과금이므로 기본값을 ailabtools로 바꾸지 말 것.
+      SKIN_ANALYZER: ${SKIN_ANALYZER:-mock}
       AILABTOOLS_API_KEY: ${AILABTOOLS_API_KEY:-}
     ports:
       - "8082:8080"

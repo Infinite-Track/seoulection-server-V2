@@ -35,7 +35,7 @@ public class AiLabToolsSkinAnalyzer implements SkinAnalyzer {
     // 외부 분석기가 멈춰도 요청 스레드를 무한 점유하지 않도록 타임아웃을 건다.
     // 초과 시 RestClientException으로 떨어져 아래 catch가 ANALYZER_UNAVAILABLE(503)로 변환한다.
     private static final Duration CONNECT_TIMEOUT = Duration.ofSeconds(5);
-    private static final Duration READ_TIMEOUT = Duration.ofSeconds(20); // 이미지 분석이라 넉넉히
+    private static final Duration READ_TIMEOUT = Duration.ofSeconds(30); // 이미지 분석이라 넉넉히
 
     private final RestClient restClient;
     private final AiLabToolsReportMapper mapper;

@@ -40,6 +40,11 @@ final class AiLabToolsErrors {
     static SkinAnalysisException forHttpStatus(int statusValue, String responseBody, Throwable cause) {
         Reason reason = switch (statusValue) {
             case 401, 403, 429 -> Reason.ANALYZER_AUTH;
+            // 400/422는 이미지 "내용/형식" 거절이다. AILabTools는 얼굴 미검출을 HTTP 200 본문이 아니라
+            // 422(FILE_CONTENT_NON_COMPLIANCE / ERROR_FACE_UNRECOGNIZABLE)로 준다 — 2026-07-19 실 응답으로 확인.
+            // 여기를 default로 흘리면 "서비스 불안정(503)"으로 안내되어, 사용자가 같은 사진으로 재시도만 반복한다.
+            // 400은 형식 거절(예: "Only JPEG, JPG are supported")이라 역시 사용자가 고칠 수 있다.
+            case 400, 422 -> looksFaceRelated(responseBody) ? Reason.NO_FACE : Reason.BAD_IMAGE;
             default -> Reason.ANALYZER_UNAVAILABLE;
         };
         return new SkinAnalysisException(reason,
@@ -60,6 +65,15 @@ final class AiLabToolsErrors {
     static SkinAnalysisException forResponseParseFailure(Throwable cause) {
         return new SkinAnalysisException(Reason.ANALYZER_UNAVAILABLE,
                 "AILabTools 응답 해석 실패: " + (cause == null ? "unknown" : cause.getMessage()), cause);
+    }
+
+    /**
+     * HTTP 에러 본문(원문 문자열)이 얼굴 관련인지 판별한다.
+     * 파싱하지 않고 문자열로 보는 이유: 에러 본문은 성공 응답과 스키마가 달라 DTO로 안 떨어지고,
+     * 여기서 파싱 실패로 또 예외를 내면 원인 분류 자체가 무너진다.
+     */
+    private static boolean looksFaceRelated(String responseBody) {
+        return responseBody != null && responseBody.toLowerCase().contains("face");
     }
 
     private static boolean looksFaceRelated(AiLabToolsResponse.ErrorDetail detail) {
