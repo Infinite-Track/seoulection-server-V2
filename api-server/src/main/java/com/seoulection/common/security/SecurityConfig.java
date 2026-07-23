@@ -59,6 +59,14 @@ public class SecurityConfig {
                                 "/api/v1/home",
                                 "/api/v1/products",
                                 "/api/v1/products/*").permitAll()
+                        // ── API 문서(springdoc). 토큰을 받기 전에 스펙을 읽을 수 있어야 Postman·Swagger UI가 쓸모 있다.
+                        // ⚠️ 스펙은 엔드포인트·파라미터·스키마를 통째로 노출한다. 운영에서는
+                        //    SPRINGDOC_ENABLED=false 로 꺼라(application.properties 주석 참조).
+                        //    끄면 아래 경로는 404가 되므로 permitAll이 남아 있어도 여는 것이 없다.
+                        .requestMatchers(
+                                "/v3/api-docs/**",
+                                "/swagger-ui/**",
+                                "/swagger-ui.html").permitAll()
                         // ── 그 외 전부 보호 (피부 분석·상품 추천·로그아웃 포함)
                         .anyRequest().authenticated())
                 // 401 본문을 ApiResponse 형식으로 쓰게 한다. 이걸 빼면 Boot 기본 에러 JSON이 나간다.
