@@ -1,13 +1,8 @@
 package com.seoulection.survey.domain.entity;
 
-import com.seoulection.survey.domain.enums.AvoidanceFlag;
-import com.seoulection.survey.domain.enums.SkinConcern;
-
 import java.time.Instant;
 import java.util.Collection;
-import java.util.Collections;
-import java.util.EnumSet;
-import java.util.Set;
+import java.util.List;
 
 /**
  * 한 사용자의 최신 설문 응답 — <b>순수 도메인 엔티티</b>(영속 기술 무의존).
@@ -15,42 +10,32 @@ import java.util.Set;
  * <p>사용자당 1건만 유지한다({@code userId} 자연 키). JPA/jsonb 매핑 같은 영속 관심사는 이 클래스가 모른다 —
  * {@code infrastructure.persistence.jpa.SurveyResponseJpaEntity}가 도메인↔영속 변환을 담당한다.
  *
+ * <p><b>답변은 선택지 {@code code} 문자열이다</b>(옛 {@code AvoidanceFlag}/{@code SkinConcern} enum을 대체).
+ * "그 코드가 실재하는가·비활성은 아닌가·단독 선택 규칙을 지켰는가"는 이 엔티티가 판단할 수 없다 —
+ * 선택지 마스터를 봐야 알 수 있는 사실이라 {@link com.seoulection.survey.domain.vo.SurveyOptionCatalog}가
+ * 정규화 단계에서 검증한다. 여기서는 <b>순서를 훼손하지 않는 중복 제거</b>만 한다(방어).
+ *
  * @param userId      로그인 사용자(users.id). 로그인 필수라 not null.
- * @param avoidances  회피 성분/상태. 불변 {@code EnumSet}(선언 순서). 빈 집합 허용. {@code NONE}이 있으면 그것만 허용.
- * @param concerns    피부 고민. 불변 {@code EnumSet}(선언 순서). 빈 집합 허용.
+ * @param avoidances  회피 성분/상태 코드. 카탈로그 노출 순서. 빈 목록 허용.
+ * @param concerns    피부 고민 코드. 카탈로그 노출 순서. 빈 목록 허용.
  * @param submittedAt 제출 시각. not null.
  */
 public record SurveyResponse(
         Long userId,
-        Set<AvoidanceFlag> avoidances,
-        Set<SkinConcern> concerns,
+        List<String> avoidances,
+        List<String> concerns,
         Instant submittedAt
 ) {
 
-    /**
-     * 설문 응답을 만든다. 입력 컬렉션을 {@link EnumSet}으로 정규화해 <b>중복 제거 + 선언 순서 정렬</b>(결정성)하고,
-     * 불변 집합으로 노출한다.
-     *
-     * @throws IllegalArgumentException {@code avoidances}에 {@code NONE}과 다른 항목이 함께 있으면(모순).
-     *         전역 핸들러가 이를 400으로 변환한다.
-     */
     public static SurveyResponse of(Long userId,
-                                    Collection<AvoidanceFlag> avoidances,
-                                    Collection<SkinConcern> concerns,
+                                    Collection<String> avoidances,
+                                    Collection<String> concerns,
                                     Instant submittedAt) {
-        EnumSet<AvoidanceFlag> normalizedAvoidances = avoidances.isEmpty()
-                ? EnumSet.noneOf(AvoidanceFlag.class)
-                : EnumSet.copyOf(avoidances);
-        if (normalizedAvoidances.contains(AvoidanceFlag.NONE) && normalizedAvoidances.size() > 1) {
-            throw new IllegalArgumentException("‘해당 없음’은 다른 항목과 함께 선택할 수 없습니다.");
-        }
-        EnumSet<SkinConcern> normalizedConcerns = concerns.isEmpty()
-                ? EnumSet.noneOf(SkinConcern.class)
-                : EnumSet.copyOf(concerns);
-        // EnumSet은 선언 순서로 반복 → unmodifiableSet으로 감싸도 그 순서가 유지된다(Set.copyOf는 순서 미보장이라 쓰지 않음).
-        return new SurveyResponse(userId,
-                Collections.unmodifiableSet(normalizedAvoidances),
-                Collections.unmodifiableSet(normalizedConcerns),
-                submittedAt);
+        return new SurveyResponse(userId, distinct(avoidances), distinct(concerns), submittedAt);
+    }
+
+    /** {@code Set.copyOf}를 쓰지 않는 이유: 순서를 보장하지 않는다. 여기서 순서는 계약이다. */
+    private static List<String> distinct(Collection<String> codes) {
+        return codes.stream().distinct().toList();
     }
 }

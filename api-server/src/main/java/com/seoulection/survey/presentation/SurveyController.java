@@ -5,6 +5,7 @@ import com.seoulection.common.security.AuthenticatedUser;
 import com.seoulection.survey.application.SurveyService;
 import com.seoulection.survey.application.dto.command.SubmitSurveyCommand;
 import com.seoulection.survey.application.dto.result.MySurveyResult;
+import com.seoulection.survey.application.dto.result.SurveyQuestionsResult;
 import com.seoulection.survey.application.dto.result.SurveyResult;
 import com.seoulection.survey.presentation.dto.request.SurveySubmitRequest;
 import jakarta.validation.Valid;
@@ -45,5 +46,16 @@ public class SurveyController {
     @GetMapping("/me")
     public MySurveyResult mySurvey(@AuthenticationPrincipal AuthenticatedUser user) {
         return ApiResponse.bare(surveyService.findMine(user.userId()));
+    }
+
+    /**
+     * 설문 문항·선택지 조회 — 프론트가 문구를 하드코딩하지 않고 여기서 받는다(관리자 수정 반영 경로).
+     *
+     * <p>공개하지 않는다. 설문 화면 자체가 로그인 뒤에만 열리므로 공개할 이유가 없고,
+     * {@code SecurityConfig}의 기본값이 "보호"라 목록에 넣지 않는 것만으로 인증이 걸린다.
+     */
+    @GetMapping("/questions")
+    public SurveyQuestionsResult questions() {
+        return ApiResponse.bare(surveyService.findQuestions());
     }
 }

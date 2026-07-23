@@ -1,8 +1,6 @@
 package com.seoulection.survey.infrastructure.persistence.jpa;
 
 import com.seoulection.survey.domain.entity.SurveyResponse;
-import com.seoulection.survey.domain.enums.AvoidanceFlag;
-import com.seoulection.survey.domain.enums.SkinConcern;
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
 import jakarta.persistence.Id;
@@ -24,7 +22,11 @@ import java.util.List;
  * 구현해 이 기본 동작을 바꾸지 말 것.
  *
  * <p>답변 두 개는 jsonb 한 컬럼에 통째 저장한다(SQL 필터가 필요해지기 전까진 컬럼으로 펼치지 않음).
- * Hibernate가 클래스패스의 Jackson 3로 enum 리스트를 {@code ["PREGNANT",...]} 형태로 직렬화한다.
+ * Hibernate가 클래스패스의 Jackson 3로 코드 리스트를 {@code ["PREGNANT",...]} 형태로 직렬화한다.
+ *
+ * <p>⚠️ 원소 타입이 enum에서 {@code String}(선택지 {@code code})으로 바뀌었지만 <b>jsonb 표현은 동일</b>하다
+ * — 옛 enum 상수명을 그대로 code로 시드했기 때문. 그래서 기존 행은 마이그레이션 없이 그대로 읽힌다.
+ * 대신 "모르는 값은 못 들어온다"는 보증이 타입에서 사라졌다 → {@code SurveyOptionCatalog}가 대신 막는다.
  */
 @Entity
 @Table(name = "survey_response")
@@ -36,17 +38,17 @@ public class SurveyResponseJpaEntity {
 
     @JdbcTypeCode(SqlTypes.JSON)
     @Column(columnDefinition = "jsonb", nullable = false)
-    private List<AvoidanceFlag> avoidances;     // 빈 배열 허용
+    private List<String> avoidances;            // 빈 배열 허용
 
     @JdbcTypeCode(SqlTypes.JSON)
     @Column(columnDefinition = "jsonb", nullable = false)
-    private List<SkinConcern> concerns;         // 빈 배열 허용
+    private List<String> concerns;              // 빈 배열 허용
 
     @Column(nullable = false)
     private Instant submittedAt;
 
-    private SurveyResponseJpaEntity(Long userId, List<AvoidanceFlag> avoidances,
-                                    List<SkinConcern> concerns, Instant submittedAt) {
+    private SurveyResponseJpaEntity(Long userId, List<String> avoidances,
+                                    List<String> concerns, Instant submittedAt) {
         this.userId = userId;
         this.avoidances = avoidances;
         this.concerns = concerns;
@@ -54,13 +56,12 @@ public class SurveyResponseJpaEntity {
     }
 
     static SurveyResponseJpaEntity fromDomain(SurveyResponse r) {
-        // EnumSet(선언 순서) → List로 옮겨 jsonb 배열 순서를 결정적으로 보존.
+        // 도메인이 확정한 순서를 그대로 jsonb 배열 순서로 보존한다.
         return new SurveyResponseJpaEntity(r.userId(),
                 List.copyOf(r.avoidances()), List.copyOf(r.concerns()), r.submittedAt());
     }
 
     SurveyResponse toDomain() {
-        // of(...)가 다시 EnumSet 정규화 → 불변식 재보장.
         return SurveyResponse.of(userId, avoidances, concerns, submittedAt);
     }
 }

@@ -54,12 +54,23 @@ services:
     container_name: seoulection-local-admin-server
     environment:
       MONGODB_URI: mongodb://mongo:27017/seoulection
+      # 설문 문항·선택지 마스터만 Postgres다(youtubers·videos·products는 그대로 Mongo).
+      # ⚠️ 어드민은 ddl-auto=none으로 붙는다 — survey_question/survey_option 테이블을 만드는 건 api-server다.
+      #    그래서 아래 depends_on에 api-server가 있다. 단 service_started는 "프로세스가 떴다"까지만
+      #    보장하므로, api-server가 스키마를 만들기 전에 /admin/survey를 열면 잠깐 에러가 날 수 있다(새로고침하면 된다).
+      SPRING_DATASOURCE_URL: jdbc:postgresql://postgres:5432/seoulection
+      SPRING_DATASOURCE_USERNAME: postgres
+      SPRING_DATASOURCE_PASSWORD: ""
       SERVER_PORT: 8081
     ports:
       - "8081:8081"
     depends_on:
       mongo:
         condition: service_healthy
+      postgres:
+        condition: service_healthy
+      api-server:
+        condition: service_started
 
 
   recommendation-server:

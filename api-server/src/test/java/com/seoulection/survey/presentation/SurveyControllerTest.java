@@ -10,6 +10,7 @@ import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
 import org.springframework.context.annotation.Import;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.MediaType;
+import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.test.web.servlet.MockMvc;
 import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.ObjectMapper;
@@ -40,6 +41,9 @@ class SurveyControllerTest {
 
     @Autowired
     ObjectMapper objectMapper;
+
+    @Autowired
+    JdbcTemplate jdbcTemplate;
 
     private String accessToken;
 
@@ -78,7 +82,7 @@ class SurveyControllerTest {
     }
 
     @Test
-    @DisplayName("NONE + 다른 항목 동시 선택은 도메인 불변식 위반 → 400 INVALID_INPUT")
+    @DisplayName("NONE + 다른 항목 동시 선택은 단독 선택(exclusive) 위반 → 400 INVALID_INPUT")
     void submit_noneWithOthers_returns400() throws Exception {
         mockMvc.perform(post("/api/v1/survey")
                         .header(HttpHeaders.AUTHORIZATION, "Bearer " + accessToken)
@@ -90,8 +94,10 @@ class SurveyControllerTest {
     }
 
     @Test
-    @DisplayName("목록 밖 enum 값은 역직렬화 단계에서 400 INVALID_INPUT (500으로 새지 않는다 — T010)")
-    void submit_unknownEnumValue_returns400NotF500() throws Exception {
+    @DisplayName("★ 선택지 마스터에 없는 코드는 400 INVALID_INPUT (500으로 새지 않는다 — T010)")
+    void submit_unknownCode_returns400NotF500() throws Exception {
+        // 선택지가 enum이던 시절엔 Jackson 역직렬화가 막던 자리다. 지금은 카탈로그 검증이 막는다 —
+        // 방어선이 옮겨갔을 뿐 응답 계약(400 INVALID_INPUT)은 같아야 한다.
         mockMvc.perform(post("/api/v1/survey")
                         .header(HttpHeaders.AUTHORIZATION, "Bearer " + accessToken)
                         .contentType(MediaType.APPLICATION_JSON)
@@ -149,6 +155,56 @@ class SurveyControllerTest {
     @DisplayName("★ 토큰 없이 조회하면 401 — 200이 나오면 Security가 아예 안 걸린 것이다")
     void mySurvey_withoutToken_returns401() throws Exception {
         mockMvc.perform(get("/api/v1/survey/me"))
+                .andExpect(status().isUnauthorized())
+                .andExpect(jsonPath("$.error.code").value("UNAUTHENTICATED"));
+    }
+
+    // ── 문항·선택지 조회 (GET /questions) — 관리자 수정이 사용자에게 닿는 경로 ──
+
+    @Test
+    @DisplayName("문항 조회는 시드된 문항 2개와 활성 선택지를 sortOrder 순으로 내려준다")
+    void questions_returnsSeededQuestionsInOrder() throws Exception {
+        mockMvc.perform(get("/api/v1/survey/questions")
+                        .header(HttpHeaders.AUTHORIZATION, "Bearer " + accessToken))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.questions[0].key").value("AVOIDANCE"))
+                .andExpect(jsonPath("$.questions[0].title").isNotEmpty())
+                .andExpect(jsonPath("$.questions[0].options[0].code").value("PREGNANT"))
+                .andExpect(jsonPath("$.questions[0].options[0].label").isNotEmpty())
+                .andExpect(jsonPath("$.questions[0].options[0].exclusive").value(false))
+                // 프론트가 배타 토글을 code 하드코딩 없이 구현할 수 있어야 한다.
+                .andExpect(jsonPath("$.questions[0].options[?(@.code == 'NONE')].exclusive").value(true))
+                .andExpect(jsonPath("$.questions[1].key").value("CONCERN"))
+                .andExpect(jsonPath("$.questions[1].options[0].code").value("ACNE"));
+    }
+
+    @Test
+    @DisplayName("★ 비활성(soft delete) 선택지는 조회에서 빠지고, 제출하면 400 — '삭제'가 실제로 효력을 갖는다")
+    void inactiveOption_hiddenFromQuestions_andRejectedOnSubmit() throws Exception {
+        // 시드 행을 건드리면 다른 테스트가 오염되므로, 비활성 행을 새로 하나 넣어 검증한다.
+        jdbcTemplate.update("""
+                insert into survey_option (question_key, code, label, sort_order, exclusive, active)
+                values ('AVOIDANCE', 'RETIRED_FOR_TEST', 'retired', 99, false, false)
+                on conflict (question_key, code) do nothing""");
+
+        mockMvc.perform(get("/api/v1/survey/questions")
+                        .header(HttpHeaders.AUTHORIZATION, "Bearer " + accessToken))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.questions[0].options[?(@.code == 'RETIRED_FOR_TEST')]").isEmpty());
+
+        mockMvc.perform(post("/api/v1/survey")
+                        .header(HttpHeaders.AUTHORIZATION, "Bearer " + accessToken)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {"avoidances":["RETIRED_FOR_TEST"],"concerns":[]}"""))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.error.code").value("INVALID_INPUT"));
+    }
+
+    @Test
+    @DisplayName("★ 토큰 없이 문항 조회하면 401 — 기본값이 '보호'라 목록에 안 넣은 것만으로 걸려야 한다")
+    void questions_withoutToken_returns401() throws Exception {
+        mockMvc.perform(get("/api/v1/survey/questions"))
                 .andExpect(status().isUnauthorized())
                 .andExpect(jsonPath("$.error.code").value("UNAUTHENTICATED"));
     }
