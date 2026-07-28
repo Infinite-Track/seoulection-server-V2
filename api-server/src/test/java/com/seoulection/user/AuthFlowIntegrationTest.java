@@ -2,6 +2,7 @@ package com.seoulection.user;
 
 import com.seoulection.TestcontainersConfiguration;
 import com.seoulection.skin.domain.repository.SkinReportRepository;
+import com.seoulection.user.domain.repository.UserRepository;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -14,6 +15,8 @@ import org.springframework.mock.web.MockMultipartFile;
 import org.springframework.test.web.servlet.MockMvc;
 import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.ObjectMapper;
+
+import java.time.Instant;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.multipart;
@@ -42,6 +45,9 @@ class AuthFlowIntegrationTest {
     @Autowired
     SkinReportRepository skinReportRepository;
 
+    @Autowired
+    UserRepository userRepository;
+
     @Test
     @DisplayName("가입 → 로그인 → 진짜 토큰으로 분석 → 리포트가 그 사용자에게 귀속된다")
     void signupLoginAnalyze_reportBelongsToTokenSubject() throws Exception {
@@ -50,7 +56,7 @@ class AuthFlowIntegrationTest {
         mockMvc.perform(post("/api/v1/auth/signup")
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("""
-                                {"email":"%s","password":"pw123456","nickname":"다연"}""".formatted(email)))
+                                {"email":"%s","password":"pw123456","nickname":"다연","ageOver14":true,"birthYear":1998}""".formatted(email)))
                 .andExpect(status().isOk());
 
         String loginBody = mockMvc.perform(post("/api/v1/auth/login")
@@ -81,6 +87,31 @@ class AuthFlowIntegrationTest {
                 .isPresent()
                 .get()
                 .satisfies(report -> assertThat(report.userId()).isEqualTo(userId));
+    }
+
+    /**
+     * 화면·검증만으로는 이 기능이 "된 것처럼" 보인다 — 체크박스를 강제하고 400도 잘 나오는데
+     * 정작 <b>DB에 아무것도 안 남는</b> 상태가 가능하다(매핑 한 줄만 빠뜨려도 그렇게 된다).
+     * 동의는 남기는 게 목적이므로 실제 컬럼에 값이 들어갔는지까지 본다.
+     */
+    @Test
+    @DisplayName("가입하면 만 14세 확인 시각이 실제로 DB에 저장된다")
+    void signup_persistsAgeConfirmedAt() throws Exception {
+        String email = "age-%s@b.com".formatted(System.nanoTime());
+        Instant before = Instant.now();
+
+        mockMvc.perform(post("/api/v1/auth/signup")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {"email":"%s","password":"pw123456","nickname":"다연","ageOver14":true,"birthYear":1998}""".formatted(email)))
+                .andExpect(status().isOk());
+
+        assertThat(userRepository.findByEmail(email))
+                .isPresent()
+                .get()
+                .satisfies(user -> assertThat(user.ageConfirmedAt())
+                        .isNotNull()
+                        .isBetween(before.minusSeconds(5), Instant.now().plusSeconds(5)));
     }
 
     @Test

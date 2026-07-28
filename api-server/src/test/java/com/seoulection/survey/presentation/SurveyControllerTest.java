@@ -217,7 +217,7 @@ class SurveyControllerTest {
         mockMvc.perform(post("/api/v1/auth/signup")
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("""
-                                {"email":"%s","password":"%s","nickname":"설문"}""".formatted(email, PASSWORD)))
+                                {"email":"%s","password":"%s","nickname":"설문","ageOver14":true,"birthYear":1998}""".formatted(email, PASSWORD)))
                 .andExpect(status().isOk());
 
         JsonNode tokens = objectMapper.readTree(mockMvc.perform(post("/api/v1/auth/login")

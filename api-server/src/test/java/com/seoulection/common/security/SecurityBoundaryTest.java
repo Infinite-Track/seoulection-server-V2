@@ -58,7 +58,7 @@ class SecurityBoundaryTest {
         mockMvc.perform(post("/api/v1/auth/signup")
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("""
-                                {"email":"","password":"pw123456","nickname":"x"}"""))
+                                {"email":"","password":"pw123456","nickname":"x","ageOver14":true,"birthYear":1998}"""))
                 .andExpect(status().isBadRequest())
                 .andExpect(jsonPath("$.error.code").value("INVALID_INPUT"));
 

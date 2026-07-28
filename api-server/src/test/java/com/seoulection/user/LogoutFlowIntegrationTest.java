@@ -50,7 +50,7 @@ class LogoutFlowIntegrationTest {
         mockMvc.perform(post("/api/v1/auth/signup")
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("""
-                                {"email":"%s","password":"pw123456","nickname":"다연"}""".formatted(email)))
+                                {"email":"%s","password":"pw123456","nickname":"다연","ageOver14":true,"birthYear":1998}""".formatted(email)))
                 .andExpect(status().isOk());
 
         JsonNode body = objectMapper.readTree(mockMvc.perform(post("/api/v1/auth/login")

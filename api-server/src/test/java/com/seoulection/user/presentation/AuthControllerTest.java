@@ -31,6 +31,7 @@ import java.time.temporal.ChronoUnit;
 
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.BDDMockito.given;
+import static org.mockito.BDDMockito.then;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.header;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
@@ -67,15 +68,16 @@ class AuthControllerTest {
     @Test
     @DisplayName("회원가입은 토큰 없이 호출할 수 있다 (공개 엔드포인트)")
     void signup_success() throws Exception {
-        given(userService.signUp(any())).willReturn(new UserResult(1L, "a@b.com", "쿠키"));
+        given(userService.signUp(any())).willReturn(new UserResult(1L, "a@b.com", "쿠키", 1998));
 
         mockMvc.perform(post("/api/v1/auth/signup")
                         .contentType(MediaType.APPLICATION_JSON)
-                        .content("{\"email\":\"a@b.com\",\"password\":\"pw123456\",\"nickname\":\"쿠키\"}"))
+                        .content("{\"email\":\"a@b.com\",\"password\":\"pw123456\",\"nickname\":\"쿠키\",\"ageOver14\":true,\"birthYear\":1998}"))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.id").value(1))
                 .andExpect(jsonPath("$.email").value("a@b.com"))
                 .andExpect(jsonPath("$.nickname").value("쿠키"))
+                .andExpect(jsonPath("$.birthYear").value(1998))
                 .andExpect(jsonPath("$.password").doesNotExist());
     }
 
@@ -84,7 +86,7 @@ class AuthControllerTest {
     void signup_blankEmail_returns400() throws Exception {
         mockMvc.perform(post("/api/v1/auth/signup")
                         .contentType(MediaType.APPLICATION_JSON)
-                        .content("{\"email\":\"\",\"password\":\"pw123456\",\"nickname\":\"쿠키\"}"))
+                        .content("{\"email\":\"\",\"password\":\"pw123456\",\"nickname\":\"쿠키\",\"ageOver14\":true,\"birthYear\":1998}"))
                 .andExpect(status().isBadRequest())
                 .andExpect(jsonPath("$.success").value(false))
                 .andExpect(jsonPath("$.error.code").value("INVALID_INPUT"));
@@ -95,9 +97,85 @@ class AuthControllerTest {
     void signup_malformedEmail_returns400() throws Exception {
         mockMvc.perform(post("/api/v1/auth/signup")
                         .contentType(MediaType.APPLICATION_JSON)
-                        .content("{\"email\":\"not-an-email\",\"password\":\"pw123456\",\"nickname\":\"쿠키\"}"))
+                        .content("{\"email\":\"not-an-email\",\"password\":\"pw123456\",\"nickname\":\"쿠키\",\"ageOver14\":true,\"birthYear\":1998}"))
                 .andExpect(status().isBadRequest())
                 .andExpect(jsonPath("$.error.code").value("INVALID_INPUT"));
+    }
+
+    @Test
+    @DisplayName("만 14세 확인을 거부하면(false) 400 INVALID_INPUT — 서비스까지 가지 않는다")
+    void signup_ageNotConfirmed_returns400() throws Exception {
+        mockMvc.perform(post("/api/v1/auth/signup")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"email\":\"a@b.com\",\"password\":\"pw123456\",\"nickname\":\"쿠키\",\"ageOver14\":false,\"birthYear\":1998}"))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.error.code").value("INVALID_INPUT"))
+                .andExpect(jsonPath("$.error.message").value("만 14세 이상만 가입할 수 있습니다."));
+
+        then(userService).shouldHaveNoInteractions();
+    }
+
+    /**
+     * ⚠️ 이 테스트가 이 기능에서 <b>가장 중요하다.</b>
+     *
+     * <p>{@code @AssertTrue}는 Bean Validation 규약상 <b>null을 valid로 통과시킨다.</b>
+     * {@code @NotNull}을 빠뜨리면 필드를 아예 안 보낸 요청이 그대로 가입에 성공하는데,
+     * 화면에서는 체크박스가 강제되니 <b>정상으로 보이고 API 직접 호출로만 뚫린다.</b>
+     * false 케이스만 테스트하면 이 구멍을 절대 못 잡는다.
+     */
+    @Test
+    @DisplayName("만 14세 필드를 아예 안 보내면 400 — @AssertTrue는 null을 통과시키므로 @NotNull이 있어야 한다")
+    void signup_ageFieldOmitted_returns400() throws Exception {
+        mockMvc.perform(post("/api/v1/auth/signup")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"email\":\"a@b.com\",\"password\":\"pw123456\",\"nickname\":\"쿠키\"}"))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.error.code").value("INVALID_INPUT"));
+
+        then(userService).shouldHaveNoInteractions();
+    }
+
+    @Test
+    @DisplayName("출생연도를 아예 안 보내면 400 — @NotNull이 없으면 래퍼 Integer가 null로 통과한다")
+    void signup_birthYearOmitted_returns400() throws Exception {
+        mockMvc.perform(post("/api/v1/auth/signup")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"email\":\"a@b.com\",\"password\":\"pw123456\",\"nickname\":\"쿠키\",\"ageOver14\":true}"))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.error.code").value("INVALID_INPUT"));
+
+        then(userService).shouldHaveNoInteractions();
+    }
+
+    /**
+     * 상한은 {@code @Max} 상수가 아니라 {@code SignUpCommand}가 매번 계산한다. 그래서 기대값도
+     * <b>하드코딩하지 않고</b> 현재 연도에서 만든다 — 상수로 적으면 해가 바뀔 때 테스트가 먼저 거짓이 된다.
+     */
+    @Test
+    @DisplayName("만 14세 미만인 출생연도면 400 — ageOver14=true와 모순되는 값은 거부한다")
+    void signup_birthYearTooRecent_returns400() throws Exception {
+        int tooYoung = java.time.Year.now().getValue() - 13;
+
+        mockMvc.perform(post("/api/v1/auth/signup")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"email\":\"a@b.com\",\"password\":\"pw123456\",\"nickname\":\"쿠키\","
+                                + "\"ageOver14\":true,\"birthYear\":" + tooYoung + "}"))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.error.code").value("INVALID_INPUT"))
+                .andExpect(jsonPath("$.error.message").value("출생연도를 올바르게 입력해 주세요."));
+    }
+
+    @Test
+    @DisplayName("출생연도가 1900년보다 이르면 400 (손상된 값 방어)")
+    void signup_birthYearTooOld_returns400() throws Exception {
+        mockMvc.perform(post("/api/v1/auth/signup")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"email\":\"a@b.com\",\"password\":\"pw123456\",\"nickname\":\"쿠키\","
+                                + "\"ageOver14\":true,\"birthYear\":1899}"))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.error.code").value("INVALID_INPUT"));
+
+        then(userService).shouldHaveNoInteractions();
     }
 
     @Test
@@ -108,7 +186,7 @@ class AuthControllerTest {
 
         mockMvc.perform(post("/api/v1/auth/signup")
                         .contentType(MediaType.APPLICATION_JSON)
-                        .content("{\"email\":\"a@b.com\",\"password\":\"pw123456\",\"nickname\":\"쿠키\"}"))
+                        .content("{\"email\":\"a@b.com\",\"password\":\"pw123456\",\"nickname\":\"쿠키\",\"ageOver14\":true,\"birthYear\":1998}"))
                 .andExpect(status().isConflict())
                 .andExpect(jsonPath("$.success").value(false))
                 .andExpect(jsonPath("$.error.code").value("DUPLICATE_EMAIL"));
@@ -119,7 +197,7 @@ class AuthControllerTest {
     void login_returnsTokens() throws Exception {
         Instant expiresAt = Instant.now().plus(30, ChronoUnit.MINUTES);
         given(authService.login(any())).willReturn(new LoginResult(
-                new UserResult(1L, "a@b.com", "쿠키"),
+                new UserResult(1L, "a@b.com", "쿠키", 1998),
                 new TokenPair(
                         new IssuedToken("access-token-value", expiresAt),
                         new IssuedToken("refresh-token-value", expiresAt.plus(14, ChronoUnit.DAYS)))));

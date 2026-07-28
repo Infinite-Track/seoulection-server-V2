@@ -54,19 +54,41 @@ public class UserJpaEntity {
 
     private Instant deletedAt;      // null = 활성, 값 있음 = 탈퇴 시각(@SQLDelete가 채운다)
 
-    private UserJpaEntity(Long id, String email, String password, String nickname, Instant createdAt) {
+    /**
+     * 만 14세 이상 확인 시각. null = 이 항목이 생기기 전에 가입한 사용자.
+     *
+     * <p>⚠️ <b>nullable이어야 한다.</b> 이 앱은 {@code ddl-auto=update}라 컬럼이 자동 추가되는데,
+     * {@code nullable = false}로 두면 기존 행들 때문에 {@code ALTER TABLE ... SET NOT NULL}이
+     * 실패해 기동이 깨진다.
+     */
+    private Instant ageConfirmedAt;
+
+    /**
+     * 출생연도 자기신고(연령대 통계용). null = 이 항목이 생기기 전에 가입한 사용자.
+     *
+     * <p>⚠️ {@code ageConfirmedAt}과 <b>같은 이유로 nullable이어야 한다.</b> {@code ddl-auto=update}는
+     * 기존 행을 채워 주지 않으므로 {@code nullable = false}면 {@code ALTER TABLE ... SET NOT NULL}이
+     * 실패해 기동이 깨진다. "신규 가입은 필수"는 DB가 아니라 {@code SignUpRequest}/{@code SignUpCommand}가 막는다.
+     */
+    private Integer birthYear;
+
+    private UserJpaEntity(Long id, String email, String password, String nickname,
+                          Instant createdAt, Instant ageConfirmedAt, Integer birthYear) {
         this.id = id;
         this.email = email;
         this.password = password;
         this.nickname = nickname;
         this.createdAt = createdAt;
+        this.ageConfirmedAt = ageConfirmedAt;
+        this.birthYear = birthYear;
     }
 
     static UserJpaEntity fromDomain(User u) {
-        return new UserJpaEntity(u.id(), u.email(), u.password(), u.nickname(), u.createdAt());
+        return new UserJpaEntity(u.id(), u.email(), u.password(), u.nickname(),
+                u.createdAt(), u.ageConfirmedAt(), u.birthYear());
     }
 
     User toDomain() {
-        return new User(id, email, password, nickname, createdAt);
+        return new User(id, email, password, nickname, createdAt, ageConfirmedAt, birthYear);
     }
 }

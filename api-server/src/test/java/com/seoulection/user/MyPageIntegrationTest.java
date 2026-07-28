@@ -55,7 +55,7 @@ class MyPageIntegrationTest {
         mockMvc.perform(post("/api/v1/auth/signup")
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("""
-                                {"email":"%s","password":"%s","nickname":"다연"}""".formatted(email, PASSWORD)))
+                                {"email":"%s","password":"%s","nickname":"다연","ageOver14":true,"birthYear":1998}""".formatted(email, PASSWORD)))
                 .andExpect(status().isOk());
 
         JsonNode tokens = login();
@@ -297,7 +297,7 @@ class MyPageIntegrationTest {
         mockMvc.perform(post("/api/v1/auth/signup")
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("""
-                                {"email":"%s","password":"%s","nickname":"재가입"}""".formatted(email, PASSWORD)))
+                                {"email":"%s","password":"%s","nickname":"재가입","ageOver14":true,"birthYear":1998}""".formatted(email, PASSWORD)))
                 .andExpect(status().isConflict())
                 .andExpect(jsonPath("$.error.code").value("DUPLICATE_EMAIL"));
     }
@@ -351,7 +351,7 @@ class MyPageIntegrationTest {
         mockMvc.perform(post("/api/v1/auth/signup")
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("""
-                                {"email":"%s","password":"%s","nickname":"남"}""".formatted(other, PASSWORD)))
+                                {"email":"%s","password":"%s","nickname":"남","ageOver14":true,"birthYear":1998}""".formatted(other, PASSWORD)))
                 .andExpect(status().isOk());
 
         JsonNode tokens = objectMapper.readTree(mockMvc.perform(post("/api/v1/auth/login")

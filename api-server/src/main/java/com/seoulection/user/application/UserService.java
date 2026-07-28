@@ -30,7 +30,8 @@ public class UserService {
         if (userRepository.existsByEmail(command.email())) {
             throw new AuthException(Reason.DUPLICATE_EMAIL, "중복 이메일(사전검사): " + command.email());
         }
-        User user = User.create(command.email(), passwordEncoder.encode(command.password()), command.nickname());
+        User user = User.create(command.email(), passwordEncoder.encode(command.password()),
+                command.nickname(), command.birthYear());
         try {
             return UserResult.from(userRepository.save(user));
         } catch (DataIntegrityViolationException e) {

@@ -35,7 +35,8 @@ public class AuthController {
     @PostMapping("/signup")
     public UserResponse signup(@Valid @RequestBody SignUpRequest request) {
         UserResult user = userService.signUp(
-                new SignUpCommand(request.email(), request.password(), request.nickname()));
+                new SignUpCommand(request.email(), request.password(), request.nickname(),
+                        request.ageOver14(), request.birthYear()));
         return ApiResponse.bare(UserResponse.from(user));
     }
 
