@@ -9,13 +9,19 @@ class SkinCategorySnapshot(BaseModel):
     score: float
 
 
-class RecommendRequest(BaseModel):
+class RecommendationBatchRequest(BaseModel):
+    category: str
     batch_id: UUID
+
+
+class RecommendRequest(BaseModel):
     user_id: int
     skin_report_id: int
     skin_type_code: str
     categories: list[SkinCategorySnapshot]
     limit: int = 5
+    algorithm: str | None = None
+    batches: list[RecommendationBatchRequest]
 
 
 class ProductScore(BaseModel):
@@ -26,6 +32,7 @@ class ProductScore(BaseModel):
 
     final_score: float
     match_score: float
+    dot_product: float
     cosine_similarity: float
     need_weighted_product_strength: float
     skin_type_score: float
@@ -36,7 +43,13 @@ class ProductScore(BaseModel):
     matched_features: list[str]
 
 
-class RecommendResponse(BaseModel):
+class RecommendationBatchResponse(BaseModel):
+    category: str
     batch_id: UUID
-    user_id: int
     results: list[ProductScore]
+
+
+class RecommendResponse(BaseModel):
+    user_id: int
+    algorithm: str
+    batches: list[RecommendationBatchResponse]

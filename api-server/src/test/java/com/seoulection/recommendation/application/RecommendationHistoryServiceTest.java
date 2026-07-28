@@ -1,6 +1,5 @@
 package com.seoulection.recommendation.application;
 
-import com.seoulection.product.application.dto.ProductRecommendResult;
 import com.seoulection.product.application.dto.ProductScoreResult;
 import com.seoulection.recommendation.application.dto.RecommendationHistoryPageResult;
 import com.seoulection.product.domain.entity.ProductCatalogSummary;
@@ -57,7 +56,8 @@ class RecommendationHistoryServiceTest {
                 batchId,
                 7L,
                 11L,
-                new ProductRecommendResult(batchId, 7L, List.of(first, second))
+                "v2",
+                List.of(first, second)
         );
 
         ArgumentCaptor<RecommendationBatch> batchCaptor =
@@ -70,7 +70,7 @@ class RecommendationHistoryServiceTest {
         List<RecommendationItem> items = itemsCaptor.getValue();
         assertThat(batch.userId()).isEqualTo(7L);
         assertThat(batch.skinReportId()).isEqualTo(11L);
-        assertThat(batch.algorithmVersion()).isEqualTo("v-test");
+        assertThat(batch.algorithmVersion()).isEqualTo("v2");
         assertThat(batch.batchId()).isEqualTo(batchId);
         assertThat(batch.recommendedAt()).isNotNull();
         assertThat(items).extracting(RecommendationItem::rank).containsExactly(1, 2);
@@ -141,7 +141,7 @@ class RecommendationHistoryServiceTest {
     private ProductScoreResult product(String productId, double finalScore, double riskPenalty) {
         return new ProductScoreResult(
                 productId, "serum", "brand", "Serum", finalScore,
-                0.205206, 0.631996, 0.324696, 1.0, riskPenalty,
+                0.205206, 1.234, 0.631996, 0.324696, 1.0, riskPenalty,
                 false, List.of(), List.of("water", "pores")
         );
     }

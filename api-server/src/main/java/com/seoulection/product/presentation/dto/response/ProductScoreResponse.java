@@ -16,6 +16,8 @@ public record ProductScoreResponse(
         double finalScore,
         @JsonProperty("match_score")
         double matchScore,
+        @JsonProperty("dot_product")
+        double dotProduct,
         @JsonProperty("cosine_similarity")
         double cosineSimilarity,
         @JsonProperty("need_weighted_product_strength")
@@ -38,6 +40,7 @@ public record ProductScoreResponse(
                 result.category(),
                 result.finalScore(),
                 result.matchScore(),
+                result.dotProduct(),
                 result.cosineSimilarity(),
                 result.needWeightedProductStrength(),
                 result.skinTypeScore(),

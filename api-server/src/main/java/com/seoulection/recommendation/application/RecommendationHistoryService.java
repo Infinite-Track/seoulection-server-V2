@@ -1,6 +1,5 @@
 package com.seoulection.recommendation.application;
 
-import com.seoulection.product.application.dto.ProductRecommendResult;
 import com.seoulection.product.application.dto.ProductScoreResult;
 import com.seoulection.recommendation.application.dto.RecommendationHistoryBatchResult;
 import com.seoulection.recommendation.application.dto.RecommendationHistoryPageResult;
@@ -21,6 +20,7 @@ import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Optional;
 import java.util.UUID;
 
 @Service
@@ -37,7 +37,7 @@ public class RecommendationHistoryService {
     public RecommendationHistoryService(
             RecommendationHistoryRepository repository,
             RecommendationHistoryCursorCodec cursorCodec,
-            @Value("${recommendation.algorithm-version:v1}") String algorithmVersion
+            @Value("${recommendation.algorithm-version:v2}") String algorithmVersion
     ) {
         this.repository = repository;
         this.cursorCodec = cursorCodec;
@@ -49,7 +49,8 @@ public class RecommendationHistoryService {
             UUID batchId,
             Long userId,
             Long skinReportId,
-            ProductRecommendResult result
+            String algorithm,
+            List<ProductScoreResult> productResults
     ) {
         Instant recommendedAt = Instant.now();
 
@@ -57,12 +58,12 @@ public class RecommendationHistoryService {
                 batchId,
                 userId,
                 skinReportId,
-                algorithmVersion,
+                Optional.ofNullable(algorithm).orElse(algorithmVersion),
                 recommendedAt
         );
 
         List<RecommendationItem> items = new ArrayList<>();
-        List<ProductScoreResult> results = result.results() == null ? List.of() : result.results();
+        List<ProductScoreResult> results = productResults == null ? List.of() : productResults;
         for (ProductScoreResult product : results) {
             if (product.productId() == null || product.productId().isBlank()) {
                 continue;
@@ -139,6 +140,7 @@ public class RecommendationHistoryService {
     private Map<String, Object> scoreDetail(ProductScoreResult product) {
         Map<String, Object> detail = new LinkedHashMap<>();
         detail.put("match_score", product.matchScore());
+        detail.put("dot_product", product.dotProduct());
         detail.put("cosine_similarity", product.cosineSimilarity());
         detail.put("need_weighted_product_strength", product.needWeightedProductStrength());
         detail.put("skin_type_score", product.skinTypeScore());

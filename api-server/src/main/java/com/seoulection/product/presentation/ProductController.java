@@ -42,7 +42,13 @@ public class ProductController {
     public ProductRecommendResponse recommend(@RequestBody ProductRecommendRequest request,
                                               @AuthenticationPrincipal AuthenticatedUser user) {
         return ProductRecommendResponse.from(
-                productService.recommend(user.userId(), request.skinReportId(), request.limit())
+                productService.recommend(
+                        user.userId(),
+                        request.skinReportId(),
+                        request.limit(),
+                        request.algorithm(),
+                        request.category()
+                )
         );
     }
 

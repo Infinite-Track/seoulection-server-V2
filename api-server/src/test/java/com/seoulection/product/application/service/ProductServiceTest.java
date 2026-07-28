@@ -5,6 +5,7 @@ import com.seoulection.product.application.ProductCatalogCursorCodec;
 import com.seoulection.product.application.dto.ProductCatalogSliceResult;
 import com.seoulection.product.application.dto.ProductDetailResult;
 import com.seoulection.product.application.dto.ProductRecommendResult;
+import com.seoulection.product.application.dto.ProductRecommendationBatchResult;
 import com.seoulection.product.application.dto.RecommendationRequest;
 import com.seoulection.product.domain.entity.ProductCatalog;
 import com.seoulection.product.domain.entity.ProductCatalogSummary;
@@ -120,25 +121,96 @@ class ProductServiceTest {
                 11L, 7L, "raw-id", "중성", "normal",
                 List.of(), List.of(), Instant.parse("2026-07-17T00:00:00Z")
         );
-        ProductRecommendResult recommendation = new ProductRecommendResult(
-                UUID.fromString("550e8400-e29b-41d4-a716-446655440099"),
-                7L,
-                List.of()
-        );
         given(skinReportRepository.findById(11L)).willReturn(Optional.of(skinReport));
-        given(recommendationClient.recommend(any())).willReturn(recommendation);
+        given(recommendationClient.recommend(any())).willAnswer(invocation -> {
+            RecommendationRequest request = invocation.getArgument(0);
+            return new ProductRecommendResult(
+                    7L,
+                    "v1",
+                    request.batches().stream()
+                            .map(batch -> new ProductRecommendationBatchResult(
+                                    batch.category(),
+                                    batch.batchId(),
+                                    List.of()
+                            ))
+                            .toList()
+            );
+        });
 
-        ProductRecommendResult result = productService.recommend(7L, 11L, 5);
+        ProductRecommendResult result = productService.recommend(
+                7L, 11L, 5, "v1", "treatments"
+        );
 
         ArgumentCaptor<RecommendationRequest> requestCaptor =
                 ArgumentCaptor.forClass(RecommendationRequest.class);
         then(recommendationClient).should().recommend(requestCaptor.capture());
-        UUID batchId = requestCaptor.getValue().batchId();
+        UUID batchId = requestCaptor.getValue().batches().get(0).batchId();
 
         assertThat(batchId).isNotNull();
-        assertThat(result.batchId()).isEqualTo(batchId);
+        assertThat(requestCaptor.getValue().algorithm()).isEqualTo("v1");
+        assertThat(requestCaptor.getValue().batches())
+                .extracting(batch -> batch.category())
+                .containsExactly("treatments");
+        assertThat(result.batches()).hasSize(1);
+        assertThat(result.batches().get(0).batchId()).isEqualTo(batchId);
         assertThat(result.userId()).isEqualTo(7L);
-        then(recommendationHistoryService).should().record(batchId, 7L, 11L, result);
+        then(recommendationHistoryService).should().record(
+                batchId,
+                7L,
+                11L,
+                "v1",
+                List.of()
+        );
+    }
+
+    @Test
+    @DisplayName("최초 all 요청은 여섯 카테고리마다 서로 다른 배치 ID를 만든다")
+    void recommend_allCreatesBatchPerCategory() {
+        SkinReport skinReport = new SkinReport(
+                11L, 7L, "raw-id", "중성", "normal",
+                List.of(), List.of(), Instant.parse("2026-07-17T00:00:00Z")
+        );
+        given(skinReportRepository.findById(11L)).willReturn(Optional.of(skinReport));
+        given(recommendationClient.recommend(any())).willAnswer(invocation -> {
+            RecommendationRequest request = invocation.getArgument(0);
+            return new ProductRecommendResult(
+                    7L,
+                    "v2",
+                    request.batches().stream()
+                            .map(batch -> new ProductRecommendationBatchResult(
+                                    batch.category(),
+                                    batch.batchId(),
+                                    List.of()
+                            ))
+                            .toList()
+            );
+        });
+
+        ProductRecommendResult result = productService.recommend(
+                7L, 11L, 5, null, "all"
+        );
+
+        ArgumentCaptor<RecommendationRequest> requestCaptor =
+                ArgumentCaptor.forClass(RecommendationRequest.class);
+        then(recommendationClient).should().recommend(requestCaptor.capture());
+
+        assertThat(requestCaptor.getValue().batches())
+                .extracting(batch -> batch.category())
+                .containsExactly(
+                        "treatments",
+                        "cleansers",
+                        "toners",
+                        "moisturizers",
+                        "sunscreens",
+                        "face masks"
+                );
+        assertThat(requestCaptor.getValue().batches())
+                .extracting(batch -> batch.batchId())
+                .doesNotHaveDuplicates();
+        assertThat(result.batches()).hasSize(6);
+        then(recommendationHistoryService).should(
+                org.mockito.Mockito.times(6)
+        ).record(any(), any(), any(), any(), any());
     }
 
     @Test

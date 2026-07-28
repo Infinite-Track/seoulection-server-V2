@@ -6,6 +6,8 @@ import com.seoulection.product.application.dto.ProductCatalogItemResult;
 import com.seoulection.product.application.dto.ProductCatalogSliceResult;
 import com.seoulection.product.application.dto.ProductDetailResult;
 import com.seoulection.product.application.dto.ProductRecommendResult;
+import com.seoulection.product.application.dto.ProductRecommendationBatchResult;
+import com.seoulection.product.application.dto.RecommendationBatchRequest;
 import com.seoulection.product.application.dto.RecommendationRequest;
 import com.seoulection.product.domain.entity.ProductCatalog;
 import com.seoulection.product.domain.entity.ProductCatalogSummary;
@@ -30,6 +32,14 @@ public class ProductService {
 
     private static final int DEFAULT_PAGE_SIZE = 20;
     private static final int MAX_PAGE_SIZE = 50;
+    private static final List<String> RECOMMENDATION_CATEGORIES = List.of(
+            "treatments",
+            "cleansers",
+            "toners",
+            "moisturizers",
+            "sunscreens",
+            "face masks"
+    );
 
     private final SkinReportRepository skinReportRepository;
     private final RecommendationClient recommendationClient;
@@ -85,7 +95,13 @@ public class ProductService {
         );
     }
 
-    public ProductRecommendResult recommend(Long userId, Long skinReportId, Integer limit) {
+    public ProductRecommendResult recommend(
+            Long userId,
+            Long skinReportId,
+            Integer limit,
+            String algorithm,
+            String category
+    ) {
         SkinReport skinReport = skinReportRepository.findById(skinReportId)
                 .orElseThrow(() -> new ProductException(
                         ProductException.Reason.SKIN_REPORT_NOT_FOUND,
@@ -99,23 +115,41 @@ public class ProductService {
             );
         }
 
-        UUID batchId = UUID.randomUUID();
+        List<RecommendationBatchRequest> batches = recommendationCategories(category).stream()
+                .map(categoryName -> new RecommendationBatchRequest(
+                        categoryName,
+                        UUID.randomUUID()
+                ))
+                .toList();
         RecommendationRequest request = new RecommendationRequest(
-                batchId,
                 userId,
                 skinReport.id(),
                 skinReport.skinTypeCode(),
                 skinReport.categories(),
-                limit == null ? 5 : limit
+                limit == null ? 5 : limit,
+                algorithm,
+                batches
         );
 
         ProductRecommendResult recommendation = recommendationClient.recommend(request);
+        List<ProductRecommendationBatchResult> verifiedBatches = batches.stream()
+                .map(requestBatch -> findMatchingBatch(
+                        recommendation,
+                        requestBatch
+                ))
+                .toList();
         ProductRecommendResult result = new ProductRecommendResult(
-                batchId,
-                recommendation.userId(),
-                recommendation.results()
+                userId,
+                recommendation.algorithm(),
+                verifiedBatches
         );
-        recommendationHistoryService.record(batchId, userId, skinReportId, result);
+        verifiedBatches.forEach(batch -> recommendationHistoryService.record(
+                batch.batchId(),
+                userId,
+                skinReportId,
+                recommendation.algorithm(),
+                batch.results()
+        ));
         return result;
     }
 
@@ -130,5 +164,48 @@ public class ProductService {
 
     private String normalize(String value) {
         return value == null ? "" : value.trim();
+    }
+
+    private List<String> recommendationCategories(String category) {
+        String normalized = normalize(category)
+                .toLowerCase()
+                .replace('_', ' ');
+        if (normalized.isEmpty() || normalized.equals("all")) {
+            return RECOMMENDATION_CATEGORIES;
+        }
+        if (!RECOMMENDATION_CATEGORIES.contains(normalized)) {
+            throw new ProductException(
+                    ProductException.Reason.INVALID_PRODUCT_QUERY,
+                    "지원하지 않는 추천 카테고리 category=" + category
+            );
+        }
+        return List.of(normalized);
+    }
+
+    private ProductRecommendationBatchResult findMatchingBatch(
+            ProductRecommendResult recommendation,
+            RecommendationBatchRequest requestBatch
+    ) {
+        if (recommendation == null || recommendation.batches() == null) {
+            throw unavailableRecommendationResponse(requestBatch);
+        }
+
+        return recommendation.batches().stream()
+                .filter(batch -> requestBatch.batchId().equals(batch.batchId()))
+                .filter(batch -> requestBatch.category().equals(batch.category()))
+                .findFirst()
+                .orElseThrow(() -> unavailableRecommendationResponse(requestBatch));
+    }
+
+    private ProductException unavailableRecommendationResponse(
+            RecommendationBatchRequest requestBatch
+    ) {
+        return new ProductException(
+                ProductException.Reason.RECOMMENDATION_UNAVAILABLE,
+                "추천 서버 배치 응답 불일치 category="
+                        + requestBatch.category()
+                        + ", batchId="
+                        + requestBatch.batchId()
+        );
     }
 }

@@ -1,5 +1,11 @@
 import math
 
+from app.scoring.algorithms import (
+    DEFAULT_MATCH_ALGORITHM,
+    MatchAlgorithm,
+    MatchComponents,
+)
+
 
 PRODUCT_FEATURES = [
     "acne",
@@ -14,23 +20,6 @@ PRODUCT_FEATURES = [
     "sensitivity",
     "wrinkle",
 ]
-
-GOOD_WHEN_HIGH = {
-    "water",
-}
-
-BAD_WHEN_HIGH = {
-    "acne",
-    "blackhead",
-    "dark_circle",
-    "melanin",
-    "oily_intensity",
-    "pores",
-    "red_spot",
-    "rough",
-    "sensitivity",
-    "wrinkle",
-}
 
 MATCH_THRESHOLD = 0.2
 
@@ -48,21 +37,14 @@ def normalize_score(value: float) -> float:
     return max(0.0, min(1.0, value))
 
 
-def to_user_need(product_key: str, skin_score: float) -> float:
+def to_user_need(skin_score: float) -> float:
     skin_score = normalize_score(skin_score)
-
-    if product_key in GOOD_WHEN_HIGH:
-        return 1.0 - skin_score
-
-    return skin_score
+    return 1.0 - skin_score
 
 
 def build_user_vector(user_features: dict) -> list[float]:
     return [
-        to_user_need(
-            product_key=feature,
-            skin_score=user_features.get(skin_key_for(feature), 0.0),
-        )
+        to_user_need(user_features.get(skin_key_for(feature), 1.0))
         for feature in PRODUCT_FEATURES
     ]
 
@@ -74,11 +56,15 @@ def build_product_vector(product: dict) -> list[float]:
     ]
 
 
-def cosine_similarity(user_vector: list[float], product_vector: list[float]) -> float:
-    dot_product = sum(
+def dot_product(user_vector: list[float], product_vector: list[float]) -> float:
+    return sum(
         user_value * product_value
         for user_value, product_value in zip(user_vector, product_vector)
     )
+
+
+def cosine_similarity(user_vector: list[float], product_vector: list[float]) -> float:
+    numerator = dot_product(user_vector, product_vector)
 
     user_norm = math.sqrt(
         sum(user_value * user_value for user_value in user_vector)
@@ -91,7 +77,7 @@ def cosine_similarity(user_vector: list[float], product_vector: list[float]) -> 
     if user_norm == 0 or product_norm == 0:
         return 0.0
 
-    return dot_product / (user_norm * product_norm)
+    return numerator / (user_norm * product_norm)
 
 
 def need_weighted_product_strength(
@@ -111,13 +97,24 @@ def need_weighted_product_strength(
     return weighted_strength / total_need
 
 
-def calculate_match_score(user_features: dict, product: dict) -> dict:
+def calculate_match_score(
+        user_features: dict,
+        product: dict,
+        match_algorithm: MatchAlgorithm = DEFAULT_MATCH_ALGORITHM,
+) -> dict:
     user_vector = build_user_vector(user_features)
     product_vector = build_product_vector(product)
 
+    dot_product_score = dot_product(user_vector, product_vector)
     cosine_score = cosine_similarity(user_vector, product_vector)
     strength_score = need_weighted_product_strength(user_vector, product_vector)
-    match_score = cosine_score * strength_score
+    match_score = match_algorithm.calculate(
+        MatchComponents(
+            dot_product=dot_product_score,
+            cosine_similarity=cosine_score,
+            need_weighted_product_strength=strength_score,
+        )
+    )
 
     matched_features = []
 
@@ -130,7 +127,9 @@ def calculate_match_score(user_features: dict, product: dict) -> dict:
             matched_features.append(feature)
 
     return {
+        "algorithm": match_algorithm.version,
         "match_score": match_score,
+        "dot_product": dot_product_score,
         "cosine_similarity": cosine_score,
         "need_weighted_product_strength": strength_score,
         "matched_features": matched_features,

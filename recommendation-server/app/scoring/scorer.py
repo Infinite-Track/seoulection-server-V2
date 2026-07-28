@@ -1,3 +1,4 @@
+from app.scoring.algorithms import DEFAULT_MATCH_ALGORITHM, MatchAlgorithm
 from app.scoring.similarity import (
     calculate_match_score,
     normalize_score,
@@ -23,15 +24,15 @@ def calculate_risk_penalty(
         product: dict,
 ) -> float:
     comedogenic_sensitivity = max(
-        to_user_need("acne",user_features.get("acne_score", 0.0)),
-        to_user_need("blackhead",user_features.get("blackhead_score", 0.0)),
-        to_user_need("pore",user_features.get("pore_score", 0.0)),
+        to_user_need(user_features.get("acne_score", 1.0)),
+        to_user_need(user_features.get("blackhead_score", 1.0)),
+        to_user_need(user_features.get("pores_score", 1.0)),
     )
 
     irritation_sensitivity = max(
-        to_user_need("sensitivity",user_features.get("sensitivity_score", 0.0)),
-        to_user_need("red_spot",user_features.get("red_spot_score", 0.0)),
-        to_user_need("rough", user_features.get("rough_score", 0.0)),
+        to_user_need(user_features.get("sensitivity_score", 1.0)),
+        to_user_need(user_features.get("red_spot_score", 1.0)),
+        to_user_need(user_features.get("rough_score", 1.0)),
     )
 
     comedogenic_penalty = (
@@ -51,10 +52,12 @@ def score_product(
         skin_type_code: str,
         product: dict,
         filter_reasons: list[str],
+        match_algorithm: MatchAlgorithm = DEFAULT_MATCH_ALGORITHM,
 ) -> dict:
     match_result = calculate_match_score(
         user_features=user_features,
         product=product,
+        match_algorithm=match_algorithm,
     )
 
     skin_type_score = calculate_skin_type_score(
@@ -83,6 +86,7 @@ def score_product(
         "category": product.get("category"),
         "final_score": round(final_score, 6),
         "match_score": round(match_result["match_score"], 6),
+        "dot_product": round(match_result["dot_product"], 6),
         "cosine_similarity": round(match_result["cosine_similarity"], 6),
         "need_weighted_product_strength": round(
             match_result["need_weighted_product_strength"],
