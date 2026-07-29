@@ -3,6 +3,7 @@ import unittest
 
 from app.scoring.algorithms import resolve_match_algorithm
 from app.scoring.similarity import (
+    CONCERN_TARGETS,
     PRODUCT_FEATURES,
     build_user_vector,
     calculate_match_score,
@@ -72,6 +73,59 @@ class MatchAlgorithmTest(unittest.TestCase):
     def test_unknown_algorithm_is_rejected(self):
         with self.assertRaisesRegex(ValueError, "Unsupported recommendation"):
             resolve_match_algorithm("v99")
+
+    def test_uses_configured_concern_target_mapping(self):
+        self.assertEqual(
+            [
+                "anti_hyperpigmentation",
+                "brightening",
+                "antioxidant",
+                "photoprotection",
+            ],
+            CONCERN_TARGETS["dark_circle"],
+        )
+        self.assertEqual(["hydration"], CONCERN_TARGETS["water"])
+        self.assertNotIn("pores", CONCERN_TARGETS)
+
+    def test_matched_features_are_top_three_explainable_contributions(self):
+        user_features = {
+            skin_key_for(feature): 0.0
+            for feature in PRODUCT_FEATURES
+        }
+        product = {
+            "pores": 1.0,
+            "water": 0.9,
+            "acne": 0.8,
+            "wrinkle": 0.7,
+            "rough": 0.6,
+        }
+
+        result = calculate_match_score(user_features, product)
+
+        self.assertEqual(
+            ["water", "acne", "wrinkle"],
+            result["matched_features"],
+        )
+        self.assertEqual(
+            [
+                {
+                    "feature": "water",
+                    "contribution": 0.9,
+                    "targets": ["hydration"],
+                },
+                {
+                    "feature": "acne",
+                    "contribution": 0.8,
+                    "targets": ["anti_acne", "sebum_control"],
+                },
+                {
+                    "feature": "wrinkle",
+                    "contribution": 0.7,
+                    "targets": CONCERN_TARGETS["wrinkle"],
+                },
+            ],
+            result["feature_contributions"],
+        )
 
 
 if __name__ == "__main__":

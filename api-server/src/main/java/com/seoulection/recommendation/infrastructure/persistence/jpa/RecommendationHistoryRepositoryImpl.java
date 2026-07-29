@@ -15,6 +15,7 @@ import org.springframework.stereotype.Repository;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Optional;
 import java.util.UUID;
 import java.util.function.Function;
 import java.util.stream.Collectors;
@@ -95,5 +96,24 @@ public class RecommendationHistoryRepositoryImpl implements RecommendationHistor
                         itemsByBatchId.getOrDefault(batch.batchId(), List.of())
                 ))
                 .toList();
+    }
+
+    @Override
+    public Optional<RecommendationItem> findOwnedItem(
+            UUID batchId,
+            Long userId,
+            String productId
+    ) {
+        if (!batchRepository.existsByBatchIdAndUserId(batchId, userId)) {
+            return Optional.empty();
+        }
+        return itemRepository.findByBatchIdAndProductId(batchId, productId)
+                .map(RecommendationItemJpaEntity::toDomain);
+    }
+
+    @Override
+    public Optional<RecommendationBatch> findOwnedBatch(UUID batchId, Long userId) {
+        return batchRepository.findByBatchIdAndUserId(batchId, userId)
+                .map(RecommendationBatchJpaEntity::toDomain);
     }
 }

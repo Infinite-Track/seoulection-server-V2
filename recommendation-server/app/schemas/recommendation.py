@@ -1,6 +1,6 @@
 from uuid import UUID
 
-from pydantic import BaseModel
+from pydantic import BaseModel, Field
 
 
 class SkinCategorySnapshot(BaseModel):
@@ -24,6 +24,12 @@ class RecommendRequest(BaseModel):
     batches: list[RecommendationBatchRequest]
 
 
+class FeatureContribution(BaseModel):
+    feature: str
+    contribution: float
+    targets: list[str]
+
+
 class ProductScore(BaseModel):
     product_id: str | None = None
     product_name: str
@@ -41,6 +47,7 @@ class ProductScore(BaseModel):
     filtered: bool
     filter_reasons: list[str]
     matched_features: list[str]
+    feature_contributions: list[FeatureContribution] = Field(default_factory=list)
 
 
 class RecommendationBatchResponse(BaseModel):

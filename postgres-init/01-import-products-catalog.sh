@@ -3,20 +3,13 @@ set -euo pipefail
 
 DB_USER="${POSTGRES_USER:-postgres}"
 DB_NAME="${POSTGRES_DB:-seoulection}"
+IMPORT_DIR="${PRODUCT_IMPORT_DIR:-/docker-entrypoint-initdb.d}"
 
-psql --username "$DB_USER" --dbname "$DB_NAME" --set ON_ERROR_STOP=1 <<'SQL'
-CREATE TABLE IF NOT EXISTS products_catalog (
-    id VARCHAR(64) PRIMARY KEY,
-    name VARCHAR(255) NOT NULL,
-    category VARCHAR(255),
-    brand VARCHAR(255),
-    thumbnail_url VARCHAR(2048),
-    mention_count BIGINT,
-    ad_ratio NUMERIC(8, 5),
-    content TEXT,
-    products_url_id BIGINT
-);
-
+psql \
+  --username "$DB_USER" \
+  --dbname "$DB_NAME" \
+  --set ON_ERROR_STOP=1 \
+  --set csv_path="$IMPORT_DIR/product_catalog.csv" <<'SQL'
 COPY products_catalog (
     id,
     name,
@@ -27,7 +20,7 @@ COPY products_catalog (
     ad_ratio,
     content,
     products_url_id
-) FROM '/docker-entrypoint-initdb.d/product_catalog.csv'
+) FROM :'csv_path'
   WITH (FORMAT csv, HEADER true);
 SQL
 

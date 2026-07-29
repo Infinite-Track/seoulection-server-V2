@@ -7,12 +7,18 @@ import org.springframework.data.repository.query.Param;
 
 import java.time.Instant;
 import java.util.List;
+import java.util.Optional;
 import java.util.UUID;
 
 interface RecommendationBatchJpaRepository
         extends JpaRepository<RecommendationBatchJpaEntity, UUID> {
 
     boolean existsByBatchIdAndUserId(UUID batchId, Long userId);
+
+    Optional<RecommendationBatchJpaEntity> findByBatchIdAndUserId(
+            UUID batchId,
+            Long userId
+    );
 
     @Query("""
             select b

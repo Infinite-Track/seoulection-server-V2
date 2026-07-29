@@ -97,4 +97,5 @@ def score_product(
         "filtered": bool(filter_reasons),
         "filter_reasons": filter_reasons,
         "matched_features": match_result["matched_features"],
+        "feature_contributions": match_result["feature_contributions"],
     }

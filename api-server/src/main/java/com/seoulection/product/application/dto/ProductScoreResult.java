@@ -29,6 +29,8 @@ public record ProductScoreResult(
         @JsonProperty("filter_reasons")
         List<String> filterReasons,
         @JsonProperty("matched_features")
-        List<String> matchedFeatures
+        List<String> matchedFeatures,
+        @JsonProperty("feature_contributions")
+        List<FeatureContributionResult> featureContributions
 ) {
 }

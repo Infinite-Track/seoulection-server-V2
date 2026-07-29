@@ -147,6 +147,12 @@ public class RecommendationHistoryService {
         detail.put("risk_penalty", product.riskPenalty());
         detail.put("filtered", product.filtered());
         detail.put("filter_reasons", product.filterReasons() == null ? List.of() : product.filterReasons());
+        detail.put(
+                "feature_contributions",
+                product.featureContributions() == null
+                        ? List.of()
+                        : product.featureContributions()
+        );
         return detail;
     }
 

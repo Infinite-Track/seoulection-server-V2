@@ -1,5 +1,6 @@
 package com.seoulection.recommendation.application;
 
+import com.seoulection.product.application.dto.FeatureContributionResult;
 import com.seoulection.product.application.dto.ProductScoreResult;
 import com.seoulection.recommendation.application.dto.RecommendationHistoryPageResult;
 import com.seoulection.product.domain.entity.ProductCatalogSummary;
@@ -142,7 +143,12 @@ class RecommendationHistoryServiceTest {
         return new ProductScoreResult(
                 productId, "serum", "brand", "Serum", finalScore,
                 0.205206, 1.234, 0.631996, 0.324696, 1.0, riskPenalty,
-                false, List.of(), List.of("water", "pores")
+                false, List.of(), List.of("water", "pores"),
+                List.of(new FeatureContributionResult(
+                        "water",
+                        0.8,
+                        List.of("hydration")
+                ))
         );
     }
 }

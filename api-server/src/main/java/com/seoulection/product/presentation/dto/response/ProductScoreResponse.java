@@ -2,6 +2,7 @@ package com.seoulection.product.presentation.dto.response;
 
 import com.fasterxml.jackson.annotation.JsonProperty;
 import com.seoulection.product.application.dto.ProductScoreResult;
+import com.seoulection.product.application.dto.FeatureContributionResult;
 
 import java.util.List;
 
@@ -30,7 +31,9 @@ public record ProductScoreResponse(
         @JsonProperty("filter_reasons")
         List<String> filterReasons,
         @JsonProperty("matched_features")
-        List<String> matchedFeatures
+        List<String> matchedFeatures,
+        @JsonProperty("feature_contributions")
+        List<FeatureContributionResult> featureContributions
 ) {
     public static ProductScoreResponse from(ProductScoreResult result) {
         return new ProductScoreResponse(
@@ -47,7 +50,8 @@ public record ProductScoreResponse(
                 result.riskPenalty(),
                 result.filtered(),
                 result.filterReasons(),
-                result.matchedFeatures()
+                result.matchedFeatures(),
+                result.featureContributions()
         );
     }
 }

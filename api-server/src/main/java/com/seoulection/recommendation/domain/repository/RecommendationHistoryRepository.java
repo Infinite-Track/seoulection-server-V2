@@ -6,6 +6,8 @@ import com.seoulection.recommendation.domain.entity.RecommendationItem;
 import com.seoulection.recommendation.domain.vo.RecommendationHistoryCursor;
 
 import java.util.List;
+import java.util.Optional;
+import java.util.UUID;
 
 public interface RecommendationHistoryRepository {
 
@@ -17,4 +19,12 @@ public interface RecommendationHistoryRepository {
             RecommendationHistoryCursor cursor,
             int limit
     );
+
+    Optional<RecommendationItem> findOwnedItem(
+            UUID batchId,
+            Long userId,
+            String productId
+    );
+
+    Optional<RecommendationBatch> findOwnedBatch(UUID batchId, Long userId);
 }

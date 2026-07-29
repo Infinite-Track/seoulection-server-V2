@@ -6,6 +6,7 @@ import org.springframework.data.repository.query.Param;
 
 import java.util.Collection;
 import java.util.List;
+import java.util.Optional;
 import java.util.UUID;
 
 interface RecommendationItemJpaRepository
@@ -19,5 +20,10 @@ interface RecommendationItemJpaRepository
             """)
     List<RecommendationItemJpaEntity> findAllByBatchIds(
             @Param("batchIds") Collection<UUID> batchIds
+    );
+
+    Optional<RecommendationItemJpaEntity> findByBatchIdAndProductId(
+            UUID batchId,
+            String productId
     );
 }

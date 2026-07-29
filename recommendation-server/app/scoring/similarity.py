@@ -21,7 +21,41 @@ PRODUCT_FEATURES = [
     "wrinkle",
 ]
 
+CONCERN_TARGETS: dict[str, list[str]] = {
+    "dark_circle": [
+        "anti_hyperpigmentation",
+        "brightening",
+        "antioxidant",
+        "photoprotection",
+    ],
+    "wrinkle": [
+        "anti_wrinkle",
+        "anti_aging",
+        "collagen_stimulating",
+        "elasticity",
+        "antioxidant",
+        "photoprotection",
+    ],
+    "blackhead": ["exfoliating"],
+    "acne": ["anti_acne", "sebum_control"],
+    "sensitivity": [
+        "anti_inflammatory",
+        "wound_healing",
+        "microbiome_balance",
+    ],
+    "melanin": [
+        "anti_hyperpigmentation",
+        "brightening",
+        "antioxidant",
+    ],
+    "water": ["hydration"],
+    "rough": ["exfoliating", "barrier_repair"],
+    "red_spot": ["anti_inflammatory", "microbiome_balance"],
+    "oily_intensity": ["sebum_control"],
+}
+
 MATCH_THRESHOLD = 0.2
+MATCHED_FEATURE_LIMIT = 3
 
 
 def skin_key_for(product_key: str) -> str:
@@ -116,15 +150,33 @@ def calculate_match_score(
         )
     )
 
-    matched_features = []
+    matched_feature_candidates = []
 
     for feature, user_value, product_value in zip(
             PRODUCT_FEATURES,
             user_vector,
             product_vector,
     ):
-        if user_value >= MATCH_THRESHOLD and product_value >= MATCH_THRESHOLD:
-            matched_features.append(feature)
+        if (
+                feature in CONCERN_TARGETS
+                and user_value >= MATCH_THRESHOLD
+                and product_value >= MATCH_THRESHOLD
+        ):
+            matched_feature_candidates.append(
+                (user_value * product_value, feature)
+            )
+
+    matched_feature_candidates.sort(key=lambda item: item[0], reverse=True)
+    feature_contributions = [
+        {
+            "feature": feature,
+            "contribution": round(contribution, 6),
+            "targets": CONCERN_TARGETS[feature],
+        }
+        for contribution, feature
+        in matched_feature_candidates[:MATCHED_FEATURE_LIMIT]
+    ]
+    matched_features = [item["feature"] for item in feature_contributions]
 
     return {
         "algorithm": match_algorithm.version,
@@ -133,4 +185,5 @@ def calculate_match_score(
         "cosine_similarity": cosine_score,
         "need_weighted_product_strength": strength_score,
         "matched_features": matched_features,
+        "feature_contributions": feature_contributions,
     }
