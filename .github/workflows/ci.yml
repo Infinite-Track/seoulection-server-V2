@@ -1,0 +1,133 @@
+name: CI
+
+# main이 항상 초록불이라는 보장을 만드는 것이 목적. 배포는 여기서 하지 않는다.
+#
+# ⚠️ 브랜치 보호에서 이 체크를 "필수"로 지정할 때 주의할 것:
+#    아래 paths 필터 때문에 recommendation-server(파이썬)만 고친 PR에서는 job이 아예 실행되지 않는다.
+#    실행되지 않은 필수 체크는 "대기 중"으로 남아 PR이 영원히 머지되지 않는다.
+#    필수 지정을 켜려면 항상 실행되는 게이트 job을 같이 두거나, 스킵 시 성공 처리하는 패턴이 필요하다.
+on:
+  pull_request:
+    paths:
+      - 'api-server/**'
+      - '.github/workflows/ci.yml'
+  push:
+    branches: [main]
+    paths:
+      - 'api-server/**'
+      - '.github/workflows/ci.yml'
+
+# 같은 브랜치에 연달아 push하면 앞선 실행을 취소한다.
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+# 최소 권한. 테스트만 도는 워크플로라 읽기면 충분하다.
+permissions:
+  contents: read
+
+jobs:
+  test:
+    name: api-server 테스트
+    runs-on: ubuntu-latest
+    # Testcontainers가 컨테이너를 못 받고 매달리면 러너가 6시간까지 돈다. 상한을 둔다.
+    timeout-minutes: 20
+    defaults:
+      run:
+        # ⚠️ gradlew는 저장소 루트가 아니라 api-server/ 에 있다(모노레포).
+        working-directory: api-server
+
+    steps:
+      - name: 체크아웃
+        uses: actions/checkout@v7
+
+      - name: JDK 17 설치
+        uses: actions/setup-java@v5
+        with:
+          java-version: '17'
+          distribution: temurin
+
+      # ~/.gradle 캐시. 첫 실행은 의존성을 전부 받고(2~3분), 이후 실행은 복원해서 쓴다.
+      # ⚠️ Actions 캐시는 브랜치 스코프다 — main에서 한 번 돌기 전까지 PR은 캐시를 못 받는다.
+      # 캐시 대상이 ~/.gradle이라 빌드 위치와 무관하다(build-root-directory 입력은 v4에서 없어졌다).
+      - name: Gradle 설정 및 캐시
+        uses: gradle/actions/setup-gradle@v6
+
+      # JWT_SECRET은 build.gradle.kts의 tasks.withType<Test>가 주입한다 → 저장소 시크릿 등록 불필요.
+      # Testcontainers(postgres:17·mongo:8·redis:8)는 ubuntu-latest에 내장된 Docker를 쓴다.
+      - name: 테스트
+        run: ./gradlew test --no-daemon
+
+      # 실패했을 때 로그만 보고 원인을 찾기 어려우므로 HTML 리포트를 남긴다.
+      # ⚠️ 이 step은 run이 아니라 uses라서 위의 working-directory가 적용되지 않는다 → 저장소 루트 기준 경로.
+      - name: 실패 시 테스트 리포트 업로드
+        if: failure()
+        uses: actions/upload-artifact@v7
+        with:
+          name: test-report
+          path: api-server/build/reports/tests/test
+          retention-days: 7
+
+  # 이미지를 만들어 GHCR(ghcr.io)에 올린다. EC2는 빌드하지 않고 여기서 pull만 한다.
+  #
+  # PR에서는 빌드까지만 하고 push는 하지 않는다.
+  #   main 머지 후에야 처음 도는 job이면, 깨졌을 때 main이 빨간불이 된다.
+  #   빌드를 PR에서 미리 태워두면 머지 후 처음 실행되는 건 push 한 단계뿐이다.
+  image:
+    name: 이미지 빌드 (main이면 GHCR push)
+    needs: test          # 테스트가 깨졌으면 이미지를 만들 이유가 없다
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    permissions:
+      contents: read
+      packages: write    # GHCR에 쓰려면 필요. test job에는 주지 않는다(최소 권한).
+
+    steps:
+      - name: 체크아웃
+        uses: actions/checkout@v7
+
+      # build-push-action이 요구하는 빌더. 레이어 캐시를 Actions 캐시로 주고받으려면 필요하다.
+      - name: Buildx 설정
+        uses: docker/setup-buildx-action@v4
+
+      # push하지 않는 PR에서는 로그인도 불필요하다.
+      - name: GHCR 로그인
+        if: github.event_name == 'push'
+        uses: docker/login-action@v4
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          # 저장소가 자동으로 발급하는 토큰. 별도 시크릿 등록이 필요 없다.
+          password: ${{ secrets.GITHUB_TOKEN }}
+
+      # 🔴 GHCR은 이미지 이름에 대문자를 허용하지 않는데 소유자명이 Infinite-Track이다.
+      #    ghcr.io/${{ github.repository_owner }}/... 를 그대로 쓰면 push가 실패한다.
+      #    이 액션이 소문자 변환과 태그 생성을 대신 해준다.
+      #
+      # 태그 두 개를 붙인다:
+      #   sha-<커밋7자리>  불변. 롤백과 "지금 뜬 게 어느 커밋인가" 추적용
+      #   latest          main에서만. 움직이는 포인터라 compose에서 쓰기 편하다
+      - name: 이미지 이름·태그 계산
+        id: meta
+        uses: docker/metadata-action@v6
+        with:
+          images: ghcr.io/${{ github.repository_owner }}/seoulection-api-server
+          tags: |
+            type=sha,prefix=sha-,format=short
+            type=raw,value=latest,enable={{is_default_branch}}
+
+      - name: 빌드 (main이면 push)
+        uses: docker/build-push-action@v7
+        with:
+          context: ./api-server
+          push: ${{ github.event_name == 'push' }}
+          tags: ${{ steps.meta.outputs.tags }}
+          labels: ${{ steps.meta.outputs.labels }}
+          # ⚠️ EC2가 x86_64다. 맥(arm64)에서 만든 이미지는 거기서 exec format error로 안 뜬다.
+          #    러너가 어차피 amd64지만, 나중에 arm64 인스턴스(t4g)로 바꾸면 여기를 고쳐야 한다.
+          platforms: linux/amd64
+          # 레이어 캐시를 Actions 캐시에 export/import한다. 러너는 매번 새로 뜨므로
+          # 이게 없으면 Dockerfile의 의존성 레이어가 매 실행 무효가 된다.
+          # (캐시 마운트는 export되지 않아 여기서 효과가 없다 — Dockerfile 주석 참조.)
+          cache-from: type=gha
+          cache-to: type=gha,mode=max
