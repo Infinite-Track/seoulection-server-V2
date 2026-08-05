@@ -1,0 +1,162 @@
+# 운영(EC2 1대) 배포용. 로컬 개발은 docker-compose-local.yml 을 쓴다.
+#
+# 로컬과 결정적으로 다른 점 세 가지:
+#   1. 이미지를 여기서 빌드하지 않고 GHCR에서 pull한다(recommendation-server만 예외).
+#      EC2에서 Gradle 빌드를 돌리면 t3.medium에서도 메모리·시간을 크게 먹고,
+#      어드민은 아예 불가능하다(소스가 형제 저장소에 있어 EC2에 없다).
+#   2. DB 포트를 하나도 퍼블리시하지 않는다. 컨테이너끼리는 compose 네트워크로 통신하므로
+#      퍼블리시가 필요 없고, 열어두면 인증 없는 Mongo·Redis가 인터넷에 노출된다.
+#   3. 어드민(8081)도 퍼블리시하지 않는다 — 어드민에는 인증이 없다(starter-security 미포함).
+#      접속은 SSH 터널로:  ssh -L 8081:localhost:8081 <EC2>   → 브라우저에서 localhost:8081
+#
+# 사용법:
+#   docker login ghcr.io -u <github-id>   # read:packages 권한 PAT 사용(최초 1회)
+#   cp .env.example .env && vi .env       # 값 채우기
+#   docker compose -f docker-compose-prod.yml pull
+#   docker compose -f docker-compose-prod.yml up -d
+#
+# 롤백: .env 의 API_IMAGE_TAG 를 sha-<커밋7자리> 로 바꾸고 pull + up -d.
+#       latest 는 계속 덮어써지므로 이전 버전을 지목하려면 sha 태그가 필요하다.
+
+services:
+  postgres:
+    image: postgres:17
+    container_name: seoulection-pg
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: seoulection
+      POSTGRES_USER: postgres
+      # ⚠️ 로컬의 POSTGRES_HOST_AUTH_METHOD: trust 를 의도적으로 뺐다(비번 없이 접속 허용).
+      # ⚠️ 이 비밀번호는 볼륨이 비어 있을 때(최초 기동) 한 번만 적용된다. 이미 데이터가 있는
+      #    볼륨에 붙이면 무시되므로, 기존 볼륨을 재사용할 거면 ALTER USER 로 직접 바꿔야 한다.
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?POSTGRES_PASSWORD를 .env에 설정하세요}
+    volumes:
+      - prod-pgdata:/var/lib/postgresql/data
+      - ./postgres-init:/docker-entrypoint-initdb.d:ro
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U postgres -d seoulection"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+      start_period: 10s
+
+  mongo:
+    image: mongo:8
+    container_name: seoulection-mongo
+    restart: unless-stopped
+    # ⚠️ 인증을 켜지 않았다. 포트를 퍼블리시하지 않아 compose 네트워크 밖에서는 닿을 수 없기 때문이다.
+    #    EC2에 셸 접근이 가능한 사람은 여전히 접근할 수 있다 — 그 선을 넘겨야 하면
+    #    MONGO_INITDB_ROOT_USERNAME/PASSWORD 를 켜고 MONGODB_URI 에 자격증명을 넣어야 한다.
+    volumes:
+      - prod-mongodata:/data/db
+      - ./mongo-init:/docker-entrypoint-initdb.d:ro
+    healthcheck:
+      test: ["CMD", "mongosh", "--quiet", "--eval", "db.adminCommand('ping').ok"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+      start_period: 10s
+
+  redis:
+    image: redis:8
+    container_name: seoulection-redis
+    restart: unless-stopped
+    # 토큰 상태(리프레시 보관·블랙리스트)는 전부 TTL로 만료되는 단명 데이터 → volume 없음.
+    # ⚠️ 재시작하면 전원 로그아웃된다(리프레시 토큰이 사라지므로). 의도된 트레이드오프다.
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+      start_period: 5s
+
+  # 이 저장소 안에 있어 EC2에 소스가 있고, 파이썬이라 빌드가 가볍다 → GHCR을 거치지 않는다.
+  # 포트는 퍼블리시하지 않는다 — api-server만 호출하는 내부 서비스다.
+  recommendation-server:
+    build:
+      context: ./recommendation-server
+      dockerfile: Dockerfile
+    container_name: seoulection-recommendation-server
+    restart: unless-stopped
+    environment:
+      DATABASE_URL: postgresql://postgres:${POSTGRES_PASSWORD}@postgres:5432/seoulection
+      REDIS_URL: redis://redis:6379/0
+      RECOMMENDATION_EXCLUSION_TTL_DAYS: 30
+    depends_on:
+      postgres:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+
+  api-server:
+    image: ghcr.io/infinite-track/seoulection-api-server:${API_IMAGE_TAG:-latest}
+    container_name: seoulection-api-server
+    restart: unless-stopped
+    environment:
+      SPRING_DATASOURCE_URL: jdbc:postgresql://postgres:5432/seoulection
+      SPRING_DATASOURCE_USERNAME: postgres
+      SPRING_DATASOURCE_PASSWORD: ${POSTGRES_PASSWORD}
+      MONGODB_URI: mongodb://mongo:27017/seoulection
+      REDIS_HOST: redis
+      REDIS_PORT: 6379
+      # ⚠️ 배포마다 바뀌면 전 사용자가 강제 로그아웃된다. 한 번 만들어 .env에 고정 보관할 것.
+      JWT_SECRET: ${JWT_SECRET:?JWT_SECRET을 .env에 설정하세요 — openssl rand -base64 48}
+      RECOMMENDATION_SERVER_BASE_URL: http://recommendation-server:8000
+      # ⚠️ 호출당 과금. 키가 없으면 기동은 되지만 분석이 전부 실패하므로 필수로 받는다.
+      SKIN_ANALYZER: ${SKIN_ANALYZER:-ailabtools}
+      AILABTOOLS_API_KEY: ${AILABTOOLS_API_KEY:?AILABTOOLS_API_KEY를 .env에 설정하세요}
+      # ⚠️ 스펙은 전 엔드포인트·파라미터·스키마를 통째로 노출한다. 운영에서는 끈다.
+      SPRINGDOC_ENABLED: "false"
+      # ⚠️ 프론트 도메인이 정해지면 반드시 바꿀 것. 기본값으로 두면 배포된 프론트가 CORS에 막힌다.
+      APP_CORS_ALLOWED_ORIGINS: ${APP_CORS_ALLOWED_ORIGINS:-http://localhost:3000}
+    ports:
+      - "${API_PORT:-8080}:8080"
+    depends_on:
+      postgres:
+        condition: service_healthy
+      mongo:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+      recommendation-server:
+        condition: service_started
+    # 어드민이 이 서비스를 기다리게 하려고 붙였다. 스프링은 컨텍스트 초기화(JPA 스키마 생성 포함)를
+    # 마친 뒤에야 포트를 열기 때문에, "포트가 열렸다"가 "스키마가 준비됐다"의 쓸 만한 근사치가 된다.
+    # (actuator가 없어 제대로 된 readiness 엔드포인트가 없다 — 있으면 그걸 쓰는 게 맞다.)
+    healthcheck:
+      test: ["CMD-SHELL", "bash -c 'echo > /dev/tcp/localhost/8080'"]
+      interval: 10s
+      timeout: 3s
+      retries: 12
+      start_period: 30s
+
+  admin-server:
+    image: ghcr.io/infinite-track/seoulection-admin:${ADMIN_IMAGE_TAG:-latest}
+    container_name: seoulection-admin-server
+    restart: unless-stopped
+    environment:
+      MONGODB_URI: mongodb://mongo:27017/seoulection
+      # 설문 문항·선택지 마스터만 Postgres다(youtubers·videos·products는 그대로 Mongo).
+      # ⚠️ 어드민은 ddl-auto=none으로 붙는다 — survey_question/survey_option 테이블을 만드는 건 api-server다.
+      #    그래서 아래 depends_on이 service_healthy(포트 열림 = 스키마 생성 완료)를 기다린다.
+      SPRING_DATASOURCE_URL: jdbc:postgresql://postgres:5432/seoulection
+      SPRING_DATASOURCE_USERNAME: postgres
+      SPRING_DATASOURCE_PASSWORD: ${POSTGRES_PASSWORD}
+      SERVER_PORT: 8081
+    # ⚠️ ports 없음 — 의도적이다. 어드민에는 인증이 없어서(starter-security 미포함) 퍼블리시하면
+    #    URL만 아는 누구나 설문 마스터를 수정할 수 있다. 접속은 SSH 터널로:
+    #      ssh -L 8081:localhost:8081 <EC2>
+    #    인증을 붙이기 전까지 이 줄을 되살리지 말 것.
+    depends_on:
+      mongo:
+        condition: service_healthy
+      postgres:
+        condition: service_healthy
+      api-server:
+        condition: service_healthy
+
+volumes:
+  # ⚠️ 인스턴스의 루트 EBS 안에 산다. 인스턴스를 종료하면 데이터도 함께 사라진다.
+  #    별도 EBS 볼륨 + 스냅샷 스케줄로 옮기는 것이 다음 과제다.
+  prod-pgdata:
+  prod-mongodata:
