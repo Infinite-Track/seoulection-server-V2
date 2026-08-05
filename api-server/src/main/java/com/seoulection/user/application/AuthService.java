@@ -1,16 +1,20 @@
 package com.seoulection.user.application;
 
 import com.seoulection.common.UnauthenticatedException;
+import com.seoulection.common.ratelimit.RateLimitExceededException;
+import com.seoulection.common.ratelimit.RateLimiter;
 import com.seoulection.common.security.AuthenticatedUser;
 import com.seoulection.user.application.RefreshTokenStore.StoredRefreshToken;
 import com.seoulection.user.application.dto.command.ChangePasswordCommand;
 import com.seoulection.user.application.dto.command.LoginCommand;
+import com.seoulection.user.application.dto.command.SignUpCommand;
 import com.seoulection.user.application.dto.result.LoginResult;
 import com.seoulection.user.application.dto.result.UserResult;
 import com.seoulection.user.domain.vo.IssuedToken;
 import com.seoulection.user.domain.vo.TokenPair;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Service;
 
 import java.time.Duration;
@@ -32,6 +36,72 @@ public class AuthService {
     private final RefreshTokenStore refreshTokenStore;
     private final AccessTokenBlacklist accessTokenBlacklist;
     private final TokenGenerationStore tokenGenerationStore;
+    private final RateLimiter rateLimiter;
+
+    /**
+     * 게스트 행의 유효 기한 = <b>게스트 액세스 토큰의 수명</b>. 토큰이 죽으면 그 행을 계정에 붙일 방법이
+     * 없으므로 두 값은 반드시 같아야 한다 — 따로 적으면 조용히 어긋난다.
+     * ({@code SecurityConfig}와 같은 방식의 필드 주입: {@code @RequiredArgsConstructor}는 final 필드만 받는다.)
+     */
+    @Value("${jwt.access-token-ttl}")
+    private Duration guestTokenTtl;
+
+    @Value("${auth.guest.rate-limit.limit}")
+    private int guestIssueLimit;
+    @Value("${auth.guest.rate-limit.window}")
+    private Duration guestIssueWindow;
+
+    /**
+     * 회원가입 → 가입 처리 후, <b>승격된 경우에 한해</b> 그 사용자의 기존 토큰을 전부 무효화한다.
+     *
+     * <p><b>왜 무효화가 필요한가:</b> 승격은 게스트 행의 내용을 바꿀 뿐 PK를 바꾸지 않는다. 그래서
+     * 가입 직전에 쓰던 게스트 토큰({@code role=GUEST})이 만료까지 그대로 살아 있고, 그 토큰으로
+     * 이제 정식 계정이 된 이 행에 계속 접근할 수 있다. {@link User#promote}의 재승격 차단이
+     * 계정 탈취는 막지만, "가입했는데 아직 게스트 권한인 토큰"이 남는 것 자체가 어긋난 상태다.
+     *
+     * <p><b>가입 결과에 토큰을 담아 주지는 않는다.</b> 기존 계약대로 클라이언트는 가입 후 로그인을 부른다 —
+     * 여기서 토큰을 주기 시작하면 "가입=로그인"이 되어 이메일 인증 같은 걸 나중에 끼워 넣을 자리가 없어진다.
+     */
+    public UserResult signUp(SignUpCommand command) {
+        UserResult user = userService.signUp(command);
+        if (command.guestUserId() != null) {
+            tokenGenerationStore.invalidateAll(user.id());
+        }
+        return user;
+    }
+
+    /**
+     * 게스트 진입 → {@code users} 행을 만들고 <b>액세스 토큰만</b> 발급한다(리프레시 없음).
+     *
+     * <p>자격 검증이 없다 — 그게 요점이다. 광고 링크로 들어온 사람이 아무것도 입력하지 않고
+     * 설문·피부 분석까지 진행할 수 있게 하는 입구다.
+     *
+     * <p><b>IP 기준으로 발급 횟수를 제한한다.</b> 게스트의 분석 한도는 {@code userId} 기준인데 게스트는
+     * 토큰마다 {@code userId}가 새로 생기므로, <b>발급을 막지 않으면 분석 한도가 무의미해진다</b>
+     * (토큰을 다시 받으면 카운터도 0에서 시작한다). 두 제한은 한 쌍으로만 의미가 있다 —
+     * 실질 상한은 {@code (IP당 발급 횟수) × (토큰당 분석 횟수)}다.
+     *
+     * <p>⚠️ <b>IP는 약한 식별자다.</b> 광고 유입은 모바일이고, 캐리어 NAT 뒤에서 수천 명이 한 IP를
+     * 공유한다. 한도를 낮게 잡으면 정상 사용자가 서로를 막는다 — 그래서 이쪽은 넉넉히 두고
+     * 실제 방어는 토큰당 분석 한도가 맡는다. 캠페인 시작 후 429 발생량을 보고 조정할 것.
+     *
+     * @param clientIp 호출자 IP. 웹 타입({@code HttpServletRequest})을 여기까지 들이지 않기 위해
+     *                 컨트롤러가 뽑아서 넘긴다.
+     */
+    public IssuedToken issueGuestToken(String clientIp) {
+        RateLimiter.Decision decision = rateLimiter.tryConsume(
+                "guest-issue:ip:" + clientIp, guestIssueLimit, guestIssueWindow);
+        if (!decision.allowed()) {
+            log.warn("게스트 발급 한도 초과: ip={}, limit={}", clientIp, guestIssueLimit);
+            throw new RateLimitExceededException(
+                    "요청이 너무 많아요. 잠시 후 다시 시도해 주세요.",
+                    decision.retryAfter(),
+                    "게스트 발급 한도 초과: ip=%s, limit=%d".formatted(clientIp, guestIssueLimit));
+        }
+
+        UserResult guest = userService.createGuest(guestTokenTtl);
+        return tokenIssuer.issueGuestAccessToken(guest.id(), tokenGenerationStore.current(guest.id()));
+    }
 
     /** 로그인 → 자격 검증 후 토큰 쌍 발급. 리프레시는 저장소에 보관해야 나중에 갱신·취소할 수 있다. */
     public LoginResult login(LoginCommand command) {

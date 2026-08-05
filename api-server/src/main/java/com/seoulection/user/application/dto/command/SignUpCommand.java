@@ -14,9 +14,13 @@ import java.time.Year;
  *                  체크박스는 "동의를 받았다"는 법적 기록이고 이쪽은 분석 데이터다. 둘 다 자기신고라
  *                  본인인증으로 검증하지는 않지만, <b>서로 모순되는 값은 거부한다</b>
  *                  (14세 미만인 출생연도로 "만 14세 이상"에 동의할 수는 없다).
+ * @param guestUserId 승격시킬 게스트 행의 PK. {@code null}이면 평범한 신규 가입이다.
+ *                  <p>컨트롤러가 {@code Authorization} 헤더의 <b>게스트 토큰</b>에서 뽑아 채운다 —
+ *                  요청 본문으로 받지 않는 이유는, 본문으로 받으면 그 토큰을 여기서 다시 검증해야 하고
+ *                  그건 필터가 이미 한 일이기 때문이다. 헤더로 오면 <b>검증된 주체</b>가 그대로 넘어온다.
  */
 public record SignUpCommand(String email, String password, String nickname, boolean ageOver14,
-                            int birthYear) {
+                            int birthYear, Long guestUserId) {
 
     /** 사람이 살아 있을 수 있는 가장 이른 출생연도. 오타·손상된 값을 거르기 위한 하한. */
     private static final int EARLIEST_BIRTH_YEAR = 1900;

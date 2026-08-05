@@ -11,6 +11,7 @@ import org.springframework.dao.DataAccessException;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpStatus;
 import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
+import org.springframework.security.core.authority.SimpleGrantedAuthority;
 import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.stereotype.Component;
 import org.springframework.web.filter.OncePerRequestFilter;
@@ -52,7 +53,12 @@ public class JwtAuthenticationFilter extends OncePerRequestFilter {
         if (token != null) {
             try {
                 AuthenticatedUser user = tokenVerifier.verify(token);
-                var authentication = new UsernamePasswordAuthenticationToken(user, null, List.of());
+                // ⚠️ authority를 반드시 채운다. 예전엔 List.of()(빈 목록)였는데, 그 상태로
+                // SecurityConfig에 hasRole()을 쓰면 <b>모든 요청이 403</b>이 된다. 반대로 authority를
+                // 안 채운 채 authenticated()만 쓰면 게스트 토큰 하나로 보호 엔드포인트가 전부 뚫린다.
+                // "누구인가"(주체)와 "무엇을 할 수 있나"(권한)는 여기서 함께 실려야 한다.
+                var authentication = new UsernamePasswordAuthenticationToken(
+                        user, null, List.of(new SimpleGrantedAuthority(user.role().authority())));
                 SecurityContextHolder.getContext().setAuthentication(authentication);
             } catch (UnauthenticatedException e) {
                 // 위조·만료·취소 — 인증 없이 통과시킨다. 보호 엔드포인트면 EntryPoint가 401을 낸다.

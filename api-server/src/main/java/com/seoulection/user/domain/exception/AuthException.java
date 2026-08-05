@@ -35,7 +35,16 @@ public class AuthException extends RuntimeException {
          * 갱신은 성공하는데 화면은 여전히 안 되는 이상한 상태에 빠진다.
          */
         INVALID_PASSWORD("INVALID_PASSWORD",
-                "현재 비밀번호가 올바르지 않습니다.");
+                "현재 비밀번호가 올바르지 않습니다."),
+        /**
+         * 이미 정식 계정이 된 행을 <b>옛 게스트 토큰</b>으로 다시 승격하려 함. → 409
+         *
+         * <p>승격 직후에도 그 게스트 토큰은 만료 전까지 살아 있다. 이걸 거부하지 않으면 방금 만든
+         * 계정의 이메일·비밀번호를 덮어쓸 수 있다. 신규 가입으로 조용히 우회시키지도 않는다 —
+         * 그러면 게스트 때 만든 설문·리포트가 사라진 걸 사용자가 모른 채 지나간다.
+         */
+        GUEST_ALREADY_PROMOTED("GUEST_ALREADY_PROMOTED",
+                "이미 가입이 완료된 상태입니다. 로그인해 주세요.");
 
         private final String code;
         private final String userMessage;

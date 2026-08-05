@@ -5,12 +5,14 @@ import com.seoulection.product.domain.exception.ProductException;
 import com.seoulection.recommendation.domain.exception.RecommendationHistoryException;
 import com.seoulection.skin.domain.exception.SkinAnalysisException;
 import com.seoulection.skin.domain.exception.SkinAnalysisException.Reason;
+import com.seoulection.common.ratelimit.RateLimitExceededException;
 import com.seoulection.user.domain.exception.AuthException;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.dao.QueryTimeoutException;
 import org.springframework.data.redis.RedisConnectionFailureException;
 import org.springframework.data.redis.RedisSystemException;
+import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.http.converter.HttpMessageNotReadableException;
@@ -58,6 +60,24 @@ public class GlobalExceptionHandler {
     }
 
     /**
+     * 호출 횟수 초과 → 429.
+     *
+     * <p><b>{@code Retry-After} 헤더를 반드시 함께 낸다.</b> 언제 풀리는지 알려주지 않으면 클라이언트가
+     * 계속 두드리는 것 말고 할 수 있는 게 없다 — 제한을 걸어 놓고 재시도 폭풍을 부르는 꼴이 된다.
+     * 값은 초 단위 정수다(HTTP 규약).
+     *
+     * <p>내부 상세(어느 키가 몇 회인지)는 로그로만 남긴다. 사용자에게 "당신은 IP 기준 12회째"라고
+     * 알려주면 한도 구조를 그대로 노출하는 셈이다.
+     */
+    @ExceptionHandler(RateLimitExceededException.class)
+    public ResponseEntity<ApiResponse<Void>> handleRateLimit(RateLimitExceededException e) {
+        log.info("횟수 제한 초과: {}", e.getMessage());
+        return ResponseEntity.status(HttpStatus.TOO_MANY_REQUESTS)
+                .header(HttpHeaders.RETRY_AFTER, String.valueOf(e.retryAfter().toSeconds()))
+                .body(ApiResponse.fail("RATE_LIMITED", e.userMessage()));
+    }
+
+    /**
      * 인증·계정 실패 → 원인({@link AuthException.Reason})별 상태코드.
      * 내부 상세(어떤 이메일/무엇이 틀렸는지)는 로그로만 남기고, 사용자에겐 userMessage만 노출.
      */
@@ -68,6 +88,7 @@ public class GlobalExceptionHandler {
             case INVALID_CREDENTIALS -> HttpStatus.UNAUTHORIZED;   // 401 자격증명 오류
             case DUPLICATE_EMAIL -> HttpStatus.CONFLICT;           // 409 리소스 충돌
             case INVALID_PASSWORD -> HttpStatus.BAD_REQUEST;       // 400 토큰은 멀쩡, 본문 값이 틀림
+            case GUEST_ALREADY_PROMOTED -> HttpStatus.CONFLICT;    // 409 이미 가입된 상태와의 충돌
         };
         log.info("인증 실패 reason={}: {}", reason, e.getMessage());
         return ResponseEntity.status(status)

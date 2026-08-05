@@ -4,6 +4,7 @@ import com.nimbusds.jose.jwk.source.ImmutableSecret;
 import com.seoulection.common.UnauthenticatedException;
 import com.seoulection.common.security.AuthenticatedUser;
 import com.seoulection.common.security.TokenVerifier;
+import com.seoulection.common.security.UserRole;
 import com.seoulection.user.application.AccessTokenBlacklist;
 import com.seoulection.user.application.TokenIssuer;
 import com.seoulection.user.application.TokenGenerationStore;
@@ -53,6 +54,15 @@ public class NimbusTokenIssuer implements TokenIssuer, TokenVerifier {
     /** 이 토큰이 속한 세대. 현재 세대와 다르면 죽은 토큰이다({@link TokenGenerationStore}). */
     private static final String CLAIM_GENERATION = "gen";
 
+    /**
+     * 권한 등급({@link UserRole}). 경로별 인가가 이 값 하나에 달려 있다.
+     *
+     * <p>⚠️ <b>클레임이 없으면 {@link UserRole#USER}로 본다.</b> 이 기능 배포 시점에 이미 발급돼 살아 있는
+     * 토큰들에는 이 클레임이 없기 때문이다 — 거부하면 멀쩡한 사용자가 전부 튕겨나간다. 게스트 토큰은
+     * <b>이 코드가 생긴 뒤에만</b> 발급되므로 "클레임 없음 → USER" 관대함이 권한 상승 구멍이 되지는 않는다.
+     */
+    private static final String CLAIM_ROLE = "role";
+
     /** HS256 서명에 필요한 최소 키 길이(256비트 = 32바이트). 미달이면 서명 강도가 알고리즘 요구에 못 미친다. */
     private static final int MIN_SECRET_BYTES = 32;
 
@@ -91,10 +101,21 @@ public class NimbusTokenIssuer implements TokenIssuer, TokenVerifier {
 
     @Override
     public TokenPair issue(Long userId, long generation) {
-        return new TokenPair(issueAccessToken(userId, generation), issueRefreshToken());
+        return new TokenPair(issueAccessToken(userId, generation, UserRole.USER), issueRefreshToken());
     }
 
-    private IssuedToken issueAccessToken(Long userId, long generation) {
+    /**
+     * {@inheritDoc}
+     *
+     * <p>{@link #issue}와 유일하게 다른 점은 <b>{@code role} 클레임과 리프레시 부재</b>다. 수명·서명·세대는
+     * 정식 토큰과 동일하게 간다 — 게스트라고 검증을 느슨하게 할 이유가 없다.
+     */
+    @Override
+    public IssuedToken issueGuestAccessToken(Long guestUserId, long generation) {
+        return issueAccessToken(guestUserId, generation, UserRole.GUEST);
+    }
+
+    private IssuedToken issueAccessToken(Long userId, long generation, UserRole role) {
         Instant now = Instant.now();
         Instant expiresAt = now.plus(accessTokenTtl);
 
@@ -103,6 +124,7 @@ public class NimbusTokenIssuer implements TokenIssuer, TokenVerifier {
                 .subject(String.valueOf(userId))
                 .claim(CLAIM_TOKEN_ID, UUID.randomUUID().toString())
                 .claim(CLAIM_GENERATION, generation)
+                .claim(CLAIM_ROLE, role.name())
                 .issuedAt(now)
                 .expiresAt(expiresAt)
                 .build();
@@ -179,6 +201,25 @@ public class NimbusTokenIssuer implements TokenIssuer, TokenVerifier {
             throw new UnauthenticatedException("로그인이 필요합니다.");
         }
 
-        return new AuthenticatedUser(userId, tokenId, jwt.getExpiresAt());
+        return new AuthenticatedUser(userId, tokenId, jwt.getExpiresAt(), resolveRole(jwt));
+    }
+
+    /**
+     * {@code role} 클레임 → {@link UserRole}.
+     *
+     * <p><b>없으면 {@link UserRole#USER}</b>(이 기능 배포 전에 발급된 토큰 — 거부하면 멀쩡한 사용자가 튕긴다).
+     * <p><b>있는데 모르는 값이면 거부</b>한다. 모르는 값을 USER로 관대하게 처리하면 그게 곧 권한 상승 경로다.
+     */
+    private UserRole resolveRole(Jwt jwt) {
+        String role = jwt.getClaimAsString(CLAIM_ROLE);
+        if (role == null) {
+            return UserRole.USER;
+        }
+        try {
+            return UserRole.valueOf(role);
+        } catch (IllegalArgumentException e) {
+            log.info("알 수 없는 role 클레임: {}", role);
+            throw new UnauthenticatedException("로그인이 필요합니다.");
+        }
     }
 }

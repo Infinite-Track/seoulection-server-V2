@@ -1,13 +1,13 @@
 package com.seoulection.user.presentation;
 
 import com.seoulection.common.UnauthenticatedException;
+import com.seoulection.common.security.ApiResponseAccessDeniedHandler;
 import com.seoulection.common.security.ApiResponseAuthenticationEntryPoint;
 import com.seoulection.common.security.ApiResponseErrorWriter;
 import com.seoulection.common.security.JwtAuthenticationFilter;
 import com.seoulection.common.security.SecurityConfig;
 import com.seoulection.common.security.TokenVerifier;
 import com.seoulection.user.application.AuthService;
-import com.seoulection.user.application.UserService;
 import com.seoulection.user.application.dto.result.LoginResult;
 import com.seoulection.user.application.dto.result.UserResult;
 import com.seoulection.user.domain.exception.AuthException;
@@ -48,15 +48,12 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
  */
 @WebMvcTest(AuthController.class)
 @Import({SecurityConfig.class, JwtAuthenticationFilter.class,
-        ApiResponseAuthenticationEntryPoint.class, ApiResponseErrorWriter.class})
+        ApiResponseAuthenticationEntryPoint.class, ApiResponseAccessDeniedHandler.class, ApiResponseErrorWriter.class})
 @ImportAutoConfiguration({SecurityAutoConfiguration.class, SecurityFilterAutoConfiguration.class})
 class AuthControllerTest {
 
     @Autowired
     MockMvc mockMvc;
-
-    @MockitoBean
-    UserService userService;
 
     @MockitoBean
     AuthService authService;
@@ -68,7 +65,7 @@ class AuthControllerTest {
     @Test
     @DisplayName("회원가입은 토큰 없이 호출할 수 있다 (공개 엔드포인트)")
     void signup_success() throws Exception {
-        given(userService.signUp(any())).willReturn(new UserResult(1L, "a@b.com", "쿠키", 1998));
+        given(authService.signUp(any())).willReturn(new UserResult(1L, "a@b.com", "쿠키", 1998));
 
         mockMvc.perform(post("/api/v1/auth/signup")
                         .contentType(MediaType.APPLICATION_JSON)
@@ -112,7 +109,7 @@ class AuthControllerTest {
                 .andExpect(jsonPath("$.error.code").value("INVALID_INPUT"))
                 .andExpect(jsonPath("$.error.message").value("만 14세 이상만 가입할 수 있습니다."));
 
-        then(userService).shouldHaveNoInteractions();
+        then(authService).shouldHaveNoInteractions();
     }
 
     /**
@@ -132,7 +129,7 @@ class AuthControllerTest {
                 .andExpect(status().isBadRequest())
                 .andExpect(jsonPath("$.error.code").value("INVALID_INPUT"));
 
-        then(userService).shouldHaveNoInteractions();
+        then(authService).shouldHaveNoInteractions();
     }
 
     @Test
@@ -144,7 +141,7 @@ class AuthControllerTest {
                 .andExpect(status().isBadRequest())
                 .andExpect(jsonPath("$.error.code").value("INVALID_INPUT"));
 
-        then(userService).shouldHaveNoInteractions();
+        then(authService).shouldHaveNoInteractions();
     }
 
     /**
@@ -175,13 +172,13 @@ class AuthControllerTest {
                 .andExpect(status().isBadRequest())
                 .andExpect(jsonPath("$.error.code").value("INVALID_INPUT"));
 
-        then(userService).shouldHaveNoInteractions();
+        then(authService).shouldHaveNoInteractions();
     }
 
     @Test
     @DisplayName("이미 사용 중인 이메일이면 409 DUPLICATE_EMAIL")
     void signup_duplicateEmail_returns409() throws Exception {
-        given(userService.signUp(any()))
+        given(authService.signUp(any()))
                 .willThrow(new AuthException(Reason.DUPLICATE_EMAIL, "dup"));
 
         mockMvc.perform(post("/api/v1/auth/signup")

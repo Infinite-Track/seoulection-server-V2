@@ -1,9 +1,11 @@
 package com.seoulection.recommendation.presentation;
 
 import com.seoulection.common.UnauthenticatedException;
+import com.seoulection.common.security.ApiResponseAccessDeniedHandler;
 import com.seoulection.common.security.ApiResponseAuthenticationEntryPoint;
 import com.seoulection.common.security.ApiResponseErrorWriter;
 import com.seoulection.common.security.AuthenticatedUser;
+import com.seoulection.common.security.UserRole;
 import com.seoulection.common.security.JwtAuthenticationFilter;
 import com.seoulection.common.security.SecurityConfig;
 import com.seoulection.common.security.TokenVerifier;
@@ -36,7 +38,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 
 @WebMvcTest(RecommendationFeedbackController.class)
 @Import({SecurityConfig.class, JwtAuthenticationFilter.class,
-        ApiResponseAuthenticationEntryPoint.class, ApiResponseErrorWriter.class})
+        ApiResponseAuthenticationEntryPoint.class, ApiResponseAccessDeniedHandler.class, ApiResponseErrorWriter.class})
 @ImportAutoConfiguration({SecurityAutoConfiguration.class, SecurityFilterAutoConfiguration.class})
 class RecommendationFeedbackControllerTest {
 
@@ -56,7 +58,7 @@ class RecommendationFeedbackControllerTest {
     @BeforeEach
     void setUp() {
         given(tokenVerifier.verify(VALID_TOKEN)).willReturn(
-                new AuthenticatedUser(7L, "jti", Instant.now().plusSeconds(1800))
+                new AuthenticatedUser(7L, "jti", Instant.now().plusSeconds(1800), UserRole.USER)
         );
         given(tokenVerifier.verify(org.mockito.ArgumentMatchers.argThat(
                 token -> !VALID_TOKEN.equals(token)

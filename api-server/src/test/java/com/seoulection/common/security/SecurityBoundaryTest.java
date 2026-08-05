@@ -103,6 +103,75 @@ class SecurityBoundaryTest {
         assertThat(wwwAuthenticate).doesNotContain("error_description", "error=", "Jwt", "expired");
     }
 
+    // ────────────────────────────── 게스트 등급 ──────────────────────────────
+
+    @Test
+    @DisplayName("게스트 진입은 공개 — 토큰 없이 액세스 토큰을 받는다(리프레시는 주지 않는다)")
+    void guestEntry_isPublic() throws Exception {
+        mockMvc.perform(post("/api/v1/auth/guest"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.accessToken").isNotEmpty())
+                .andExpect(jsonPath("$.expiresAt").isNotEmpty())
+                // 계약이다: 게스트 토큰은 갱신되지 않는다. 실수로 리프레시가 붙으면 여기서 깨진다.
+                .andExpect(jsonPath("$.refreshToken").doesNotExist());
+    }
+
+    @Test
+    @DisplayName("설문 문항은 공개 — 게스트 토큰을 받기 전에 설문 화면이 떠야 한다")
+    void surveyQuestions_isPublic() throws Exception {
+        MvcResult result = mockMvc.perform(get("/api/v1/survey/questions")).andReturn();
+        assertThat(result.getResponse().getStatus()).isNotEqualTo(401);
+    }
+
+    @Test
+    @DisplayName("★ 게스트 토큰으로 정식 사용자 전용 경로를 부르면 200이 아니라 403이다")
+    void guestToken_cannotReachUserOnlyEndpoints() throws Exception {
+        String guestToken = issueGuestToken();
+
+        // ⚠️ "401이 나오나"를 묻지 않는다. 게스트 토큰은 <b>유효한</b> 토큰이라 인증은 통과한다.
+        //    권한 분리가 빠지면 여기서 <b>200</b>이 나온다 — 그게 이 테스트가 잡으려는 사고다.
+        for (String userOnlyPath : new String[]{"/api/v1/users/me", "/api/v1/product-likes",
+                "/api/v1/recommendations/history"}) {
+            mockMvc.perform(get(userOnlyPath).header(HttpHeaders.AUTHORIZATION, "Bearer " + guestToken))
+                    .andExpect(status().isForbidden())
+                    // 403 본문도 ApiResponse 규약을 지켜야 한다. Security 필터 구역이라
+                    // GlobalExceptionHandler가 닿지 못하므로 전용 핸들러가 없으면 Boot 기본 JSON이 나간다.
+                    .andExpect(jsonPath("$.error.code").value("FORBIDDEN"));
+        }
+    }
+
+    @Test
+    @DisplayName("게스트 토큰으로 설문·피부 분석·추천에는 도달한다(403이 아니다)")
+    void guestToken_reachesAdFunnelEndpoints() throws Exception {
+        String guestToken = issueGuestToken();
+
+        // 설문 제출은 게스트의 첫 단계다 — 통과해야 한다(빈 선택은 유효한 제출이다).
+        mockMvc.perform(post("/api/v1/survey")
+                        .header(HttpHeaders.AUTHORIZATION, "Bearer " + guestToken)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {"avoidances":[],"concerns":[]}"""))
+                .andExpect(status().isOk());
+
+        // 추천은 인가를 통과해 컨트롤러까지 도달하면 된다(리포트가 없으니 4xx는 정상).
+        // 여기서 403이 나오면 게스트 흐름의 마지막 단계가 막힌 것이다.
+        MvcResult recommend = mockMvc.perform(post("/api/v1/products/recommend")
+                        .header(HttpHeaders.AUTHORIZATION, "Bearer " + guestToken)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {"skinReportId":1,"limit":5}"""))
+                .andReturn();
+        assertThat(recommend.getResponse().getStatus()).isNotEqualTo(403);
+    }
+
+    /** 실제 발급 경로로 진짜 게스트 토큰을 얻는다 — 손으로 만든 토큰은 검증 규칙을 우회할 수 있다. */
+    private String issueGuestToken() throws Exception {
+        String body = mockMvc.perform(post("/api/v1/auth/guest"))
+                .andExpect(status().isOk())
+                .andReturn().getResponse().getContentAsString();
+        return com.jayway.jsonpath.JsonPath.read(body, "$.accessToken");
+    }
+
     private String bodyOf(org.springframework.test.web.servlet.ResultActions actions) throws Exception {
         return actions.andExpect(status().isUnauthorized())
                 .andReturn().getResponse().getContentAsString();
