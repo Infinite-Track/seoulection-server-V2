@@ -1,6 +1,5 @@
 package com.seoulection.user.application;
 
-import com.seoulection.user.domain.vo.IssuedToken;
 import com.seoulection.user.domain.vo.TokenPair;
 
 /**
@@ -19,15 +18,4 @@ public interface TokenIssuer {
      *                   시점의 값이 될 수 있다(그 사이 비밀번호가 바뀌면 둘이 어긋난다).
      */
     TokenPair issue(Long userId, long generation);
-
-    /**
-     * 게스트에게는 <b>액세스 토큰만</b> 발급한다 — 리프레시가 없다.
-     *
-     * <p>리프레시는 "이 사람이 계속 로그인 상태여야 한다"는 약속이고, 게스트에게 줄 약속이 아니다.
-     * 광고 유입 흐름(설문 → 촬영 → 결과)은 한 자리에서 끝나므로 액세스 토큰 수명이면 충분하다.
-     *
-     * <p>대가는 분명하다: <b>만료되면 갱신할 방법이 없다.</b> 도중에 이탈했다 돌아온 방문자는 새 게스트가 되고,
-     * 이전 설문·리포트는 주인 없이 남는다(무해하지만 회수 불가).
-     */
-    IssuedToken issueGuestAccessToken(Long guestUserId, long generation);
 }

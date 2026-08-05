@@ -40,7 +40,7 @@ public class SkinAnalysisController {
         validateImage(image);
 
         byte[] imageData = readBytes(image);
-        return ApiResponse.bare(skinAnalysisService.analyze(imageData, user.userId(), user.role()));
+        return ApiResponse.bare(skinAnalysisService.analyze(imageData, user.userId()));
     }
 
     private void validateImage(MultipartFile image) {

@@ -4,6 +4,7 @@ import com.seoulection.common.UnauthenticatedException;
 import com.seoulection.user.application.dto.command.ChangePasswordCommand;
 import com.seoulection.user.application.dto.command.LoginCommand;
 import com.seoulection.user.application.dto.command.SignUpCommand;
+import com.seoulection.user.application.dto.command.SocialLoginCommand;
 import com.seoulection.user.application.dto.result.UserResult;
 import com.seoulection.user.domain.entity.User;
 import com.seoulection.user.domain.exception.AuthException;
@@ -15,7 +16,7 @@ import org.springframework.security.crypto.bcrypt.BCryptPasswordEncoder;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
 
-import java.time.Duration;
+import java.util.Optional;
 import java.util.UUID;
 
 /**
@@ -28,19 +29,13 @@ public class UserService {
     private final UserRepository userRepository;
     private final PasswordEncoder passwordEncoder = new BCryptPasswordEncoder();
 
-    /**
-     * 회원가입. {@code guestUserId}가 있으면 <b>새 행을 만들지 않고 그 게스트 행을 승격</b>한다 —
-     * PK가 유지되므로 게스트로 남긴 설문·피부 리포트가 그대로 계정의 것이 된다.
-     */
     public UserResult signUp(SignUpCommand command) {
         // 1차: 친절한 사전검사(대부분의 중복은 여기서 걸린다).
         if (userRepository.existsByEmail(command.email())) {
             throw new AuthException(Reason.DUPLICATE_EMAIL, "중복 이메일(사전검사): " + command.email());
         }
-        String hashedPassword = passwordEncoder.encode(command.password());
-        User user = command.guestUserId() == null
-                ? User.create(command.email(), hashedPassword, command.nickname(), command.birthYear())
-                : promoteGuest(command.guestUserId(), command, hashedPassword);
+        User user = User.create(command.email(), passwordEncoder.encode(command.password()),
+                command.nickname(), command.birthYear());
         try {
             return UserResult.from(userRepository.save(user));
         } catch (DataIntegrityViolationException e) {
@@ -50,36 +45,39 @@ public class UserService {
     }
 
     /**
-     * 게스트로 방문한 <b>익명 행</b>에 계정 정보를 채워 넣는다.
+     * 소셜 로그인 — <b>가입과 로그인이 한 경로다.</b> 이미 있으면 그 계정을 돌려주고, 없으면 만든다.
      *
-     * <p>승격 가능 여부의 판정은 도메인({@link User#promote})이 한다 — 여기서는 그 판정 실패를
-     * 사용자에게 보일 수 있는 실패로 번역만 한다. {@code IllegalStateException}이 그대로 올라가면
-     * 전역 핸들러가 500을 내는데, 이건 서버 잘못이 아니라 <b>못 쓰는 토큰으로 가입을 시도한 것</b>이다.
+     * <h2>🔴 이메일이 확인된 경우에만 기존 계정과 연결한다</h2>
+     * 구글이 {@code email_verified=true}로 보증했다면 그 사람은 <b>실제로 그 메일함을 통제한다</b> —
+     * 비밀번호 재설정으로도 계정을 가져갈 수 있는 사람이므로 연결해도 새 공격면이 아니다.
+     * 반대로 확인되지 않은 이메일로 연결을 허용하면, 남의 주소를 적어 둔 계정 하나로
+     * <b>그 이메일의 기존 계정을 통째로 가져갈 수 있다.</b>
+     *
+     * <p>소셜로 새로 만든 계정에는 <b>어떤 평문과도 일치하지 않는 해시</b>를 넣는다. 랜덤 UUID를 인코딩하므로
+     * 평문을 아는 사람이 아무도 없고, 따라서 이 계정으로는 비밀번호 로그인이 성립하지 않는다.
+     * 별도 컬럼 없이 "소셜 전용 계정"이 자연히 강제된다.
      */
-    private User promoteGuest(Long guestUserId, SignUpCommand command, String hashedPassword) {
-        User guest = userRepository.findById(guestUserId)
-                // 토큰은 유효한데 행이 없다 = 게스트 정리 배치가 지웠거나 데이터가 어긋난 상태.
-                .orElseThrow(() -> new UnauthenticatedException("로그인이 필요합니다."));
-        try {
-            return guest.promote(command.email(), hashedPassword, command.nickname(), command.birthYear());
-        } catch (IllegalStateException e) {
-            // 이미 승격된 행 = 옛 게스트 토큰의 재사용. 신규 가입으로 조용히 떨어뜨리면 안 된다 —
-            // 그러면 "가입은 됐는데 게스트 때 만든 설문·리포트가 사라진" 상태를 사용자가 모른 채 지나간다.
-            throw new AuthException(Reason.GUEST_ALREADY_PROMOTED,
-                    "이미 승격된 게스트 행에 재승격 시도: guestUserId=" + guestUserId, e);
+    public UserResult socialLogin(SocialIdTokenVerifier.SocialAccount account,
+                                  SocialLoginCommand command) {
+        Optional<User> existing = userRepository.findByEmail(account.email());
+        if (existing.isPresent()) {
+            if (!account.emailVerified()) {
+                throw new AuthException(Reason.INVALID_CREDENTIALS,
+                        "이메일 미확인 소셜 계정으로 기존 계정 연결 시도: " + account.email());
+            }
+            return UserResult.from(existing.get());
         }
-    }
 
-    /**
-     * 광고 링크로 유입된 미가입 방문자의 {@code users} 행을 만든다.
-     *
-     * <p>비밀번호 자리에는 <b>어떤 평문과도 일치하지 않는 해시</b>를 넣는다. 랜덤 UUID를 인코딩하므로
-     * 평문을 아는 사람이 아무도 없고, 따라서 이 행으로는 로그인이 성립하지 않는다(placeholder 이메일을
-     * 알아낸 사람이 있어도 마찬가지다).
-     */
-    public UserResult createGuest(Duration guestTokenTtl) {
         String unusablePassword = passwordEncoder.encode(UUID.randomUUID().toString());
-        return UserResult.from(userRepository.save(User.createGuest(unusablePassword, guestTokenTtl)));
+        String nickname = (account.name() == null || account.name().isBlank())
+                ? "회원" : account.name();
+        try {
+            return UserResult.from(userRepository.save(User.create(
+                    account.email(), unusablePassword, nickname, command.birthYear())));
+        } catch (DataIntegrityViolationException e) {
+            // 조회~저장 사이에 같은 이메일이 생긴 경우(동시 요청). 500 대신 같은 원인으로 통일한다.
+            throw new AuthException(Reason.DUPLICATE_EMAIL, "중복 이메일(unique 위반): " + account.email(), e);
+        }
     }
 
     public UserResult login(LoginCommand command) {

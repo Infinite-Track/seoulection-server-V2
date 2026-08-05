@@ -1,6 +1,5 @@
 package com.seoulection.product.presentation;
 
-import com.seoulection.common.security.ApiResponseAccessDeniedHandler;
 import com.seoulection.common.security.ApiResponseAuthenticationEntryPoint;
 import com.seoulection.common.security.ApiResponseErrorWriter;
 import com.seoulection.common.security.JwtAuthenticationFilter;
@@ -31,7 +30,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 
 @WebMvcTest(ProductController.class)
 @Import({SecurityConfig.class, JwtAuthenticationFilter.class,
-        ApiResponseAuthenticationEntryPoint.class, ApiResponseAccessDeniedHandler.class, ApiResponseErrorWriter.class})
+        ApiResponseAuthenticationEntryPoint.class, ApiResponseErrorWriter.class})
 @ImportAutoConfiguration({SecurityAutoConfiguration.class, SecurityFilterAutoConfiguration.class})
 class ProductControllerTest {
 

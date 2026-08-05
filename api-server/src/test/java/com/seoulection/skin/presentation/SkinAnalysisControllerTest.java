@@ -1,18 +1,16 @@
 package com.seoulection.skin.presentation;
 
 import com.seoulection.common.UnauthenticatedException;
-import com.seoulection.common.ratelimit.RateLimiter;
-import com.seoulection.common.security.ApiResponseAccessDeniedHandler;
 import com.seoulection.common.security.ApiResponseAuthenticationEntryPoint;
 import com.seoulection.common.security.ApiResponseErrorWriter;
 import com.seoulection.common.security.AuthenticatedUser;
-import com.seoulection.common.security.UserRole;
 import com.seoulection.common.security.JwtAuthenticationFilter;
 import com.seoulection.common.security.SecurityConfig;
 import com.seoulection.common.security.TokenVerifier;
 import com.seoulection.skin.application.SkinAnalysisService;
 import com.seoulection.skin.domain.entity.SkinReport;
 import com.seoulection.skin.domain.repository.SkinAnalysisRawRepository;
+import com.seoulection.common.ratelimit.RateLimiter;
 import com.seoulection.skin.domain.repository.SkinReportRepository;
 import com.seoulection.skin.infrastructure.analyzer.MockSkinAnalyzer;
 import org.junit.jupiter.api.BeforeEach;
@@ -30,7 +28,6 @@ import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.web.servlet.MockMvc;
 
 import static org.mockito.ArgumentMatchers.any;
-import static org.mockito.ArgumentMatchers.anyInt;
 import static org.mockito.Mockito.when;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.multipart;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
@@ -49,7 +46,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 @WebMvcTest(SkinAnalysisController.class)
 @Import({SkinAnalysisService.class, MockSkinAnalyzer.class,
         SecurityConfig.class, JwtAuthenticationFilter.class,
-        ApiResponseAuthenticationEntryPoint.class, ApiResponseAccessDeniedHandler.class, ApiResponseErrorWriter.class})
+        ApiResponseAuthenticationEntryPoint.class, ApiResponseErrorWriter.class})
 @ImportAutoConfiguration({SecurityAutoConfiguration.class, SecurityFilterAutoConfiguration.class})
 class SkinAnalysisControllerTest {
 
@@ -72,16 +69,20 @@ class SkinAnalysisControllerTest {
      * Redis에 붙는 구현이라 슬라이스에서는 모킹한다({@code MockSkinAnalyzer}와 달리 외부 의존이 있다).
      * <b>여기서는 항상 통과시킨다</b> — 이 클래스가 검증하는 것은 인증 경계와 입력 검증이고,
      * 횟수 제한이 실제로 걸리는지는 {@code AnalyzeRateLimitIntegrationTest}가 진짜 Redis로 확인한다.
+     *
+     * <p>⚠️ 빈이 없으면 {@code SkinAnalysisService} 생성이 실패해 <b>컨텍스트 로딩 단계에서</b>
+     * 이 클래스의 테스트가 전부 죽는다(likely-mistakes #16e).
      */
     @MockitoBean
     RateLimiter rateLimiter;
 
     @BeforeEach
     void setUp() {
-        when(rateLimiter.tryConsume(any(), anyInt(), any()))
+        when(rateLimiter.tryConsume(org.mockito.ArgumentMatchers.anyString(),
+                org.mockito.ArgumentMatchers.anyInt(), org.mockito.ArgumentMatchers.any()))
                 .thenReturn(new RateLimiter.Decision(true, java.time.Duration.ZERO));
         when(tokenVerifier.verify(VALID_TOKEN)).thenReturn(
-                new AuthenticatedUser(1L, "token-id-1", java.time.Instant.now().plusSeconds(1800), UserRole.USER));
+                new AuthenticatedUser(1L, "token-id-1", java.time.Instant.now().plusSeconds(1800)));
         // 그 외 어떤 토큰이든(위조·만료·취소) 검증 실패 — 사유를 구분하지 않는다.
         when(tokenVerifier.verify(org.mockito.ArgumentMatchers.argThat(t -> !VALID_TOKEN.equals(t))))
                 .thenThrow(new UnauthenticatedException("로그인이 필요합니다."));

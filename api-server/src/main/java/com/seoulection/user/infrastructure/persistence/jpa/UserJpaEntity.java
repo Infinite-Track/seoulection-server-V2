@@ -72,18 +72,8 @@ public class UserJpaEntity {
      */
     private Integer birthYear;
 
-    /**
-     * 게스트 토큰 만료 시각. <b>null = 정식 사용자</b>, 값 있음 = 아직 가입하지 않은 게스트.
-     *
-     * <p>⚠️ {@code ageConfirmedAt}과 <b>같은 이유로 nullable이어야 한다.</b> {@code ddl-auto=update}는
-     * 기존 행을 채워 주지 않으므로 {@code nullable = false}면 기동 시 {@code ALTER TABLE} 이 실패한다.
-     * 마침 의미도 일치한다 — 이 컬럼이 생기기 전에 가입한 사용자는 전부 정식 사용자(null)다.
-     */
-    private Instant guestExpiresAt;
-
     private UserJpaEntity(Long id, String email, String password, String nickname,
-                          Instant createdAt, Instant ageConfirmedAt, Integer birthYear,
-                          Instant guestExpiresAt) {
+                          Instant createdAt, Instant ageConfirmedAt, Integer birthYear) {
         this.id = id;
         this.email = email;
         this.password = password;
@@ -91,15 +81,14 @@ public class UserJpaEntity {
         this.createdAt = createdAt;
         this.ageConfirmedAt = ageConfirmedAt;
         this.birthYear = birthYear;
-        this.guestExpiresAt = guestExpiresAt;
     }
 
     static UserJpaEntity fromDomain(User u) {
         return new UserJpaEntity(u.id(), u.email(), u.password(), u.nickname(),
-                u.createdAt(), u.ageConfirmedAt(), u.birthYear(), u.guestExpiresAt());
+                u.createdAt(), u.ageConfirmedAt(), u.birthYear());
     }
 
     User toDomain() {
-        return new User(id, email, password, nickname, createdAt, ageConfirmedAt, birthYear, guestExpiresAt);
+        return new User(id, email, password, nickname, createdAt, ageConfirmedAt, birthYear);
     }
 }

@@ -33,7 +33,6 @@ public class SecurityConfig {
 
     private final JwtAuthenticationFilter jwtAuthenticationFilter;
     private final ApiResponseAuthenticationEntryPoint authenticationEntryPoint;
-    private final ApiResponseAccessDeniedHandler accessDeniedHandler;
 
     @Value("${app.cors.allowed-origins}")
     private List<String> allowedOrigins;
@@ -56,17 +55,21 @@ public class SecurityConfig {
                                 "/api/v1/auth/signup",
                                 "/api/v1/auth/login",
                                 "/api/v1/auth/refresh",
-                                // 게스트 토큰 발급 — 토큰을 받기 위한 입구라 토큰을 요구할 수 없다.
-                                // ⚠️ 이 경로가 열리는 순간 미가입 상태로 피부 분석(유료 외부 API)에
-                                //    닿을 수 있게 된다. 발급 남용 차단(rate limit)은 아직 없다.
-                                "/api/v1/auth/guest").permitAll()
+                                // 구글 로그인 — 토큰을 받기 전에 부르는 경로라 공개다.
+                                // 인증은 요청 본문의 구글 ID 토큰 검증이 대신한다.
+                                "/api/v1/auth/google").permitAll()
                         .requestMatchers(HttpMethod.GET,
                                 "/api/v1/home",
                                 "/api/v1/products",
                                 "/api/v1/products/*",
-                                // 설문 문항은 <b>설문 화면을 그리기 위해</b> 필요하다. 광고 링크로 들어온
-                                // 방문자가 게스트 토큰을 받기 전에도 화면이 떠야 하므로 공개다.
-                                // (담긴 내용은 관리자가 작성한 문항·선택지 문구뿐이라 공개해도 잃을 게 없다.)
+                                // 설문 <b>문항</b>은 공개다 — 미가입 방문자가 가입 전에 설문 화면을 볼 수 있어야
+                                // 광고 유입 흐름(설문 → 가입 → 촬영)이 성립한다. 문항은 관리자가 만든
+                                // 마스터 데이터라 공개해도 잃을 것이 없다.
+                                //
+                                // ⚠️ <b>답변 제출(POST /survey)은 여기 없다 — 의도다.</b> 미가입 방문자의
+                                // 답변은 서버에 저장하지 않는다(임신·수유·성분 알레르기가 포함되는데,
+                                // 신원 없는 사람의 그런 기록을 보관할 실익이 없다). 클라이언트가 답변을
+                                // 들고 있다가 가입·로그인 후 제출한다.
                                 "/api/v1/survey/questions").permitAll()
                         // ── API 문서(springdoc). 토큰을 받기 전에 스펙을 읽을 수 있어야 Postman·Swagger UI가 쓸모 있다.
                         // ⚠️ 스펙은 엔드포인트·파라미터·스키마를 통째로 노출한다. 운영에서는
@@ -76,28 +79,10 @@ public class SecurityConfig {
                                 "/v3/api-docs/**",
                                 "/swagger-ui/**",
                                 "/swagger-ui.html").permitAll()
-                        // ── 게스트 허용: 광고 유입 흐름(설문 → 피부 분석 → 추천)에 필요한 것만.
-                        //    ⚠️ 이 목록을 넓히기 전에 "미가입자에게 줘도 되는가"를 먼저 답할 것.
-                        //    좋아요·추천 이력·마이페이지는 <b>계정에 귀속되는 자산</b>이라 여기 없다.
-                        .requestMatchers(HttpMethod.POST,
-                                "/api/v1/survey",
-                                "/api/v1/skin/analyze",
-                                "/api/v1/products/recommend")
-                        .hasAnyRole(UserRole.GUEST.name(), UserRole.USER.name())
-                        .requestMatchers(HttpMethod.GET,
-                                "/api/v1/survey/me",
-                                "/api/v1/skin/me")
-                        .hasAnyRole(UserRole.GUEST.name(), UserRole.USER.name())
-                        // ── 그 외 전부 <b>정식 사용자 전용</b>.
-                        //    기본값이 authenticated()가 아니라 hasRole("USER")인 것이 핵심이다 —
-                        //    새 엔드포인트를 추가한 개발자가 아무것도 하지 않아도 게스트에게 닫힌다.
-                        //    (authenticated()로 두면 게스트 토큰도 "인증됨"이라 전부 통과한다.)
-                        .anyRequest().hasRole(UserRole.USER.name()))
-                // 401·403 본문을 ApiResponse 형식으로 쓰게 한다. 이걸 빼면 Boot 기본 에러 JSON이 나간다.
-                // (필터 구역이라 GlobalExceptionHandler가 닿지 못한다.)
-                .exceptionHandling(ex -> ex
-                        .authenticationEntryPoint(authenticationEntryPoint)
-                        .accessDeniedHandler(accessDeniedHandler))
+                        // ── 그 외 전부 보호 (피부 분석·상품 추천·로그아웃 포함)
+                        .anyRequest().authenticated())
+                // 401 본문을 ApiResponse 형식으로 쓰게 한다. 이걸 빼면 Boot 기본 에러 JSON이 나간다.
+                .exceptionHandling(ex -> ex.authenticationEntryPoint(authenticationEntryPoint))
                 .addFilterBefore(jwtAuthenticationFilter, UsernamePasswordAuthenticationFilter.class)
                 .build();
     }

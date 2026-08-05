@@ -1,10 +1,8 @@
 package com.seoulection.like.presentation;
 
-import com.seoulection.common.security.ApiResponseAccessDeniedHandler;
 import com.seoulection.common.security.ApiResponseAuthenticationEntryPoint;
 import com.seoulection.common.security.ApiResponseErrorWriter;
 import com.seoulection.common.security.AuthenticatedUser;
-import com.seoulection.common.security.UserRole;
 import com.seoulection.common.security.JwtAuthenticationFilter;
 import com.seoulection.common.security.SecurityConfig;
 import com.seoulection.common.security.TokenVerifier;
@@ -19,7 +17,6 @@ import org.springframework.boot.security.autoconfigure.web.servlet.SecurityFilte
 import org.springframework.boot.webmvc.test.autoconfigure.WebMvcTest;
 import org.springframework.context.annotation.Import;
 import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
-import org.springframework.security.core.authority.SimpleGrantedAuthority;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.web.servlet.MockMvc;
 
@@ -37,7 +34,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 
 @WebMvcTest(ProductLikeController.class)
 @Import({SecurityConfig.class, JwtAuthenticationFilter.class,
-        ApiResponseAuthenticationEntryPoint.class, ApiResponseAccessDeniedHandler.class, ApiResponseErrorWriter.class})
+        ApiResponseAuthenticationEntryPoint.class, ApiResponseErrorWriter.class})
 @ImportAutoConfiguration({SecurityAutoConfiguration.class, SecurityFilterAutoConfiguration.class})
 class ProductLikeControllerTest {
 
@@ -105,12 +102,8 @@ class ProductLikeControllerTest {
         AuthenticatedUser user = new AuthenticatedUser(
                 1L,
                 "token-id",
-                Instant.now().plusSeconds(300),
-                UserRole.USER
+                Instant.now().plusSeconds(300)
         );
-        // ⚠️ authority를 비워두면 안 된다. SecurityConfig의 기본값이 hasRole("USER")라
-        // 빈 목록으로는 403이 난다 — 인증은 됐는데 권한이 없는 상태가 되기 때문이다.
-        return new UsernamePasswordAuthenticationToken(
-                user, null, List.of(new SimpleGrantedAuthority(UserRole.USER.authority())));
+        return new UsernamePasswordAuthenticationToken(user, null, List.of());
     }
 }

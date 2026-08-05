@@ -201,33 +201,19 @@ class SurveyControllerTest {
                 .andExpect(jsonPath("$.error.code").value("INVALID_INPUT"));
     }
 
-    /**
-     * <b>계약이 뒤집힌 자리다.</b> 예전에는 "설문 화면은 로그인 뒤에만 열린다"는 전제로 401을 기대했다.
-     * 광고 링크 유입 흐름이 생기면서 방문자는 <b>게스트 토큰을 받기도 전에</b> 설문 화면을 본다 →
-     * 문항 조회는 공개여야 한다.
-     *
-     * <p>공개로 여는 건 {@code SecurityConfig}에 <b>명시</b>해야만 일어난다(기본값은 보호). 그래서 이 테스트는
-     * "실수로 열렸다"가 아니라 "의도대로 열려 있다"를 지킨다 — 되돌아가면 여기서 깨진다.
-     *
-     * <p>노출되는 건 관리자가 작성한 문항·선택지 문구뿐이고 개인정보는 없다.
-     */
     @Test
-    @DisplayName("★ 문항 조회는 토큰 없이 열린다 — 게스트가 토큰을 받기 전에 설문 화면이 떠야 한다")
+    @DisplayName("★ 문항 조회는 토큰 없이 열린다 — 가입 전에 설문 화면이 떠야 유입 흐름이 성립한다")
     void questions_withoutToken_isPublic() throws Exception {
+        // 2026-08-05 이전에는 이 경로도 401이었다("기본값이 보호"라는 원칙을 그대로 적용했다).
+        // 그런데 광고 유입 흐름이 <b>설문 → 가입 → 촬영</b>이 되면서 뒤집혔다 — 가입 전에 설문을
+        // 보여줘야 하는데 문항이 401이면 화면 자체가 뜨지 않는다.
+        //
+        // ⚠️ 열린 것은 <b>문항(마스터 데이터)뿐</b>이다. 답변 제출(POST /survey)은 여전히 회원 전용이며,
+        //    그 경계는 MemberOnlyAnalysisBoundaryTest가 지킨다. 문항은 관리자가 만든 공개 가능한
+        //    데이터지만 답변은 임신·수유·성분 알레르기가 담기는 개인정보다.
         mockMvc.perform(get("/api/v1/survey/questions"))
                 .andExpect(status().isOk())
-                .andExpect(jsonPath("$.questions").exists());
-    }
-
-    @Test
-    @DisplayName("문항 조회가 열려도 설문 제출은 여전히 토큰이 필요하다 — 공개 범위가 번지지 않았는지 확인")
-    void submit_withoutToken_stillRequiresAuth() throws Exception {
-        mockMvc.perform(post("/api/v1/survey")
-                        .contentType(MediaType.APPLICATION_JSON)
-                        .content("""
-                                {"avoidances":[],"concerns":[]}"""))
-                .andExpect(status().isUnauthorized())
-                .andExpect(jsonPath("$.error.code").value("UNAUTHENTICATED"));
+                .andExpect(jsonPath("$.questions[0].key").value("AVOIDANCE"));
     }
 
     // ── 헬퍼 ───────────────────────────────────────────────────────────
