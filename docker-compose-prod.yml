@@ -4,10 +4,14 @@
 #   1. 이미지를 여기서 빌드하지 않고 GHCR에서 pull한다(recommendation-server만 예외).
 #      EC2에서 Gradle 빌드를 돌리면 t3.medium에서도 메모리·시간을 크게 먹고,
 #      어드민은 아예 불가능하다(소스가 형제 저장소에 있어 EC2에 없다).
-#   2. DB 포트를 하나도 퍼블리시하지 않는다. 컨테이너끼리는 compose 네트워크로 통신하므로
-#      퍼블리시가 필요 없고, 열어두면 인증 없는 Mongo·Redis가 인터넷에 노출된다.
+#   2. 퍼블리시하는 포트는 caddy의 80·443 **둘뿐**이다. DB도 api-server(8080)도 열지 않는다.
+#      컨테이너끼리는 compose 네트워크로 통신하므로 퍼블리시가 필요 없고,
+#      열어두면 인증 없는 Mongo·Redis가 인터넷에 노출된다.
+#      ⚠️ api-server의 8080을 다시 열지 말 것 — forward-headers 설정과 겹쳐 IP 한도가 뚫린다(아래 주석 참조).
 #   3. 어드민(8081)도 퍼블리시하지 않는다 — 어드민에는 인증이 없다(starter-security 미포함).
-#      접속은 SSH 터널로:  ssh -L 8081:localhost:8081 <EC2>   → 브라우저에서 localhost:8081
+#      접속은 SSH 터널로. ⚠️ localhost:8081 은 EC2에서도 죽어 있으니 컨테이너 IP를 목적지로 쓴다:
+#        IP=$(docker inspect -f '{{range .NetworkSettings.Networks}}{{.IPAddress}}{{end}}' seoulection-admin-server)
+#        ssh -N -L 8081:$IP:8081 <EC2>
 #
 # 사용법:
 #   docker login ghcr.io -u <github-id>   # read:packages 권한 PAT 사용(최초 1회)
@@ -123,8 +127,18 @@ services:
       SPRINGDOC_ENABLED: "false"
       # ⚠️ 프론트 도메인이 정해지면 반드시 바꿀 것. 기본값으로 두면 배포된 프론트가 CORS에 막힌다.
       APP_CORS_ALLOWED_ORIGINS: ${APP_CORS_ALLOWED_ORIGINS:-http://localhost:3000}
-    ports:
-      - "${API_PORT:-8080}:8080"
+      # 🔴 Caddy 뒤에 있으므로 X-Forwarded-* 를 신뢰해 원 클라이언트 IP·프로토콜을 복원한다.
+      #    안 켜면 모든 요청의 getRemoteAddr() 가 Caddy 컨테이너 IP 하나가 되어
+      #    IP 기반 분석 호출 한도를 전 사용자가 한 버킷으로 공유한다.
+      #    ⚠️ 반대로 8080 을 퍼블리시한 채로 이걸 켜면 아무나 X-Forwarded-For 를 위조해
+      #       그 한도를 무력화할 수 있다 → 아래 ports 제거와 이 줄은 반드시 한 묶음이다.
+      SERVER_FORWARD_HEADERS_STRATEGY: framework
+    # ⚠️ ports 없음 — 의도적이다. 인터넷에서 들어오는 유일한 경로는 caddy(80/443)이고,
+    #    api-server 는 compose 네트워크 안에서만 닿는다. 8080 을 다시 열지 말 것:
+    #    위의 forward-headers 설정과 함께면 헤더 위조로 호출 한도가 뚫린다.
+    #    ⚠️ 8080 이 안 열리므로 EC2 의 localhost:8080 도 더는 응답하지 않는다(SSH 터널로도 못 붙는다).
+    #    프록시를 건너뛰고 앱만 찔러봐야 하면 compose 네트워크 안에서:
+    #      docker compose -f docker-compose-prod.yml exec caddy wget -qO- http://api-server:8080/
     depends_on:
       postgres:
         condition: service_healthy
@@ -143,6 +157,37 @@ services:
       timeout: 3s
       retries: 12
       start_period: 30s
+
+  # 인터넷 ↔ 우리 스택의 유일한 접점. TLS 를 여기서 끝내고 api-server 로 평문 전달한다.
+  # Let's Encrypt 인증서는 Caddy 가 알아서 발급·갱신한다(설정은 Caddyfile 세 줄이 전부다).
+  caddy:
+    image: caddy:2-alpine
+    container_name: seoulection-caddy
+    restart: unless-stopped
+    ports:
+      - "80:80"
+      - "443:443"
+      - "443:443/udp"   # HTTP/3(QUIC). 없어도 동작하지만 열어두면 Caddy 가 알아서 쓴다.
+    environment:
+      # Caddyfile 의 {$API_DOMAIN} 이 이 값으로 치환된다.
+      # ⚠️ 도메인이 실제로 이 서버를 가리켜야 발급이 된다(A 레코드). 아니면 ACME 가 계속 실패한다.
+      API_DOMAIN: ${API_DOMAIN:-api.myseoulection.com}
+    volumes:
+      - ./Caddyfile:/etc/caddy/Caddyfile:ro
+      # 🔴 발급받은 인증서가 여기 산다. 이 볼륨을 빼면 컨테이너를 지울 때마다 재발급하게 되고,
+      #    Let's Encrypt 는 같은 도메인에 주당 5개 한도라 한 번 걸리면 일주일간 HTTPS 가 막힌다.
+      #    "동작은 하는데 어느 날 갑자기 안 되는" 전형적인 경로다.
+      - prod-caddy-data:/data
+      - prod-caddy-config:/config
+    depends_on:
+      # ⚠️ service_healthy 로 걸지 말 것. api-server 가 아프면 Caddy 까지 안 떠서 HTTPS 가 통째로
+      #    죽는다 — 그 상황에서도 502 를 돌려주는 편이 낫다(인증서 갱신도 계속 돌아야 한다).
+      api-server:
+        condition: service_started
+    # ⚠️ healthcheck 를 일부러 넣지 않았다. deploy.sh 가 up -d --wait 을 쓰는데, ACME 발급은
+    #    DNS·레이트리밋 같은 외부 요인으로 실패할 수 있다. 헬스체크로 묶으면 그때마다 배포가
+    #    실패로 판정돼 이미지 롤백이 도는데, 정작 롤백해도 인증서 문제는 그대로다.
+    #    인증서 상태는 로그로 확인한다:  docker compose -f docker-compose-prod.yml logs caddy
 
   admin-server:
     # ⚠️ 이 이미지는 형제 저장소(seoulection-admin) CI가 올린다 — 우리도 모르는 사이 latest가 바뀐다.
@@ -177,3 +222,6 @@ volumes:
   #    별도 EBS 볼륨 + 스냅샷 스케줄로 옮기는 것이 다음 과제다.
   prod-pgdata:
   prod-mongodata:
+  # 🔴 인증서·ACME 계정 키. 지우면 재발급이 필요하고 주당 5개 한도에 걸릴 수 있다.
+  prod-caddy-data:
+  prod-caddy-config:

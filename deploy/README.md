@@ -232,9 +232,32 @@ EC2에서 보려면 `sudo tail -f /var/log/amazon/ssm/amazon-ssm-agent.log`.
 docker compose -f docker-compose-prod.yml up -d --build recommendation-server
 ```
 
-⚠️ **admin-server는 배포 대상에서 빠져 있다**(`deploy.sh`의 `SERVICES`). 지금 운영에서 띄우지 않고
-GHCR 이미지 존재도 미확인이라, 포함하면 없는 이미지를 pull하다 배포 전체가 실패한다.
+⚠️ **admin-server는 배포 대상에서 빠져 있다**(`deploy.sh`의 `SERVICES`). 포함하면 없는 이미지를
+pull하다 배포 전체가 실패할 수 있어서다. 이미 떠 있는 컨테이너는 배포가 건드리지 않으므로 갱신되지 않고 남는다.
 어드민을 켤 때 `SERVICES`에 추가하고 `ADMIN_IMAGE_TAG`를 실제 SHA로 고정할 것.
+
+## HTTPS (Caddy)
+
+🔴 **`caddy`는 `deploy.sh`의 `SERVICES`에 반드시 있어야 한다.** `up -d`는 거기 적힌 서비스만 기동하고,
+api-server는 더 이상 8080을 퍼블리시하지 않으므로 caddy가 빠지면 **외부에서 닿을 경로가 하나도 없어진다.**
+롤백 경로도 같은 배열을 쓴다.
+
+⚠️ **인증서는 `prod-caddy-data` 볼륨에 산다.** 볼륨을 지우면 재발급이 필요하고,
+Let's Encrypt는 동일 도메인 **주당 5개** 한도라 한 번 걸리면 일주일간 HTTPS가 막힌다.
+`docker compose down -v`를 운영에서 쓰지 말 것(DB도 함께 날아간다).
+
+⚠️ **caddy에는 healthcheck가 없다 — 의도적이다.** `deploy.sh`가 `up -d --wait`을 쓰는데,
+ACME 발급은 DNS·레이트리밋 같은 외부 요인으로 실패할 수 있다. 헬스체크로 묶으면 그때마다 배포가
+실패 판정되어 이미지 롤백이 도는데, 롤백해도 인증서 문제는 그대로다.
+🔴 **그 대가로, 인증서 발급이 실패해도 배포는 "성공"으로 끝난다.** 배포 후 확인은 사람이 한다:
+
+```bash
+curl -I https://api.myseoulection.com/api/v1/skin/analyze    # 401이면 전 경로 정상
+docker compose -f docker-compose-prod.yml logs caddy | tail
+```
+
+⚠️ **80번 포트를 SG에서 닫지 말 것.** ACME HTTP-01 챌린지가 쓴다. 닫으면 갱신이 실패하는데
+**만료되는 60일 뒤에야 드러난다.**
 
 ⚠️ **단일 EC2라 배포마다 수십 초 API가 끊긴다.** 자동 배포라 그 시점을 고를 수 없다.
 사용자가 늘면 배포 시간대를 제한하거나 컨테이너를 두 벌 띄우는 방식이 필요해진다.

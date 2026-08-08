@@ -35,7 +35,10 @@ LOCK_FILE="${REPO_ROOT}/.deploy.lock"
 
 # admin-server는 일부러 제외한다 — 지금 운영에서 띄우지 않고 있고 GHCR 이미지 존재도 미확인이다.
 # 여기에 넣으면 없는 이미지를 pull하다 배포 전체가 실패한다. 어드민을 켤 때 명시적으로 추가할 것.
-SERVICES=(postgres mongo redis recommendation-server api-server)
+# ⚠️ caddy 를 빠뜨리면 배포 때 HTTPS 가 안 뜬다 — up -d 는 여기 적힌 서비스만 기동하고,
+#    8080 은 이제 퍼블리시하지 않으므로 그 순간 외부에서 닿을 경로가 하나도 없어진다.
+#    (롤백 경로도 같은 배열을 쓰므로 여기 없으면 롤백해도 안 살아난다.)
+SERVICES=(postgres mongo redis recommendation-server api-server caddy)
 
 log()  { printf '[deploy %s] %s\n' "$(date -u +%H:%M:%S)" "$*"; }
 fail() { printf '[deploy ERROR] %s\n' "$*" >&2; exit 1; }
