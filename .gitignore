@@ -76,3 +76,5 @@ htmlcov/
 .claude/
 .dev/
 CLAUDE.md
+# 배포 스크립트가 만드는 락 파일(동시 배포 차단). EC2에만 생긴다.
+.deploy.lock

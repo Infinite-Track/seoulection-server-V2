@@ -15,8 +15,9 @@
 #   docker compose -f docker-compose-prod.yml pull
 #   docker compose -f docker-compose-prod.yml up -d
 #
-# 롤백: .env 의 API_IMAGE_TAG 를 sha-<커밋7자리> 로 바꾸고 pull + up -d.
-#       latest 는 계속 덮어써지므로 이전 버전을 지목하려면 sha 태그가 필요하다.
+# 배포·롤백: .env 의 API_IMAGE_TAG 를 sha-<커밋7자리> 로 바꾸고 pull + up -d.
+#       이미지 태그에는 기본값이 없다(`:?`) — latest 로 조용히 폴백하면 롤백할 이름이 남지 않는다.
+#       그 한 줄이 곧 배포 버튼이자 "이 버전을 이때 배포했다"는 기록이다.
 
 services:
   postgres:
@@ -89,7 +90,10 @@ services:
         condition: service_healthy
 
   api-server:
-    image: ghcr.io/infinite-track/seoulection-api-server:${API_IMAGE_TAG:-latest}
+    # ⚠️ 기본값을 일부러 안 준다(`:?`). latest로 폴백하면 "지금 뜬 게 어느 커밋인가"에 답할 수 없고
+    #    롤백할 때 돌아갈 이름이 남지 않는다. 값이 비면 기동 전에 멈추는 쪽이 낫다.
+    # ⚠️ 메시지 안에 "콜론+공백"을 넣지 말 것 — YAML이 매핑으로 오해해 파싱이 깨진다. 그래서 값 전체를 따옴표로 감쌌다.
+    image: "ghcr.io/infinite-track/seoulection-api-server:${API_IMAGE_TAG:?.env에 sha-<커밋7자리> 를 지정할 것. latest 금지 — 롤백 대상을 지목할 수 없다}"
     container_name: seoulection-api-server
     restart: unless-stopped
     environment:
@@ -105,6 +109,16 @@ services:
       # ⚠️ 호출당 과금. 키가 없으면 기동은 되지만 분석이 전부 실패하므로 필수로 받는다.
       SKIN_ANALYZER: ${SKIN_ANALYZER:-ailabtools}
       AILABTOOLS_API_KEY: ${AILABTOOLS_API_KEY:?AILABTOOLS_API_KEY를 .env에 설정하세요}
+      # 유료 분석 호출 한도. 재빌드 없이 조일 수 있도록 통과시킨다 —
+      # 이 줄이 없으면 한도를 바꾸려고 이미지를 다시 만들어야 한다.
+      ANALYZE_LIMIT: ${ANALYZE_LIMIT:-2}
+      ANALYZE_WINDOW: ${ANALYZE_WINDOW:-7d}
+      # 🔴 비워 둔 채로 뜰 수 있다(:- 이므로). 그 상태에서 앱은 정상 기동하고 구글 로그인만
+      #    500으로 죽는다 — 배포 시점이 아니라 사용자가 버튼을 누른 뒤에야 드러난다.
+      #    구글 로그인을 실제로 켤 때 :- 를 :? 로 바꿔 기동 자체를 막을 것.
+      GOOGLE_CLIENT_ID: ${GOOGLE_CLIENT_ID:-}
+      # 추천 결과 스냅샷에 남길 알고리즘 버전. 알고리즘을 바꿔 배포할 때 같이 올린다.
+      RECOMMENDATION_ALGORITHM_VERSION: ${RECOMMENDATION_ALGORITHM_VERSION:-v2}
       # ⚠️ 스펙은 전 엔드포인트·파라미터·스키마를 통째로 노출한다. 운영에서는 끈다.
       SPRINGDOC_ENABLED: "false"
       # ⚠️ 프론트 도메인이 정해지면 반드시 바꿀 것. 기본값으로 두면 배포된 프론트가 CORS에 막힌다.
@@ -131,7 +145,10 @@ services:
       start_period: 30s
 
   admin-server:
-    image: ghcr.io/infinite-track/seoulection-admin:${ADMIN_IMAGE_TAG:-latest}
+    # ⚠️ 이 이미지는 형제 저장소(seoulection-admin) CI가 올린다 — 우리도 모르는 사이 latest가 바뀐다.
+    #    그래서 여기야말로 고정이 필요한데, SHA를 알려면 그쪽 저장소의 커밋을 봐야 한다.
+    #    당장은 .env에 latest를 명시적으로 적어 "아직 고정 안 됨"이 드러나게 둔다.
+    image: "ghcr.io/infinite-track/seoulection-admin:${ADMIN_IMAGE_TAG:?.env에 형제 저장소의 sha-<커밋7자리> 를 지정할 것. 모르면 latest}"
     container_name: seoulection-admin-server
     restart: unless-stopped
     environment:
