@@ -1,11 +1,8 @@
 package com.seoulection.survey.infrastructure.persistence.jpa;
 
 import com.seoulection.survey.domain.entity.SurveyOption;
-import com.seoulection.survey.domain.enums.SurveyQuestionKey;
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
-import jakarta.persistence.EnumType;
-import jakarta.persistence.Enumerated;
 import jakarta.persistence.GeneratedValue;
 import jakarta.persistence.GenerationType;
 import jakarta.persistence.Id;
@@ -19,9 +16,8 @@ import lombok.NoArgsConstructor;
  *
  * <p>⚠️ <b>이 테이블은 api-server와 seoulection-admin이 함께 쓴다.</b> 스키마의 주인은 api-server다
  * ({@code ddl-auto=update}로 여기 매핑이 곧 DDL). 어드민 쪽은 {@code ddl-auto=none}으로 붙으므로,
- * 컬럼을 바꿀 땐 어드민의 대응 엔티티도 같이 고쳐야 한다.
- *
- * <p>{@code @Enumerated(STRING)}이다 — ORDINAL로 두면 enum 순서가 바뀔 때 기존 행의 의미가 조용히 뒤집힌다.
+ * 컬럼을 바꿀 땐 어드민의 대응 엔티티도 같이 고쳐야 한다. {@code value} 컬럼도 마찬가지다 —
+ * 어드민이 이 필드를 보고 고치게 하려면 어드민 저장소에도 매핑을 추가해야 한다(이 저장소 밖의 일).
  */
 @Entity
 @Table(name = "survey_option",
@@ -33,16 +29,23 @@ public class SurveyOptionJpaEntity {
     @GeneratedValue(strategy = GenerationType.IDENTITY)
     private Long id;
 
-    @Enumerated(EnumType.STRING)
     @Column(name = "question_key", nullable = false, length = 32)
-    private SurveyQuestionKey questionKey;
+    private String questionKey;
 
     /** 저장·API 계약 키. 생성 후 불변(어드민이 수정 못 하게 막는다). */
     @Column(nullable = false, length = 64)
     private String code;
 
-    @Column(nullable = false)
+    /** 영문/국문 병기 라벨을 담을 수 있게 기본 255자보다 넉넉히 잡는다. */
+    @Column(nullable = false, length = 512)
     private String label;
+
+    /**
+     * 이 선택지의 점수(0~100). 카테고리성 선택지(회피 항목, 무응답 등)는 null.
+     * 사용자에게는 절대 노출하지 않는다 — {@code SurveyQuestionsResult.Option}이 이 필드를 담지 않는다.
+     */
+    @Column
+    private Integer value;
 
     @Column(name = "sort_order", nullable = false)
     private int sortOrder;
@@ -55,6 +58,6 @@ public class SurveyOptionJpaEntity {
     private boolean active;
 
     SurveyOption toDomain() {
-        return new SurveyOption(id, questionKey, code, label, sortOrder, exclusive, active);
+        return new SurveyOption(id, questionKey, code, label, value, sortOrder, exclusive, active);
     }
 }

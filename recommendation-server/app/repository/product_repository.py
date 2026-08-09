@@ -14,7 +14,6 @@ class ProductRepository:
                     catalog.name AS product_name,
                     catalog.brand,
                     catalog.category,
-                    normalized.dark_circle,
                     normalized.wrinkle,
                     normalized.oily_intensity,
                     normalized.pores,

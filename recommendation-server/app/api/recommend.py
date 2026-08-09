@@ -63,6 +63,9 @@ def recommend(request: RecommendRequest):
                     if len(request.batches) == 1
                     else "all"
                 ),
+                avoidances=request.avoidances,
+                survey_categories=request.survey_categories,
+                photo_weight=request.photo_weight,
             )
         except ValueError as error:
             raise HTTPException(status_code=404, detail=str(error))

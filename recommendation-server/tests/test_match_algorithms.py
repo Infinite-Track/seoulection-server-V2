@@ -20,12 +20,10 @@ class MatchAlgorithmTest(unittest.TestCase):
         self.user_features.update({
             "acne_score": 0.9,
             "blackhead_score": 0.7,
-            "dark_circle_score": 0.7,
         })
         self.product = {
             "acne": 0.1,
             "blackhead": 0.1,
-            "dark_circle": 0.9,
         }
 
     def test_v1_preserves_cosine_strength_match(self):
@@ -35,17 +33,17 @@ class MatchAlgorithmTest(unittest.TestCase):
             resolve_match_algorithm("v1"),
         )
 
-        dot_product = 0.31
+        dot_product = 0.04
         cosine = dot_product / (
-            math.sqrt(0.1 ** 2 + 0.3 ** 2 + 0.3 ** 2)
-            * math.sqrt(0.1 ** 2 + 0.1 ** 2 + 0.9 ** 2)
+            math.sqrt(0.1 ** 2 + 0.3 ** 2)
+            * math.sqrt(0.1 ** 2 + 0.1 ** 2)
         )
-        strength = dot_product / 0.7
+        strength = dot_product / 0.4
 
         self.assertEqual("v1", result["algorithm"])
         self.assertAlmostEqual(cosine * strength, result["match_score"])
 
-    def test_v2_uses_raw_dot_product(self):
+    def test_v2_normalizes_dot_product_by_total_need(self):
         result = calculate_match_score(
             self.user_features,
             self.product,
@@ -53,11 +51,25 @@ class MatchAlgorithmTest(unittest.TestCase):
         )
 
         self.assertEqual("v2", result["algorithm"])
-        self.assertAlmostEqual(0.31, result["dot_product"])
-        self.assertAlmostEqual(0.31, result["match_score"])
+        self.assertAlmostEqual(0.04, result["dot_product"])
+        self.assertAlmostEqual(0.04 / 0.4, result["match_score"])
 
-    def test_missing_algorithm_defaults_to_v2(self):
-        self.assertEqual("v2", resolve_match_algorithm(None).version)
+    def test_v2_1_uses_the_same_ten_features_as_v2(self):
+        result = calculate_match_score(
+            self.user_features,
+            self.product,
+            resolve_match_algorithm("v2.1"),
+        )
+
+        self.assertEqual("v2.1", result["algorithm"])
+        self.assertAlmostEqual(0.04, result["dot_product"])
+        self.assertAlmostEqual(0.04 / 0.4, result["match_score"])
+
+    def test_missing_algorithm_defaults_to_v2_1(self):
+        self.assertEqual("v2.1", resolve_match_algorithm(None).version)
+
+    def test_v2_stays_selectable_after_v2_1_becomes_default(self):
+        self.assertEqual("v2", resolve_match_algorithm("v2").version)
 
     def test_all_skin_scores_are_converted_to_one_minus_score(self):
         skin_scores = {
@@ -75,17 +87,9 @@ class MatchAlgorithmTest(unittest.TestCase):
             resolve_match_algorithm("v99")
 
     def test_uses_configured_concern_target_mapping(self):
-        self.assertEqual(
-            [
-                "anti_hyperpigmentation",
-                "brightening",
-                "antioxidant",
-                "photoprotection",
-            ],
-            CONCERN_TARGETS["dark_circle"],
-        )
         self.assertEqual(["hydration"], CONCERN_TARGETS["water"])
         self.assertNotIn("pores", CONCERN_TARGETS)
+        self.assertNotIn("dark_circle", CONCERN_TARGETS)
 
     def test_matched_features_are_top_three_explainable_contributions(self):
         user_features = {

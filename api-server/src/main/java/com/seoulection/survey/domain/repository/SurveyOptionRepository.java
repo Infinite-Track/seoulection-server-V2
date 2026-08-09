@@ -1,6 +1,5 @@
 package com.seoulection.survey.domain.repository;
 
-import com.seoulection.survey.domain.enums.SurveyQuestionKey;
 import com.seoulection.survey.domain.vo.SurveyOptionCatalog;
 
 /**
@@ -12,5 +11,5 @@ import com.seoulection.survey.domain.vo.SurveyOptionCatalog;
 public interface SurveyOptionRepository {
 
     /** 문항 하나의 선택지 전부(비활성 포함 — 활성 필터는 카탈로그가 한다). */
-    SurveyOptionCatalog findCatalog(SurveyQuestionKey questionKey);
+    SurveyOptionCatalog findCatalog(String questionKey);
 }

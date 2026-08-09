@@ -4,7 +4,7 @@ from dataclasses import dataclass
 from typing import Protocol
 
 
-DEFAULT_ALGORITHM_VERSION = "v2"
+DEFAULT_ALGORITHM_VERSION = "v2.1"
 
 
 @dataclass(frozen=True)
@@ -16,6 +16,7 @@ class MatchComponents:
 
 class MatchAlgorithm(Protocol):
     version: str
+    excluded_features: frozenset[str]
 
     def calculate(self, components: MatchComponents) -> float:
         ...
@@ -24,6 +25,7 @@ class MatchAlgorithm(Protocol):
 @dataclass(frozen=True)
 class CosineStrengthAlgorithm:
     version: str = "v1"
+    excluded_features: frozenset[str] = frozenset()
 
     def calculate(self, components: MatchComponents) -> float:
         return (
@@ -33,18 +35,28 @@ class CosineStrengthAlgorithm:
 
 
 @dataclass(frozen=True)
-class DotProductAlgorithm:
+class NormalizedDotProductAlgorithm:
     version: str = "v2"
+    excluded_features: frozenset[str] = frozenset()
 
     def calculate(self, components: MatchComponents) -> float:
-        return components.dot_product
+        return components.need_weighted_product_strength
+
+
+@dataclass(frozen=True)
+class SurveyAwareDotProductAlgorithm(NormalizedDotProductAlgorithm):
+    """사진·설문 모두 동일한 10개 피부 지표로 계산하는 기본 알고리즘."""
+
+    version: str = "v2.1"
+    excluded_features: frozenset[str] = frozenset()
 
 
 MATCH_ALGORITHM_REGISTRY: dict[str, MatchAlgorithm] = {
     algorithm.version: algorithm
     for algorithm in (
         CosineStrengthAlgorithm(),
-        DotProductAlgorithm(),
+        NormalizedDotProductAlgorithm(),
+        SurveyAwareDotProductAlgorithm(),
     )
 }
 

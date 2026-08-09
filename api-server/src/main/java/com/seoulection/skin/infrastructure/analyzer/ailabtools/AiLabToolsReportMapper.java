@@ -33,7 +33,6 @@ public class AiLabToolsReportMapper {
         scores.put(SkinCategory.BLACKHEAD_SCORE, health(s.blackhead()));
         scores.put(SkinCategory.ACNE_SCORE, health(s.acne()));
         scores.put(SkinCategory.WRINKLE_SCORE, health(s.wrinkle()));
-        scores.put(SkinCategory.DARK_CIRCLE_SCORE, health(s.darkCircle()));
         scores.put(SkinCategory.SENSITIVITY_SCORE, health(s.sensitivity()));
         scores.put(SkinCategory.MELANIN_SCORE, health(s.melanin()));
         scores.put(SkinCategory.ROUGH_SCORE, health(s.rough()));

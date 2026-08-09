@@ -15,6 +15,7 @@ import java.util.List;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
+import static org.junit.jupiter.api.Assertions.assertNull;
 
 /**
  * 가공 리포트(Postgres) 저장소 어댑터({@code SkinReportRepositoryImpl}) 검증.
@@ -41,13 +42,14 @@ class SkinReportRepositoryTest {
         SkinReport saved = repository.save(SkinReport.of(
                 42L, "rawid123", "중성", "normal",
                 categories, List.of("oily_intensity_score"),
-                Instant.parse("2026-06-29T00:00:00Z")));
+                Instant.parse("2026-06-29T00:00:00Z"), 0.82));
         assertNotNull(saved.id());
 
         SkinReport found = repository.findById(saved.id()).orElseThrow();
         assertEquals(42L, found.userId());
         assertEquals("rawid123", found.rawId());
         assertEquals("normal", found.skinTypeCode());
+        assertEquals(0.82, found.photoSharpness());
 
         // jsonb 라운드트립: record 리스트가 순서·필드까지 그대로 복원되는지
         assertEquals(2, found.categories().size());
@@ -55,5 +57,18 @@ class SkinReportRepositoryTest {
         assertEquals(0.3, found.categories().get(1).score());
         assertEquals("유분", found.categories().get(1).label());
         assertEquals(List.of("oily_intensity_score"), found.topConcerns());
+    }
+
+    @Test
+    @DisplayName("photoSharpness가 없는(null) 분석도 그대로 저장·복원된다 — 프론트가 선명도를 안 보낸 경로")
+    void saveAndFind_photoSharpnessNull_roundTrips() {
+        SkinReport saved = repository.save(SkinReport.of(
+                43L, null, "건성", "dry",
+                List.of(new CategoryScore("water_score", "수분", 0.5)), List.of(),
+                Instant.parse("2026-06-29T00:00:00Z"), null));
+
+        SkinReport found = repository.findById(saved.id()).orElseThrow();
+        assertEquals(43L, found.userId());
+        assertNull(found.photoSharpness());
     }
 }

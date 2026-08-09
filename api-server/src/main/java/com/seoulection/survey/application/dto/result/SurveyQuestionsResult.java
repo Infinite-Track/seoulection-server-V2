@@ -18,15 +18,21 @@ import java.util.List;
 public record SurveyQuestionsResult(List<Question> questions) {
 
     /**
-     * @param key     {@code SurveyQuestionKey} 상수명. 제출 요청 본문의 필드와 대응한다
-     *                ({@code AVOIDANCE → avoidances}, {@code CONCERN → concerns}).
+     * @param key     문항 식별자({@code survey_question.question_key}). {@code AVOIDANCE}는 제출 요청의
+     *                {@code avoidances} 필드와, 그 외는 {@code answers[].questionKey}와 대응한다.
      * @param title   관리자가 수정하는 질문 문구
+     * @param tier    {@code "CORE"}(사진 분석 여부와 무관하게 항상 노출) 또는
+     *                {@code "PHOTO_SUBSTITUTE"}(사진 분석을 안 받는 경로에서만 노출). 프론트가 "사진+설문"과
+     *                "설문만" 화면에서 보여줄 문항을 이 값으로 나눈다.
      * @param options 노출 순서로 정렬된 활성 선택지
      */
-    public record Question(String key, String title, List<Option> options) {
+    public record Question(String key, String title, String tier, List<Option> options) {
     }
 
     /**
+     * <p>⚠️ {@code SurveyOption.value}(추천 계산용 점수)는 <b>의도적으로 담지 않는다</b> — 사용자에게
+     * 노출하면 안 되는 값이다. 어드민이 데이터로 보고 고치되, 이 공개 API로는 절대 나가지 않는다.
+     *
      * @param code      제출 시 그대로 돌려보낼 안정 키
      * @param label     화면에 보일 문구
      * @param exclusive 단독 선택 항목인가. <b>프론트가 이 플래그로 배타 토글을 구현해야 한다</b> —
@@ -41,7 +47,7 @@ public record SurveyQuestionsResult(List<Question> questions) {
     }
 
     public static Question question(SurveyQuestion q, SurveyOptionCatalog catalog) {
-        return new Question(q.questionKey().name(), q.title(),
+        return new Question(q.questionKey(), q.title(), q.tier().name(),
                 catalog.activeOptions().stream().map(Option::from).toList());
     }
 }

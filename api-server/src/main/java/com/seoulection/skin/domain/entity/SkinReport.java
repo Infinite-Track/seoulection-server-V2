@@ -21,9 +21,13 @@ import java.util.List;
  * @param rawId        Mongo 원본 _id. 원본 없는 Mock 경로는 {@code null}.
  * @param skinType     한글 표기(예: "중성")
  * @param skinTypeCode 머신 코드(예: "normal") — 추천 도메인 매칭용 안정 키
- * @param categories   11지표 스냅샷(무손실)
- * @param topConcerns  점수 낮은 순 Top3 카테고리 key
- * @param analyzedAt   분석 시각
+ * @param categories     11지표 스냅샷(무손실)
+ * @param topConcerns    점수 낮은 순 Top3 카테고리 key
+ * @param analyzedAt     분석 시각
+ * @param photoSharpness 프론트가 촬영 시점에 계산해 <b>선택으로</b> 함께 보낸 사진 선명도(0.0~1.0).
+ *                       안 보내면 {@code null} — 추천 계산이 사진·설문 병합 가중치를 정할 때 쓴다
+ *                       (없으면 {@code PhotoQualityPolicy} 기본값으로 대신한다). 서버가 계산하지 않고
+ *                       클라이언트가 준 값을 그대로 신뢰한다 — 분석 시점에 확정해서 저장한다.
  */
 public record SkinReport(
         Long id,
@@ -33,15 +37,16 @@ public record SkinReport(
         String skinTypeCode,
         List<CategoryScore> categories,
         List<String> topConcerns,
-        Instant analyzedAt
+        Instant analyzedAt,
+        Double photoSharpness
 ) {
 
     /** 아직 저장되지 않은 신규 리포트(id 미부여). */
     public static SkinReport of(Long userId, String rawId,
                                 String skinType, String skinTypeCode,
                                 List<CategoryScore> categories, List<String> topConcerns,
-                                Instant analyzedAt) {
+                                Instant analyzedAt, Double photoSharpness) {
         return new SkinReport(null, userId, rawId, skinType, skinTypeCode,
-                categories, topConcerns, analyzedAt);
+                categories, topConcerns, analyzedAt, photoSharpness);
     }
 }

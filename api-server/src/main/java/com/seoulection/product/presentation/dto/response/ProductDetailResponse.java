@@ -2,8 +2,13 @@ package com.seoulection.product.presentation.dto.response;
 
 import com.fasterxml.jackson.annotation.JsonProperty;
 import com.seoulection.product.application.dto.ProductDetailResult;
+import com.seoulection.product.application.dto.ProductReviewResult;
+import com.seoulection.product.application.dto.YoutuberReviewResult;
+import com.seoulection.product.application.dto.ProductDetailAnalysisResult;
+import com.seoulection.product.application.dto.ProductReviewSummaryResult;
 
 import java.math.BigDecimal;
+import java.util.List;
 
 public record ProductDetailResponse(
         @JsonProperty("product_id")
@@ -20,7 +25,12 @@ public record ProductDetailResponse(
         BigDecimal adRatio,
         String content,
         String url,
-        String domain
+        String domain,
+        List<String> images,
+        @JsonProperty("product_reviews") List<ProductReviewResult> productReviews,
+        @JsonProperty("youtuber_reviews") List<YoutuberReviewResult> youtuberReviews,
+        @JsonProperty("review_summary") ProductReviewSummaryResult reviewSummary,
+        ProductDetailAnalysisResult analysis
 ) {
     public static ProductDetailResponse from(ProductDetailResult product) {
         return new ProductDetailResponse(
@@ -33,7 +43,12 @@ public record ProductDetailResponse(
                 product.adRatio(),
                 product.content(),
                 product.url(),
-                product.domain()
+                product.domain(),
+                product.images(),
+                product.productReviews(),
+                product.youtuberReviews(),
+                product.reviewSummary(),
+                product.analysis()
         );
     }
 }

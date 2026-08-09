@@ -61,7 +61,7 @@ class MemberOnlyAnalysisBoundaryTest {
         mockMvc.perform(post("/api/v1/survey")
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("""
-                                {"avoidances":[],"concerns":[]}"""))
+                                {"avoidances":[],"answers":[]}"""))
                 .andExpect(status().isUnauthorized())
                 .andExpect(jsonPath("$.error.code").value("UNAUTHENTICATED"));
     }
@@ -95,6 +95,27 @@ class MemberOnlyAnalysisBoundaryTest {
     }
 
     @Test
+    @DisplayName("★ 비회원 설문 추천은 공개다 — 답을 저장하지 않는 대가로 얻은 예외")
+    void guestSurveyRecommend_isPublic_andNeverPersistsAnswers() throws Exception {
+        // survey/questions와 달리 이건 POST고 개인 답변(avoidances 포함)을 담는데도 공개다.
+        // 되돌린 게스트 구조와 다른 점은 딱 하나 — 이 답이 survey_answer에 절대 안 남는다는 것.
+        long answersBefore = countSurveyAnswers();
+
+        MvcResult result = mockMvc.perform(post("/api/v1/products/guest-recommend")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {"avoidances":["PREGNANT"],"answers":[]}"""))
+                .andReturn();
+
+        assertThat(result.getResponse().getStatus())
+                .as("401이면 비회원이 설문만으로는 추천을 아예 못 받는다")
+                .isNotEqualTo(401);
+        assertThat(countSurveyAnswers())
+                .as("답을 저장 안 하는 게 이 공개 경로가 안전한 이유다 — 저장됐으면 실패다")
+                .isEqualTo(answersBefore);
+    }
+
+    @Test
     @DisplayName("★ 미가입자에게 신원을 발급하는 경로가 없다 — 게스트 토큰 구조를 되돌린 결과다")
     void noGuestIdentityEndpoint() throws Exception {
         // 되돌린 구조에서는 POST /auth/guest가 자격 검증 없이 토큰을 내줬다.
@@ -108,6 +129,11 @@ class MemberOnlyAnalysisBoundaryTest {
 
     private long countSkinReports() {
         Long count = jdbc.queryForObject("SELECT count(*) FROM skin_report", Long.class);
+        return count == null ? 0L : count;
+    }
+
+    private long countSurveyAnswers() {
+        Long count = jdbc.queryForObject("SELECT count(*) FROM survey_answer", Long.class);
         return count == null ? 0L : count;
     }
 }

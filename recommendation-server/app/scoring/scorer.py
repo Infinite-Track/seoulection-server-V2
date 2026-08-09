@@ -10,6 +10,11 @@ MATCH_WEIGHT = 0.85
 SKIN_TYPE_WEIGHT = 0.15
 RISK_WEIGHT = 1
 
+
+def clamp_score(value: float) -> float:
+    return max(0.0, min(1.0, value))
+
+
 def calculate_skin_type_score(skin_type_code: str, product: dict) -> float:
     if not skin_type_code:
         return 0.0
@@ -70,10 +75,10 @@ def score_product(
         product=product,
     )
 
-    final_score = (
-            match_result["match_score"] * MATCH_WEIGHT
-            + skin_type_score * SKIN_TYPE_WEIGHT
-            - risk_penalty * RISK_WEIGHT
+    final_score = clamp_score(
+        match_result["match_score"] * MATCH_WEIGHT
+        + skin_type_score * SKIN_TYPE_WEIGHT
+        - risk_penalty * RISK_WEIGHT
     )
 
     if filter_reasons:

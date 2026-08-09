@@ -45,12 +45,12 @@ class AiLabToolsReportMapperTest {
     }
 
     @Test
-    @DisplayName("11개 지표가 enum(=score_info) 순서로 모두 채워진다")
-    void hasElevenMetricsInOrder() {
-        assertEquals(11, report.categories().size());
+    @DisplayName("다크서클을 제외한 10개 지표가 enum 순서로 채워진다")
+    void hasTenMetricsInOrder() {
+        assertEquals(10, report.categories().size());
         assertEquals(
                 List.of("water_score", "oily_intensity_score", "pores_score", "blackhead_score",
-                        "acne_score", "wrinkle_score", "dark_circle_score", "sensitivity_score",
+                        "acne_score", "wrinkle_score", "sensitivity_score",
                         "melanin_score", "rough_score", "red_spot_score"),
                 report.categories().stream().map(CategoryScore::key).toList());
     }
@@ -64,7 +64,6 @@ class AiLabToolsReportMapperTest {
         assertEquals(1.00, scoreOf("blackhead_score"), DELTA);
         assertEquals(1.00, scoreOf("acne_score"), DELTA);
         assertEquals(0.92, scoreOf("wrinkle_score"), DELTA);
-        assertEquals(0.76, scoreOf("dark_circle_score"), DELTA);
         assertEquals(0.83, scoreOf("sensitivity_score"), DELTA);
         assertEquals(0.98, scoreOf("melanin_score"), DELTA);
         assertEquals(0.91, scoreOf("rough_score"), DELTA);
@@ -75,7 +74,7 @@ class AiLabToolsReportMapperTest {
     @DisplayName("가장 낮은 점수 3개가 핵심 고민으로 뽑힌다")
     void picksLowestThreeConcerns() {
         assertEquals(
-                List.of("oily_intensity_score", "dark_circle_score", "sensitivity_score"),
+                List.of("oily_intensity_score", "sensitivity_score", "rough_score"),
                 report.topConcerns());
     }
 

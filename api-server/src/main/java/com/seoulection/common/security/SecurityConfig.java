@@ -57,11 +57,21 @@ public class SecurityConfig {
                                 "/api/v1/auth/refresh",
                                 // 구글 로그인 — 토큰을 받기 전에 부르는 경로라 공개다.
                                 // 인증은 요청 본문의 구글 ID 토큰 검증이 대신한다.
-                                "/api/v1/auth/google").permitAll()
+                                "/api/v1/auth/google",
+                                // 비회원 "설문만" 추천 — 아래 POST /survey와 달리 공개해도 되는 이유는
+                                // 답을 저장하지 않기 때문이다(ProductService.recommendForGuestSurvey).
+                                // 이번 요청 안에서만 계산하고 끝 — 신원 없는 사람의 답이 서버에 남지 않는다.
+                                // 남용은 IP 기준 rate limit으로 막는다(저장을 허용하는 대신 선택한 방어선).
+                                "/api/v1/products/guest-recommend",
+                                // 비회원 큐레이션 상세 — 같은 이유로 공개다. guest-recommend 응답에서
+                                // 클라이언트가 이미 받은 매칭 정보를 그대로 되돌려 받아 계산할 뿐, 배치를
+                                // 저장·조회하지 않는다(RecommendationProductDetailService.getGuestDetail).
+                                "/api/v1/products/guest-recommend/detail").permitAll()
                         .requestMatchers(HttpMethod.GET,
                                 "/api/v1/home",
                                 "/api/v1/products",
                                 "/api/v1/products/*",
+                                "/api/v1/legal/*",
                                 // 설문 <b>문항</b>은 공개다 — 미가입 방문자가 가입 전에 설문 화면을 볼 수 있어야
                                 // 광고 유입 흐름(설문 → 가입 → 촬영)이 성립한다. 문항은 관리자가 만든
                                 // 마스터 데이터라 공개해도 잃을 것이 없다.

@@ -1,7 +1,7 @@
 package com.seoulection.skin.domain.enums;
 
 /**
- * 피부 분석의 11개 표준 지표(AILabTools {@code score_info} 원본 지표를 그대로 통과).
+ * 피부 분석의 10개 표준 지표(AILabTools {@code score_info} 중 다크서클을 제외한 지표).
  *
  * <p>각 지표의 {@code key}는 <b>AILabTools score_info 필드명과 동일</b>하다(예: {@code "water_score"}).
  * 상수명은 Java 관례상 대문자라 {@code WATER_SCORE} ↔ {@code "water_score"}처럼 대소문자만 다르다.
@@ -23,7 +23,6 @@ public enum SkinCategory {
     BLACKHEAD_SCORE("blackhead_score", "블랙헤드"),
     ACNE_SCORE("acne_score", "여드름"),
     WRINKLE_SCORE("wrinkle_score", "주름"),
-    DARK_CIRCLE_SCORE("dark_circle_score", "다크서클"),
     SENSITIVITY_SCORE("sensitivity_score", "민감도"),
     MELANIN_SCORE("melanin_score", "색소·멜라닌"),
     ROUGH_SCORE("rough_score", "피부결"),

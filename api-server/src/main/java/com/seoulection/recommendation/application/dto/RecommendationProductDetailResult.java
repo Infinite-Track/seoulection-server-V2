@@ -1,5 +1,8 @@
 package com.seoulection.recommendation.application.dto;
 
+import com.seoulection.product.application.dto.ProductReviewResult;
+import com.seoulection.product.application.dto.ProductReviewSummaryResult;
+import com.seoulection.product.application.dto.YoutuberReviewResult;
 import java.math.BigDecimal;
 import java.util.List;
 import java.util.UUID;
@@ -11,6 +14,7 @@ public record RecommendationProductDetailResult(
         String brand,
         String category,
         String thumbnailUrl,
+        String content,
         String url,
         String domain,
         BigDecimal finalScore,
@@ -18,10 +22,15 @@ public record RecommendationProductDetailResult(
         BigDecimal overallSafetyScore,
         BigDecimal inciCoverage,
         List<FeatureReason> topFeatures,
-        Ingredients ingredients
+        Ingredients ingredients,
+        List<ProductReviewResult> productReviews,
+        List<YoutuberReviewResult> youtuberReviews,
+        ProductReviewSummaryResult reviewSummary
 ) {
     public RecommendationProductDetailResult {
         topFeatures = topFeatures == null ? List.of() : List.copyOf(topFeatures);
+        productReviews = productReviews == null ? List.of() : List.copyOf(productReviews);
+        youtuberReviews = youtuberReviews == null ? List.of() : List.copyOf(youtuberReviews);
     }
 
     public record FeatureReason(
@@ -37,6 +46,7 @@ public record RecommendationProductDetailResult(
 
     public record Effect(
             String target,
+            String description,
             String strength,
             String evidenceLevel,
             List<String> contributingIngredients

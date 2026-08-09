@@ -1,7 +1,6 @@
 package com.seoulection.survey.domain.vo;
 
 import com.seoulection.survey.domain.entity.SurveyOption;
-import com.seoulection.survey.domain.enums.SurveyQuestionKey;
 
 import java.util.Collection;
 import java.util.Comparator;
@@ -19,13 +18,13 @@ import java.util.Map;
  * <p>정렬 기준은 {@code sortOrder}이고, 같은 값이면 {@code code} 사전순으로 <b>동점을 깬다</b>.
  * 관리자가 순서를 중복 입력해도 응답 배열 순서가 실행마다 흔들리지 않게 하기 위함이다.
  */
-public record SurveyOptionCatalog(SurveyQuestionKey questionKey, List<SurveyOption> options) {
+public record SurveyOptionCatalog(String questionKey, List<SurveyOption> options) {
 
     private static final Comparator<SurveyOption> DISPLAY_ORDER =
             Comparator.comparingInt(SurveyOption::sortOrder).thenComparing(SurveyOption::code);
 
     /** 정렬을 여기서 한 번만 확정한다 — 이후 모든 순서(정규화 결과·노출 목록)가 이 순서를 따른다. */
-    public static SurveyOptionCatalog of(SurveyQuestionKey questionKey, Collection<SurveyOption> options) {
+    public static SurveyOptionCatalog of(String questionKey, Collection<SurveyOption> options) {
         return new SurveyOptionCatalog(questionKey, options.stream().sorted(DISPLAY_ORDER).toList());
     }
 

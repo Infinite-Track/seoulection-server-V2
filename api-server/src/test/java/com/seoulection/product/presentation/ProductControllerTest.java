@@ -7,7 +7,11 @@ import com.seoulection.common.security.SecurityConfig;
 import com.seoulection.common.security.TokenVerifier;
 import com.seoulection.product.application.dto.ProductCatalogItemResult;
 import com.seoulection.product.application.dto.ProductCatalogSliceResult;
+import com.seoulection.product.application.dto.ProductRecommendResult;
+import com.seoulection.product.application.dto.ProductRecommendationBatchResult;
 import com.seoulection.product.application.service.ProductService;
+import com.seoulection.recommendation.application.RecommendationProductDetailService;
+import com.seoulection.survey.application.dto.command.SubmitSurveyCommand;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -16,15 +20,21 @@ import org.springframework.boot.security.autoconfigure.SecurityAutoConfiguration
 import org.springframework.boot.security.autoconfigure.web.servlet.SecurityFilterAutoConfiguration;
 import org.springframework.boot.webmvc.test.autoconfigure.WebMvcTest;
 import org.springframework.context.annotation.Import;
+import org.springframework.http.MediaType;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.web.servlet.MockMvc;
 
 import java.math.BigDecimal;
 import java.util.List;
+import java.util.UUID;
 
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.eq;
+import static org.mockito.ArgumentMatchers.isNull;
 import static org.mockito.BDDMockito.given;
 import static org.mockito.BDDMockito.then;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
@@ -42,6 +52,9 @@ class ProductControllerTest {
 
     @MockitoBean
     ProductService productService;
+
+    @MockitoBean
+    RecommendationProductDetailService recommendationProductDetailService;
 
     @Test
     @DisplayName("상품 목록과 검색은 로그인 없이 조회할 수 있다")
@@ -76,5 +89,52 @@ class ProductControllerTest {
 
         then(productService).should()
                 .getProducts("calm", "P.CALM", "Serum", "cursor-value", 20);
+    }
+
+    @Test
+    @DisplayName("★ 비회원 설문 추천은 토큰 없이 호출할 수 있다 — 401이 나오면 공개 설정이 빠진 것이다")
+    void guestRecommend_isPublic() throws Exception {
+        UUID batchId = UUID.randomUUID();
+        given(productService.recommendForGuestSurvey(
+                any(), any(), any(), any(), any(), any()
+        )).willReturn(new ProductRecommendResult(
+                null, "v2.1", List.of(new ProductRecommendationBatchResult("treatments", batchId, List.of()))
+        ));
+
+        mockMvc.perform(post("/api/v1/products/guest-recommend")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {"avoidances":["PREGNANT"],
+                                 "answers":[{"questionKey":"ACNE_DIRECT","codes":["ACNE_CLEAR"]}],
+                                 "limit":5,"category":"treatments"}"""))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.user_id").doesNotExist())
+                .andExpect(jsonPath("$.algorithm").value("v2.1"))
+                .andExpect(jsonPath("$.batches[0].category").value("treatments"));
+    }
+
+    @Test
+    @DisplayName("비회원 설문 추천 요청을 커맨드로 정확히 옮겨 서비스에 전달한다")
+    void guestRecommend_translatesRequestFieldsToService() throws Exception {
+        given(productService.recommendForGuestSurvey(
+                any(), eq(List.of("PREGNANT")), any(), eq(5), isNull(), eq("treatments")
+        )).willReturn(new ProductRecommendResult(null, "v2.1", List.of()));
+
+        mockMvc.perform(post("/api/v1/products/guest-recommend")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {"avoidances":["PREGNANT"],
+                                 "answers":[{"questionKey":"ACNE_DIRECT","codes":["ACNE_CLEAR"]}],
+                                 "limit":5,"category":"treatments"}"""))
+                .andExpect(status().isOk());
+
+        then(productService).should().recommendForGuestSurvey(
+                any(),
+                eq(List.of("PREGNANT")),
+                eq(List.of(new SubmitSurveyCommand.AnswerInput("ACNE_DIRECT", List.of("ACNE_CLEAR")))),
+                eq(5),
+                isNull(),
+                eq("treatments")
+        );
     }
 }

@@ -46,7 +46,12 @@ public class SkinAnalysisService {
     @Value("${skin.analyze.rate-limit.window}")
     private Duration analyzeWindow;
 
-    public SkinAnalysisReportResult analyze(byte[] imageData, Long userId) {
+    /**
+     * @param sharpness 프론트가 촬영 시점에 계산해 <b>선택으로</b> 함께 보낸 사진 선명도(0.0~1.0).
+     *                  서버는 계산하지 않고 클라이언트가 준 값을 그대로 신뢰한다 — 안 보내면 {@code null}이고,
+     *                  추천 계산 시점에 {@code PhotoQualityPolicy} 기본값으로 대신한다.
+     */
+    public SkinAnalysisReportResult analyze(byte[] imageData, Long userId, Double sharpness) {
         // ⚠️ 분석 <b>전에</b> 센다. 분석 뒤에 세면 이미 유료 API를 부른 뒤라 막는 의미가 없다.
         consumeQuota(userId);
 
@@ -65,7 +70,8 @@ public class SkinAnalysisService {
         SkinReport savedReport = skinReportRepository.save(SkinReport.of(
                 userId, rawId,
                 report.skinType(), report.skinTypeCode(),
-                report.categories(), report.topConcerns(), report.analyzedAt()));
+                report.categories(), report.topConcerns(), report.analyzedAt(),
+                sharpness));
 
         return SkinAnalysisReportResult.of(savedReport.id(), report);
     }

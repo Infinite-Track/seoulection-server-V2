@@ -73,6 +73,7 @@ class RecommendationProductDetailControllerTest {
                         "brand",
                         "moisturizers",
                         "https://image",
+                        "상품 설명",
                         "https://shop.example/product-1",
                         "shop.example",
                         new BigDecimal("0.920"),
@@ -85,6 +86,7 @@ class RecommendationProductDetailControllerTest {
                                 0.78,
                                 List.of(new RecommendationProductDetailResult.Effect(
                                         "hydration",
+                                        "수분감을 채워 촉촉한 피부를 유지하도록 도와줘요.",
                                         "strong",
                                         "rct",
                                         List.of("GLYCERIN")
@@ -93,7 +95,10 @@ class RecommendationProductDetailControllerTest {
                         new RecommendationProductDetailResult.Ingredients(
                                 List.of("Water", "Glycerin"),
                                 List.of()
-                        )
+                        ),
+                        List.of(),
+                        List.of(),
+                        null
                 );
         given(service.getDetail(7L, BATCH_ID, "product-1"))
                 .willReturn(result);
@@ -112,6 +117,8 @@ class RecommendationProductDetailControllerTest {
                 .andExpect(jsonPath("$.top_features[0].skin_score").value(0.4))
                 .andExpect(jsonPath("$.top_features[0].effects[0].target")
                         .value("hydration"))
+                .andExpect(jsonPath("$.top_features[0].effects[0].description")
+                        .value("수분감을 채워 촉촉한 피부를 유지하도록 도와줘요."))
                 .andExpect(jsonPath(
                         "$.top_features[0].effects[0].contributing_ingredients[0]"
                 ).value("GLYCERIN"))

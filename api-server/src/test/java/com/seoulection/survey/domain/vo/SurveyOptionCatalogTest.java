@@ -1,7 +1,6 @@
 package com.seoulection.survey.domain.vo;
 
 import com.seoulection.survey.domain.entity.SurveyOption;
-import com.seoulection.survey.domain.enums.SurveyQuestionKey;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 
@@ -20,12 +19,11 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 class SurveyOptionCatalogTest {
 
     private static SurveyOption option(String code, int sortOrder, boolean exclusive, boolean active) {
-        return new SurveyOption(null, SurveyQuestionKey.AVOIDANCE, code, code + " label",
-                sortOrder, exclusive, active);
+        return new SurveyOption(null, "AVOIDANCE", code, code + " label", null, sortOrder, exclusive, active);
     }
 
     private static final SurveyOptionCatalog CATALOG = SurveyOptionCatalog.of(
-            SurveyQuestionKey.AVOIDANCE,
+            "AVOIDANCE",
             List.of(option("PREGNANT", 1, false, true),
                     option("FRAGRANCE_ALLERGY", 3, false, true),
                     option("RETIRED", 4, false, false),
@@ -85,7 +83,7 @@ class SurveyOptionCatalogTest {
     @Test
     @DisplayName("sortOrder가 같으면 code 사전순으로 동점을 깬다 — 관리자가 순서를 중복 입력해도 흔들리지 않는다")
     void normalize_tieBrokenByCode() {
-        SurveyOptionCatalog tied = SurveyOptionCatalog.of(SurveyQuestionKey.AVOIDANCE,
+        SurveyOptionCatalog tied = SurveyOptionCatalog.of("AVOIDANCE",
                 List.of(option("B_CODE", 1, false, true), option("A_CODE", 1, false, true)));
 
         assertEquals(List.of("A_CODE", "B_CODE"), tied.normalize(List.of("B_CODE", "A_CODE")));

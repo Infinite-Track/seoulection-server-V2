@@ -1,6 +1,5 @@
 package com.seoulection.survey.infrastructure.persistence.jpa;
 
-import com.seoulection.survey.domain.enums.SurveyQuestionKey;
 import org.springframework.data.jpa.repository.JpaRepository;
 
 import java.util.List;
@@ -11,5 +10,5 @@ import java.util.List;
  */
 interface SurveyOptionJpaRepository extends JpaRepository<SurveyOptionJpaEntity, Long> {
 
-    List<SurveyOptionJpaEntity> findByQuestionKey(SurveyQuestionKey questionKey);
+    List<SurveyOptionJpaEntity> findByQuestionKey(String questionKey);
 }

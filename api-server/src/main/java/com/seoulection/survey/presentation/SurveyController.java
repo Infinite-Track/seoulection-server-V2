@@ -17,9 +17,11 @@ import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
 
+import java.util.List;
+
 /**
- * 자가응답 설문 API — <b>보호 엔드포인트</b>(로그인 필수). 인증은 Security 필터가 끝내므로 여기 도달했다는 것 자체가
- * 유효한 토큰을 가졌다는 뜻이다.
+ * 자가응답 설문 API. {@code GET /questions}만 공개고 나머지(제출·내 응답 조회)는 <b>보호 엔드포인트</b>(로그인 필수)다
+ * — 문항은 관리자가 만든 공개 가능한 데이터지만 답변(회피 문항)은 임신·수유·성분 알레르기가 담기는 개인정보라서다.
  */
 @RestController
 @RequestMapping("/api/v1/survey")
@@ -34,8 +36,10 @@ public class SurveyController {
     @PostMapping
     public SurveyResult submit(@Valid @RequestBody SurveySubmitRequest request,
                                @AuthenticationPrincipal AuthenticatedUser user) {
-        SubmitSurveyCommand command = new SubmitSurveyCommand(
-                user.userId(), request.avoidances(), request.concerns());
+        List<SubmitSurveyCommand.AnswerInput> answers = request.answers().stream()
+                .map(a -> new SubmitSurveyCommand.AnswerInput(a.questionKey(), a.codes()))
+                .toList();
+        SubmitSurveyCommand command = new SubmitSurveyCommand(user.userId(), request.avoidances(), answers);
         return ApiResponse.bare(surveyService.submit(command));
     }
 
@@ -51,8 +55,9 @@ public class SurveyController {
     /**
      * 설문 문항·선택지 조회 — 프론트가 문구를 하드코딩하지 않고 여기서 받는다(관리자 수정 반영 경로).
      *
-     * <p>공개하지 않는다. 설문 화면 자체가 로그인 뒤에만 열리므로 공개할 이유가 없고,
-     * {@code SecurityConfig}의 기본값이 "보호"라 목록에 넣지 않는 것만으로 인증이 걸린다.
+     * <p><b>공개 엔드포인트다</b>({@code SecurityConfig}가 {@code permitAll()}). 광고 유입 흐름이
+     * 설문 → 가입 → 촬영 순이라 가입 전에 문항이 보여야 한다. 열린 건 문항(마스터 데이터)뿐이고,
+     * 답변 제출(POST)과 조회(GET /me)는 여전히 회원 전용이다.
      */
     @GetMapping("/questions")
     public SurveyQuestionsResult questions() {

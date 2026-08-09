@@ -2,10 +2,17 @@ package com.seoulection.product.presentation;
 
 import com.seoulection.common.security.AuthenticatedUser;
 import com.seoulection.product.application.service.ProductService;
+import com.seoulection.product.presentation.dto.request.GuestProductDetailRequest;
+import com.seoulection.product.presentation.dto.request.GuestSurveyRecommendRequest;
 import com.seoulection.product.presentation.dto.request.ProductRecommendRequest;
 import com.seoulection.product.presentation.dto.response.ProductCatalogSliceResponse;
 import com.seoulection.product.presentation.dto.response.ProductDetailResponse;
 import com.seoulection.product.presentation.dto.response.ProductRecommendResponse;
+import com.seoulection.recommendation.application.RecommendationProductDetailService;
+import com.seoulection.recommendation.presentation.dto.RecommendationProductDetailResponse;
+import com.seoulection.survey.application.dto.command.SubmitSurveyCommand;
+import jakarta.servlet.http.HttpServletRequest;
+import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.web.bind.annotation.GetMapping;
@@ -16,12 +23,15 @@ import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
+import java.util.List;
+
 @RestController
 @RequestMapping("/api/v1/products")
 @RequiredArgsConstructor
 public class ProductController {
 
     private final ProductService productService;
+    private final RecommendationProductDetailService recommendationProductDetailService;
 
     /** 공개 엔드포인트 — 상품 기본 목록 및 상품명·브랜드·카테고리 검색. */
     @GetMapping
@@ -56,5 +66,55 @@ public class ProductController {
     @GetMapping("/{productId}")
     public ProductDetailResponse getProduct(@PathVariable String productId) {
         return ProductDetailResponse.from(productService.getProduct(productId));
+    }
+
+    /**
+     * 공개 엔드포인트 — 비회원 "설문만" 추천. 로그인·사진 분석 없이 이번 요청의 설문 답만으로 계산한다.
+     *
+     * <p>여기 실린 답은 <b>서버에 저장되지 않는다</b> — 재방문해도 다시 입력해야 한다. 로그인이 없어
+     * 요청자를 구분할 방법이 IP뿐이라, 남용 방지는 IP 기준 rate limit으로 한다
+     * ({@code ProductService.consumeGuestRecommendQuota}).
+     */
+    @PostMapping("/guest-recommend")
+    public ProductRecommendResponse guestRecommend(
+            @Valid @RequestBody GuestSurveyRecommendRequest request,
+            HttpServletRequest httpRequest
+    ) {
+        List<SubmitSurveyCommand.AnswerInput> answers = request.answers().stream()
+                .map(a -> new SubmitSurveyCommand.AnswerInput(a.questionKey(), a.codes()))
+                .toList();
+        return ProductRecommendResponse.from(
+                productService.recommendForGuestSurvey(
+                        clientIp(httpRequest),
+                        request.avoidances(),
+                        answers,
+                        request.limit(),
+                        request.algorithm(),
+                        request.category()
+                )
+        );
+    }
+
+    /**
+     * 공개 엔드포인트 — 비회원 큐레이션 상세. guest-recommend 응답에서 받은 매칭 정보를 그대로
+     * 실어 보내면, 배치를 저장하지 않고도 "Why it fits" 비교를 계산해 회원과 동일한 상세를 반환한다.
+     */
+    @PostMapping("/guest-recommend/detail")
+    public RecommendationProductDetailResponse guestRecommendDetail(
+            @Valid @RequestBody GuestProductDetailRequest request,
+            HttpServletRequest httpRequest
+    ) {
+        return RecommendationProductDetailResponse.from(
+                recommendationProductDetailService.getGuestDetail(request, clientIp(httpRequest))
+        );
+    }
+
+    /** 리버스 프록시 뒤에서도 실제 클라이언트 IP를 얻으려고 X-Forwarded-For를 우선 본다. */
+    private String clientIp(HttpServletRequest request) {
+        String forwarded = request.getHeader("X-Forwarded-For");
+        if (forwarded != null && !forwarded.isBlank()) {
+            return forwarded.split(",")[0].trim();
+        }
+        return request.getRemoteAddr();
     }
 }

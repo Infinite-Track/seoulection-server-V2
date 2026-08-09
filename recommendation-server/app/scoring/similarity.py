@@ -10,7 +10,6 @@ from app.scoring.algorithms import (
 PRODUCT_FEATURES = [
     "acne",
     "blackhead",
-    "dark_circle",
     "water",
     "melanin",
     "oily_intensity",
@@ -22,12 +21,6 @@ PRODUCT_FEATURES = [
 ]
 
 CONCERN_TARGETS: dict[str, list[str]] = {
-    "dark_circle": [
-        "anti_hyperpigmentation",
-        "brightening",
-        "antioxidant",
-        "photoprotection",
-    ],
     "wrinkle": [
         "anti_wrinkle",
         "anti_aging",
@@ -76,17 +69,17 @@ def to_user_need(skin_score: float) -> float:
     return 1.0 - skin_score
 
 
-def build_user_vector(user_features: dict) -> list[float]:
+def build_user_vector(user_features: dict, features: list[str] = PRODUCT_FEATURES) -> list[float]:
     return [
         to_user_need(user_features.get(skin_key_for(feature), 1.0))
-        for feature in PRODUCT_FEATURES
+        for feature in features
     ]
 
 
-def build_product_vector(product: dict) -> list[float]:
+def build_product_vector(product: dict, features: list[str] = PRODUCT_FEATURES) -> list[float]:
     return [
         normalize_score(product.get(feature, 0.0))
-        for feature in PRODUCT_FEATURES
+        for feature in features
     ]
 
 
@@ -136,8 +129,10 @@ def calculate_match_score(
         product: dict,
         match_algorithm: MatchAlgorithm = DEFAULT_MATCH_ALGORITHM,
 ) -> dict:
-    user_vector = build_user_vector(user_features)
-    product_vector = build_product_vector(product)
+    # 모든 알고리즘은 다크서클을 제외한 10개 피부 지표만 계산한다.
+    features = [f for f in PRODUCT_FEATURES if f not in match_algorithm.excluded_features]
+    user_vector = build_user_vector(user_features, features)
+    product_vector = build_product_vector(product, features)
 
     dot_product_score = dot_product(user_vector, product_vector)
     cosine_score = cosine_similarity(user_vector, product_vector)
@@ -153,7 +148,7 @@ def calculate_match_score(
     matched_feature_candidates = []
 
     for feature, user_value, product_value in zip(
-            PRODUCT_FEATURES,
+            features,
             user_vector,
             product_vector,
     ):

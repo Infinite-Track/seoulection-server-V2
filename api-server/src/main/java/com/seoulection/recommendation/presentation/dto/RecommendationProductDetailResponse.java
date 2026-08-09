@@ -1,6 +1,9 @@
 package com.seoulection.recommendation.presentation.dto;
 
 import com.fasterxml.jackson.annotation.JsonProperty;
+import com.seoulection.product.application.dto.ProductReviewResult;
+import com.seoulection.product.application.dto.ProductReviewSummaryResult;
+import com.seoulection.product.application.dto.YoutuberReviewResult;
 import com.seoulection.recommendation.application.dto.RecommendationProductDetailResult;
 
 import java.math.BigDecimal;
@@ -18,6 +21,7 @@ public record RecommendationProductDetailResponse(
         String category,
         @JsonProperty("thumbnail_url")
         String thumbnailUrl,
+        String content,
         String url,
         String domain,
         @JsonProperty("final_score")
@@ -30,7 +34,13 @@ public record RecommendationProductDetailResponse(
         BigDecimal inciCoverage,
         @JsonProperty("top_features")
         List<FeatureReasonResponse> topFeatures,
-        IngredientsResponse ingredients
+        IngredientsResponse ingredients,
+        @JsonProperty("product_reviews")
+        List<ProductReviewResult> productReviews,
+        @JsonProperty("youtuber_reviews")
+        List<YoutuberReviewResult> youtuberReviews,
+        @JsonProperty("review_summary")
+        ProductReviewSummaryResult reviewSummary
 ) {
     public static RecommendationProductDetailResponse from(
             RecommendationProductDetailResult result
@@ -42,6 +52,7 @@ public record RecommendationProductDetailResponse(
                 result.brand(),
                 result.category(),
                 result.thumbnailUrl(),
+                result.content(),
                 result.url(),
                 result.domain(),
                 result.finalScore(),
@@ -51,7 +62,10 @@ public record RecommendationProductDetailResponse(
                 result.topFeatures().stream()
                         .map(FeatureReasonResponse::from)
                         .toList(),
-                IngredientsResponse.from(result.ingredients())
+                IngredientsResponse.from(result.ingredients()),
+                result.productReviews(),
+                result.youtuberReviews(),
+                result.reviewSummary()
         );
     }
 
@@ -78,6 +92,7 @@ public record RecommendationProductDetailResponse(
 
     public record EffectResponse(
             String target,
+            String description,
             String strength,
             @JsonProperty("evidence_level")
             String evidenceLevel,
@@ -89,6 +104,7 @@ public record RecommendationProductDetailResponse(
         ) {
             return new EffectResponse(
                     effect.target(),
+                    effect.description(),
                     effect.strength(),
                     effect.evidenceLevel(),
                     effect.contributingIngredients()

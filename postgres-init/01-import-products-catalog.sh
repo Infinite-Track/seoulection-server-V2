@@ -19,7 +19,9 @@ COPY products_catalog (
     mention_count,
     ad_ratio,
     content,
-    products_url_id
+    products_url_id,
+    asin,
+    price
 ) FROM :'csv_path'
   WITH (FORMAT csv, HEADER true);
 SQL

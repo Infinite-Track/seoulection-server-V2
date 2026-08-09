@@ -27,7 +27,9 @@ import org.springframework.mock.web.MockMultipartFile;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.web.servlet.MockMvc;
 
+import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.BDDMockito.then;
 import static org.mockito.Mockito.when;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.multipart;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
@@ -99,7 +101,7 @@ class SkinAnalysisControllerTest {
                 .thenAnswer(invocation -> {
                     SkinReport report = invocation.getArgument(0);
                     return new SkinReport(1L, report.userId(), report.rawId(), report.skinType(), report.skinTypeCode(),
-                            report.categories(), report.topConcerns(), report.analyzedAt());
+                            report.categories(), report.topConcerns(), report.analyzedAt(), report.photoSharpness());
                 });
 
         mockMvc.perform(multipart("/api/v1/skin/analyze").file(selfie())
@@ -108,10 +110,34 @@ class SkinAnalysisControllerTest {
                 .andExpect(jsonPath("$.skinReportId").value(1))
                 .andExpect(jsonPath("$.skinType").isNotEmpty())
                 .andExpect(jsonPath("$.skinTypeCode").isNotEmpty())
-                .andExpect(jsonPath("$.categories.length()").value(11))
+                .andExpect(jsonPath("$.categories.length()").value(10))
                 .andExpect(jsonPath("$.categories[0].key").value("water_score"))
                 .andExpect(jsonPath("$.topConcerns.length()").value(3))
                 .andExpect(jsonPath("$.analyzedAt").isNotEmpty());
+    }
+
+    @Test
+    @DisplayName("선명도는 선택값 — 보내면 리포트에 그대로 저장되고, 안 보내면 null로 저장된다")
+    void analyze_sharpnessIsOptional() throws Exception {
+        org.mockito.ArgumentCaptor<SkinReport> captor = org.mockito.ArgumentCaptor.forClass(SkinReport.class);
+        when(skinReportRepository.save(captor.capture()))
+                .thenAnswer(invocation -> {
+                    SkinReport report = invocation.getArgument(0);
+                    return new SkinReport(1L, report.userId(), report.rawId(), report.skinType(), report.skinTypeCode(),
+                            report.categories(), report.topConcerns(), report.analyzedAt(), report.photoSharpness());
+                });
+
+        mockMvc.perform(multipart("/api/v1/skin/analyze").file(selfie())
+                        .param("sharpness", "0.82")
+                        .header(HttpHeaders.AUTHORIZATION, "Bearer " + VALID_TOKEN))
+                .andExpect(status().isOk());
+        mockMvc.perform(multipart("/api/v1/skin/analyze").file(selfie())
+                        .header(HttpHeaders.AUTHORIZATION, "Bearer " + VALID_TOKEN))
+                .andExpect(status().isOk());
+
+        then(skinReportRepository).should(org.mockito.Mockito.times(2)).save(any());
+        assertThat(captor.getAllValues().get(0).photoSharpness()).isEqualTo(0.82);
+        assertThat(captor.getAllValues().get(1).photoSharpness()).isNull();
     }
 
     @Test

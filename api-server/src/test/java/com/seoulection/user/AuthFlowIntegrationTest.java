@@ -77,7 +77,7 @@ class AuthFlowIntegrationTest {
         String analyzeBody = mockMvc.perform(multipart("/api/v1/skin/analyze").file(selfie)
                         .header(HttpHeaders.AUTHORIZATION, "Bearer " + accessToken))
                 .andExpect(status().isOk())
-                .andExpect(jsonPath("$.categories.length()").value(11))
+                .andExpect(jsonPath("$.categories.length()").value(10))
                 .andReturn().getResponse().getContentAsString();
 
         long reportId = objectMapper.readTree(analyzeBody).get("skinReportId").asLong();

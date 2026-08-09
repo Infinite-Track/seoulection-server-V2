@@ -56,8 +56,13 @@ public class SkinReportJpaEntity {
     @Column(nullable = false)
     private Instant analyzedAt;
 
+    /** null 허용 — 프론트가 선명도를 안 보낸 분석은 추천 계산이 어드민 기본값으로 대신한다. */
+    @Column
+    private Double photoSharpness;
+
     private SkinReportJpaEntity(Long id, Long userId, String rawId, String skinType, String skinTypeCode,
-                                List<CategoryScore> categories, List<String> topConcerns, Instant analyzedAt) {
+                                List<CategoryScore> categories, List<String> topConcerns, Instant analyzedAt,
+                                Double photoSharpness) {
         this.id = id;
         this.userId = userId;
         this.rawId = rawId;
@@ -66,14 +71,16 @@ public class SkinReportJpaEntity {
         this.categories = categories;
         this.topConcerns = topConcerns;
         this.analyzedAt = analyzedAt;
+        this.photoSharpness = photoSharpness;
     }
 
     static SkinReportJpaEntity fromDomain(SkinReport r) {
         return new SkinReportJpaEntity(r.id(), r.userId(), r.rawId(), r.skinType(), r.skinTypeCode(),
-                r.categories(), r.topConcerns(), r.analyzedAt());
+                r.categories(), r.topConcerns(), r.analyzedAt(), r.photoSharpness());
     }
 
     SkinReport toDomain() {
-        return new SkinReport(id, userId, rawId, skinType, skinTypeCode, categories, topConcerns, analyzedAt);
+        return new SkinReport(
+                id, userId, rawId, skinType, skinTypeCode, categories, topConcerns, analyzedAt, photoSharpness);
     }
 }

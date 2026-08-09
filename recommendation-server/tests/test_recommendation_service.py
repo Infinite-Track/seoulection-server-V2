@@ -2,7 +2,51 @@ import unittest
 from types import SimpleNamespace
 from unittest.mock import MagicMock, patch
 
-from app.services.recommendation_service import RecommendationService
+from app.services.recommendation_service import (
+    RecommendationService,
+    merge_user_features,
+)
+
+
+class MergeUserFeaturesTest(unittest.TestCase):
+    def test_photo_wins_when_weight_not_given(self):
+        # photo_weight를 안 주면 None → 내부 기본값 1.0 → 기존 동작(사진 전적 신뢰)과 같다.
+        photo = [SimpleNamespace(key="water_score", score=0.9)]
+        survey = [SimpleNamespace(key="water_score", score=0.1)]
+
+        self.assertEqual({"water_score": 0.9}, merge_user_features(photo, survey))
+
+    def test_blends_photo_and_survey_by_weight_when_same_key_present_in_both(self):
+        photo = [SimpleNamespace(key="water_score", score=0.9)]
+        survey = [SimpleNamespace(key="water_score", score=0.1)]
+
+        self.assertAlmostEqual(
+            0.5,
+            merge_user_features(photo, survey, photo_weight=0.5)["water_score"],
+        )
+
+    def test_survey_wins_when_photo_weight_is_zero(self):
+        photo = [SimpleNamespace(key="water_score", score=0.9)]
+        survey = [SimpleNamespace(key="water_score", score=0.1)]
+
+        self.assertEqual(
+            {"water_score": 0.1},
+            merge_user_features(photo, survey, photo_weight=0.0),
+        )
+
+    def test_survey_fills_gaps_photo_does_not_cover_regardless_of_weight(self):
+        photo = [SimpleNamespace(key="acne_score", score=0.8)]
+        survey = [SimpleNamespace(key="water_score", score=0.5)]
+
+        self.assertEqual(
+            {"acne_score": 0.8, "water_score": 0.5},
+            merge_user_features(photo, survey, photo_weight=0.3),
+        )
+
+    def test_empty_survey_leaves_photo_untouched(self):
+        photo = [SimpleNamespace(key="acne_score", score=0.8)]
+
+        self.assertEqual({"acne_score": 0.8}, merge_user_features(photo, []))
 
 
 class RecommendationServiceTest(unittest.TestCase):
@@ -64,7 +108,7 @@ class RecommendationServiceTest(unittest.TestCase):
         )
         self.assertEqual(2, score_product.call_count)
         self.assertEqual(
-            "v2",
+            "v2.1",
             score_product.call_args.kwargs["match_algorithm"].version,
         )
 
@@ -159,6 +203,136 @@ class RecommendationServiceTest(unittest.TestCase):
             ["treatment-high", "toner-high"],
             [product["product_id"] for product in results],
         )
+
+    @patch("app.services.recommendation_service.score_product")
+    def test_avoidances_are_hard_filtered_via_pregnancy_risk_flag(
+            self,
+            score_product,
+    ):
+        product_repository = MagicMock()
+        exclusion_repository = MagicMock()
+        product_repository.find_all.return_value = [
+            {
+                "product_id": "retinol-serum",
+                "product_name": "Retinol Serum",
+                "category": "Serum",
+                "pregnancy_risk": 1,
+            },
+            {
+                "product_id": "gentle-toner",
+                "product_name": "Gentle Toner",
+                "category": "Toner",
+                "pregnancy_risk": 0,
+            },
+        ]
+        exclusion_repository.find_product_ids.return_value = set()
+        score_product.side_effect = lambda **kwargs: {
+            "product_id": kwargs["product"]["product_id"],
+            "product_name": kwargs["product"]["product_name"],
+            "category": kwargs["product"]["category"],
+            "final_score": -9999.0 if kwargs["filter_reasons"] else 0.5,
+            "filtered": bool(kwargs["filter_reasons"]),
+            "filter_reasons": kwargs["filter_reasons"],
+        }
+        service = RecommendationService(
+            product_repository=product_repository,
+            recommendation_exclusion_repository=exclusion_repository,
+        )
+
+        results = service.recommend(
+            user_id=7,
+            skin_type_code="dry",
+            categories=[],
+            limit=5,
+            avoidances=["PREGNANT"],
+        )
+
+        by_id = {product["product_id"]: product for product in results}
+        self.assertTrue(by_id["retinol-serum"]["filtered"])
+        self.assertEqual(
+            ["pregnancy_lactation_risk"],
+            by_id["retinol-serum"]["filter_reasons"],
+        )
+        self.assertFalse(by_id["gentle-toner"]["filtered"])
+
+    @patch("app.services.recommendation_service.score_product")
+    def test_survey_categories_fill_user_features_gaps_not_covered_by_photo(
+            self,
+            score_product,
+    ):
+        product_repository = MagicMock()
+        exclusion_repository = MagicMock()
+        product_repository.find_all.return_value = [
+            {
+                "product_id": "serum-1",
+                "product_name": "Calming Serum",
+                "category": "Serum",
+            },
+        ]
+        exclusion_repository.find_product_ids.return_value = set()
+        score_product.return_value = {
+            "product_id": "serum-1",
+            "product_name": "Calming Serum",
+            "category": "Serum",
+            "final_score": 0.5,
+        }
+        service = RecommendationService(
+            product_repository=product_repository,
+            recommendation_exclusion_repository=exclusion_repository,
+        )
+
+        service.recommend(
+            user_id=7,
+            skin_type_code="dry",
+            categories=[SimpleNamespace(key="water_score", score=0.9)],
+            survey_categories=[
+                SimpleNamespace(key="water_score", score=0.1),  # 사진과 겹침 — 버려짐
+                SimpleNamespace(key="rough_score", score=0.4),  # 사진에 없음 — 채워짐
+            ],
+        )
+
+        self.assertEqual(
+            {"water_score": 0.9, "rough_score": 0.4},
+            score_product.call_args.kwargs["user_features"],
+        )
+
+    @patch("app.services.recommendation_service.score_product")
+    def test_guest_request_without_user_id_skips_exclusion_repository_entirely(
+            self,
+            score_product,
+    ):
+        product_repository = MagicMock()
+        exclusion_repository = MagicMock()
+        product_repository.find_all.return_value = [
+            {
+                "product_id": "serum-1",
+                "product_name": "Calming Serum",
+                "category": "Serum",
+            },
+        ]
+        score_product.return_value = {
+            "product_id": "serum-1",
+            "product_name": "Calming Serum",
+            "category": "Serum",
+            "final_score": 0.5,
+        }
+        service = RecommendationService(
+            product_repository=product_repository,
+            recommendation_exclusion_repository=exclusion_repository,
+        )
+
+        results = service.recommend(
+            user_id=None,
+            skin_type_code="",
+            categories=[],
+            survey_categories=[SimpleNamespace(key="water_score", score=0.4)],
+        )
+
+        self.assertEqual(["serum-1"], [product["product_id"] for product in results])
+        # 신원이 없으니 제외 목록을 읽지도, 이번 결과를 기록하지도 않는다 —
+        # Redis에 흔적을 안 남기는 게 stateless 요구사항의 핵심이다.
+        exclusion_repository.find_product_ids.assert_not_called()
+        exclusion_repository.add.assert_not_called()
 
 
 if __name__ == "__main__":

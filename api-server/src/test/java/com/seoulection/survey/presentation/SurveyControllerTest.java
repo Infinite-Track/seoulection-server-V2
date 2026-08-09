@@ -62,11 +62,13 @@ class SurveyControllerTest {
                         .header(HttpHeaders.AUTHORIZATION, "Bearer " + accessToken)
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("""
-                                {"avoidances":["FRAGRANCE_ALLERGY","PREGNANT"],"concerns":["ACNE"]}"""))
+                                {"avoidances":["FRAGRANCE_ALLERGY","PREGNANT"],
+                                 "answers":[{"questionKey":"WATER_DIRECT","codes":["WATER_VERY_DRY"]}]}"""))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.avoidances[0]").value("PREGNANT"))
                 .andExpect(jsonPath("$.avoidances[1]").value("FRAGRANCE_ALLERGY"))
-                .andExpect(jsonPath("$.concerns[0]").value("ACNE"))
+                .andExpect(jsonPath("$.answers[0].questionKey").value("WATER_DIRECT"))
+                .andExpect(jsonPath("$.answers[0].codes[0]").value("WATER_VERY_DRY"))
                 .andExpect(jsonPath("$.submittedAt").isNotEmpty());
     }
 
@@ -76,7 +78,7 @@ class SurveyControllerTest {
         mockMvc.perform(post("/api/v1/survey")
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("""
-                                {"avoidances":[],"concerns":[]}"""))
+                                {"avoidances":[],"answers":[]}"""))
                 .andExpect(status().isUnauthorized())
                 .andExpect(jsonPath("$.error.code").value("UNAUTHENTICATED"));
     }
@@ -88,7 +90,7 @@ class SurveyControllerTest {
                         .header(HttpHeaders.AUTHORIZATION, "Bearer " + accessToken)
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("""
-                                {"avoidances":["NONE","PREGNANT"],"concerns":[]}"""))
+                                {"avoidances":["NONE","PREGNANT"],"answers":[]}"""))
                 .andExpect(status().isBadRequest())
                 .andExpect(jsonPath("$.error.code").value("INVALID_INPUT"));
     }
@@ -102,21 +104,33 @@ class SurveyControllerTest {
                         .header(HttpHeaders.AUTHORIZATION, "Bearer " + accessToken)
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("""
-                                {"avoidances":["FOO"],"concerns":[]}"""))
+                                {"avoidances":["FOO"],"answers":[]}"""))
                 .andExpect(status().isBadRequest())
                 .andExpect(jsonPath("$.error.code").value("INVALID_INPUT"));
     }
 
     @Test
-    @DisplayName("concerns 빈 배열 제출은 허용 → 200 (@NotEmpty가 아니라 @NotNull)")
-    void submit_emptyConcerns_returns200() throws Exception {
+    @DisplayName("★ AVOIDANCE는 answers가 아니라 avoidances로만 받는다 — 섞으면 400")
+    void submit_avoidanceInsideAnswers_returns400() throws Exception {
         mockMvc.perform(post("/api/v1/survey")
                         .header(HttpHeaders.AUTHORIZATION, "Bearer " + accessToken)
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("""
-                                {"avoidances":["NONE"],"concerns":[]}"""))
+                                {"avoidances":[],"answers":[{"questionKey":"AVOIDANCE","codes":["NONE"]}]}"""))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.error.code").value("INVALID_INPUT"));
+    }
+
+    @Test
+    @DisplayName("answers 빈 배열 제출은 허용 → 200 (@NotEmpty가 아니라 @NotNull)")
+    void submit_emptyAnswers_returns200() throws Exception {
+        mockMvc.perform(post("/api/v1/survey")
+                        .header(HttpHeaders.AUTHORIZATION, "Bearer " + accessToken)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {"avoidances":["NONE"],"answers":[]}"""))
                 .andExpect(status().isOk())
-                .andExpect(jsonPath("$.concerns").isEmpty());
+                .andExpect(jsonPath("$.answers").isEmpty());
     }
 
     // ── 조회 (GET /me) — bare 반환이라 봉투 없음: $.response.* (not $.data.*) ──
@@ -128,14 +142,19 @@ class SurveyControllerTest {
                         .header(HttpHeaders.AUTHORIZATION, "Bearer " + accessToken)
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("""
-                                {"avoidances":["PREGNANT"],"concerns":["ACNE","PORES"]}"""))
+                                {"avoidances":["PREGNANT"],
+                                 "answers":[{"questionKey":"WATER_DIRECT","codes":["WATER_VERY_DRY"]},
+                                            {"questionKey":"PORES_DIRECT","codes":["PORES_BARELY_VISIBLE"]}]}"""))
                 .andExpect(status().isOk());
 
         mockMvc.perform(get("/api/v1/survey/me").header(HttpHeaders.AUTHORIZATION, "Bearer " + accessToken))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.response.avoidances[0]").value("PREGNANT"))
-                .andExpect(jsonPath("$.response.concerns[0]").value("ACNE"))
-                .andExpect(jsonPath("$.response.concerns[1]").value("PORES"))
+                // answers 배열 순서는 문항 노출 순서(WATER_DIRECT sortOrder 2 < PORES_DIRECT sortOrder 4)
+                .andExpect(jsonPath("$.response.answers[0].questionKey").value("WATER_DIRECT"))
+                .andExpect(jsonPath("$.response.answers[0].codes[0]").value("WATER_VERY_DRY"))
+                .andExpect(jsonPath("$.response.answers[1].questionKey").value("PORES_DIRECT"))
+                .andExpect(jsonPath("$.response.answers[1].codes[0]").value("PORES_BARELY_VISIBLE"))
                 .andExpect(jsonPath("$.response.submittedAt").isNotEmpty());
     }
 
@@ -162,20 +181,47 @@ class SurveyControllerTest {
     // ── 문항·선택지 조회 (GET /questions) — 관리자 수정이 사용자에게 닿는 경로 ──
 
     @Test
-    @DisplayName("문항 조회는 시드된 문항 2개와 활성 선택지를 sortOrder 순으로 내려준다")
+    @DisplayName("문항 조회는 시드된 15개 문항과 활성 선택지를 sortOrder 순으로 내려준다")
     void questions_returnsSeededQuestionsInOrder() throws Exception {
         mockMvc.perform(get("/api/v1/survey/questions")
                         .header(HttpHeaders.AUTHORIZATION, "Bearer " + accessToken))
                 .andExpect(status().isOk())
+                .andExpect(jsonPath("$.questions.length()").value(15))
                 .andExpect(jsonPath("$.questions[0].key").value("AVOIDANCE"))
                 .andExpect(jsonPath("$.questions[0].title").isNotEmpty())
+                .andExpect(jsonPath("$.questions[0].tier").value("CORE"))
                 .andExpect(jsonPath("$.questions[0].options[0].code").value("PREGNANT"))
                 .andExpect(jsonPath("$.questions[0].options[0].label").isNotEmpty())
                 .andExpect(jsonPath("$.questions[0].options[0].exclusive").value(false))
                 // 프론트가 배타 토글을 code 하드코딩 없이 구현할 수 있어야 한다.
                 .andExpect(jsonPath("$.questions[0].options[?(@.code == 'NONE')].exclusive").value(true))
-                .andExpect(jsonPath("$.questions[1].key").value("CONCERN"))
-                .andExpect(jsonPath("$.questions[1].options[0].code").value("ACNE"));
+                // AVOIDANCE만 "응답하지 않음"(비공개 의사) 선택지를 가진다 — NONE(적극적 확인)과는 별개 코드.
+                .andExpect(jsonPath("$.questions[0].options[?(@.code == 'PREFER_NOT_TO_SAY')]").exists())
+                .andExpect(jsonPath("$.questions[0].options[?(@.code == 'PREFER_NOT_TO_SAY')].exclusive").value(true))
+                .andExpect(jsonPath("$.questions[1].key").value("WATER_DIRECT"))
+                .andExpect(jsonPath("$.questions[1].tier").value("CORE"))
+                .andExpect(jsonPath("$.questions[1].options[0].code").value("WATER_VERY_DRY"))
+                // WATER_DIRECT 등 Q1~Q7은 "응답하지 않음"류 선택지가 없다 — 실제 답 4개뿐.
+                .andExpect(jsonPath("$.questions[1].options.length()").value(4))
+                .andExpect(jsonPath("$.questions[2].key").value("ROUGH_DIRECT"))
+                .andExpect(jsonPath("$.questions[2].options.length()").value(4))
+                .andExpect(jsonPath("$.questions[7].key").value("SKIN_TYPE_CHECK"))
+                .andExpect(jsonPath("$.questions[7].tier").value("CORE"))
+                .andExpect(jsonPath("$.questions[7].options[?(@.code == 'NOT_SURE')]").exists())
+                // Q8~Q14(PHOTO_SUBSTITUTE) — 사진 분석이 없는 "설문만" 경로에서만 프론트가 물어야 한다.
+                .andExpect(jsonPath("$.questions[8].key").value("BLACKHEAD_DIRECT"))
+                .andExpect(jsonPath("$.questions[8].tier").value("PHOTO_SUBSTITUTE"))
+                .andExpect(jsonPath("$.questions[8].options.length()").value(5))
+                .andExpect(jsonPath("$.questions[14].key").value("WRINKLE_DIRECT"))
+                .andExpect(jsonPath("$.questions[14].tier").value("PHOTO_SUBSTITUTE"));
+    }
+
+    @Test
+    @DisplayName("★ 선택지의 점수(value)는 공개 API로 절대 노출되지 않는다")
+    void questions_neverExposesOptionValue() throws Exception {
+        mockMvc.perform(get("/api/v1/survey/questions"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.questions[1].options[0].value").doesNotExist());
     }
 
     @Test
@@ -183,8 +229,8 @@ class SurveyControllerTest {
     void inactiveOption_hiddenFromQuestions_andRejectedOnSubmit() throws Exception {
         // 시드 행을 건드리면 다른 테스트가 오염되므로, 비활성 행을 새로 하나 넣어 검증한다.
         jdbcTemplate.update("""
-                insert into survey_option (question_key, code, label, sort_order, exclusive, active)
-                values ('AVOIDANCE', 'RETIRED_FOR_TEST', 'retired', 99, false, false)
+                insert into survey_option (question_key, code, label, value, sort_order, exclusive, active)
+                values ('AVOIDANCE', 'RETIRED_FOR_TEST', 'retired', null, 99, false, false)
                 on conflict (question_key, code) do nothing""");
 
         mockMvc.perform(get("/api/v1/survey/questions")
@@ -196,7 +242,7 @@ class SurveyControllerTest {
                         .header(HttpHeaders.AUTHORIZATION, "Bearer " + accessToken)
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("""
-                                {"avoidances":["RETIRED_FOR_TEST"],"concerns":[]}"""))
+                                {"avoidances":["RETIRED_FOR_TEST"],"answers":[]}"""))
                 .andExpect(status().isBadRequest())
                 .andExpect(jsonPath("$.error.code").value("INVALID_INPUT"));
     }
