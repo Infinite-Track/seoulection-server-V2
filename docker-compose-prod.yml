@@ -1,7 +1,7 @@
 # 운영(EC2 1대) 배포용. 로컬 개발은 docker-compose-local.yml 을 쓴다.
 #
 # 로컬과 결정적으로 다른 점 세 가지:
-#   1. 이미지를 여기서 빌드하지 않고 GHCR에서 pull한다(recommendation-server만 예외).
+#   1. 이미지를 여기서 빌드하지 않고 GHCR에서 pull한다.
 #      EC2에서 Gradle 빌드를 돌리면 t3.medium에서도 메모리·시간을 크게 먹고,
 #      어드민은 아예 불가능하다(소스가 형제 저장소에 있어 EC2에 없다).
 #   2. 퍼블리시하는 포트는 caddy의 80·443 **둘뿐**이다. DB도 api-server(8080)도 열지 않는다.
@@ -75,12 +75,9 @@ services:
       retries: 10
       start_period: 5s
 
-  # 이 저장소 안에 있어 EC2에 소스가 있고, 파이썬이라 빌드가 가볍다 → GHCR을 거치지 않는다.
-  # 포트는 퍼블리시하지 않는다 — api-server만 호출하는 내부 서비스다.
+  # GHCR에서 고정 태그를 pull한다. 포트는 퍼블리시하지 않는다 — api-server만 호출하는 내부 서비스다.
   recommendation-server:
-    build:
-      context: ./recommendation-server
-      dockerfile: Dockerfile
+    image: "ghcr.io/infinite-track/seoulection-recommendation-server:${RECOMMENDATION_IMAGE_TAG:? .env에 sha-<커밋7자리> 를 지정할 것}"
     container_name: seoulection-recommendation-server
     restart: unless-stopped
     environment:

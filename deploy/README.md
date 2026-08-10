@@ -1,14 +1,14 @@
 # 자동 배포 (GitHub Actions → AWS SSM → EC2)
 
-`main`에 머지되면 GitHub Actions가 AWS SSM으로 EC2에 명령을 보내 배포한다. **SSH를 쓰지 않으므로
+`main`에 머지되면 GitHub Actions가 두 서버 이미지를 GHCR에 올린 뒤 AWS SSM으로 EC2에 명령을 보내 배포한다. **SSH를 쓰지 않으므로
 보안 그룹에 인바운드 포트를 열지 않는다.**
 
 ```
 main 머지
-  → ci.yml       테스트 + 이미지 빌드 → GHCR (sha-<7자리>, latest)
-  → deploy.yml   태그 계산 → 이미지 대기 → OIDC로 IAM 역할 위임 → SSM Send-Command
+  → ci.yml       테스트 + api/recommendation 이미지 빌드 → GHCR (서비스별 sha-<7자리>, latest)
+  → deploy.yml   서비스별 태그 계산 → 두 이미지 대기 → OIDC로 IAM 역할 위임 → SSM Send-Command
                     → EC2: git 동기화 → deploy/deploy.sh
-                        → backup.sh (실패 시 중단) → 태그 교체 → pull → up -d --wait
+                        → backup.sh (실패 시 중단) → 두 태그 교체 → pull → up -d --wait
                         → 실패하면 이전 태그로 자동 롤백
 ```
 
@@ -35,10 +35,11 @@ Variables의 `EC2_USER`·`EC2_REPO_PATH`를 함께 바꿀 것.
 sudo mkdir -p /var/backups/seoulection
 sudo chown ubuntu:ubuntu /var/backups/seoulection
 
-# 🔴 이미지 태그 두 줄 추가 (compose가 :? 라 없으면 기동 전에 멈춘다)
+# 🔴 이미지 태그 세 줄 추가 (compose가 :? 라 없으면 기동 전에 멈춘다)
 cd ~/seoulection-server
-grep -q '^API_IMAGE_TAG=' .env   || echo "API_IMAGE_TAG=sha-e45e3ef" >> .env
-grep -q '^ADMIN_IMAGE_TAG=' .env || echo "ADMIN_IMAGE_TAG=latest"    >> .env
+grep -q '^API_IMAGE_TAG=' .env             || echo "API_IMAGE_TAG=sha-e45e3ef"             >> .env
+grep -q '^RECOMMENDATION_IMAGE_TAG=' .env || echo "RECOMMENDATION_IMAGE_TAG=sha-e45e3ef" >> .env
+grep -q '^ADMIN_IMAGE_TAG=' .env          || echo "ADMIN_IMAGE_TAG=latest"                >> .env
 ```
 
 ### 비공개 저장소 접근 — 배포 키(필수)
@@ -204,7 +205,7 @@ cd ~/seoulection-server && ./deploy/backup.sh
 ls -lh /var/backups/seoulection
 
 # ② 배포 스크립트를 손으로. 지금 떠 있는 것과 같은 태그를 주면 사실상 no-op이다
-./deploy/deploy.sh sha-e45e3ef
+./deploy/deploy.sh sha-e45e3ef sha-e45e3ef
 
 # ③ GitHub에서 수동 트리거 — Actions → Deploy → Run workflow
 #    (OIDC·IAM·SSM 경로를 처음 통과시키는 단계다. 여기서 막히면 원인은 IAM이다)
@@ -216,8 +217,9 @@ ls -lh /var/backups/seoulection
 
 # 운영 메모
 
-**롤백** — Actions → Deploy → Run workflow에서 `image_tag`에 옛 태그(`sha-<7자리>`)를 넣는다.
-EC2에서 직접 하려면 `./deploy/deploy.sh sha-<7자리>`.
+**롤백** — Actions → Deploy → Run workflow에서 `image_tag`에 옛 API 태그를 넣고,
+필요하면 `recommendation_image_tag`에도 대응하는 추천 서버 태그를 넣는다.
+EC2에서 직접 하려면 `./deploy/deploy.sh sha-<api커밋7자리> sha-<추천커밋7자리>`.
 
 **배포 로그** — GitHub Actions의 "SSM으로 배포 실행" 스텝에 stdout/stderr가 그대로 찍힌다.
 EC2에서 보려면 `sudo tail -f /var/log/amazon/ssm/amazon-ssm-agent.log`.
@@ -243,12 +245,9 @@ EC2에서 보려면 `sudo tail -f /var/log/amazon/ssm/amazon-ssm-agent.log`.
   이 엔드포인트의 목적은 진단이 아니라 판정이다.
 - 외부에서는 Caddy가 `/actuator/*`를 **404**로 막는다(403이 아니라 404 — 존재를 알리지 않는다).
 
-⚠️ **recommendation-server는 자동 재빌드되지 않는다.** EC2에서 build하는 유일한 서비스인데
-`up -d`는 이미지가 있으면 다시 빌드하지 않는다. 그 서비스를 고쳤으면 손으로 한 번:
-
-```bash
-docker compose -f docker-compose-prod.yml up -d --build recommendation-server
-```
+✅ **recommendation-server도 GHCR 이미지로 배포된다.** CI가
+`ghcr.io/infinite-track/seoulection-recommendation-server:sha-<7자리>`를 만들고,
+`deploy.sh`가 `RECOMMENDATION_IMAGE_TAG`를 갱신한 뒤 pull한다. EC2에서 소스를 빌드하지 않는다.
 
 ⚠️ **admin-server는 배포 대상에서 빠져 있다**(`deploy.sh`의 `SERVICES`). 포함하면 없는 이미지를
 pull하다 배포 전체가 실패할 수 있어서다. 이미 떠 있는 컨테이너는 배포가 건드리지 않으므로 갱신되지 않고 남는다.

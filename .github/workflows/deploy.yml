@@ -10,7 +10,7 @@ name: Deploy
 #   단기 토큰으로 IAM 역할을 위임받는다. 키 유출·회전 문제가 아예 없어진다.
 #
 # ⚠️ ci.yml 과 달리 paths 필터가 없다. compose·문서만 바꾼 커밋도 EC2에 반영해야 하기 때문이다
-#    (그 경우 새 이미지가 없으므로 아래에서 "api-server를 건드린 마지막 커밋"으로 태그를 구한다).
+#    (그 경우 새 이미지가 없으므로 아래에서 각 서비스의 마지막 커밋으로 태그를 구한다).
 #
 # 필요한 설정(최초 1회, deploy/README.md 참조):
 #   secrets.AWS_DEPLOY_ROLE_ARN   OIDC로 위임받을 IAM 역할
@@ -23,7 +23,11 @@ on:
   workflow_dispatch:
     inputs:
       image_tag:
-        description: '배포할 이미지 태그 (예: sha-e45e3ef). 비우면 자동 계산'
+        description: '두 서비스에 사용할 이미지 태그 (예: sha-e45e3ef). 비우면 서비스별 자동 계산'
+        required: false
+        type: string
+      recommendation_image_tag:
+        description: '추천 서버 이미지 태그. image_tag가 비어 있을 때만 사용'
         required: false
         type: string
 
@@ -46,7 +50,7 @@ jobs:
     environment: production   # 승인 게이트를 붙이고 싶으면 이 환경에 reviewer를 설정한다
 
     steps:
-      # fetch-depth: 0 — "api-server/ 를 건드린 마지막 커밋"을 찾으려면 이력이 필요하다.
+      # fetch-depth: 0 — 각 서비스의 마지막 커밋을 찾으려면 이력이 필요하다.
       # 얕은 클론이면 git log 가 그 커밋을 못 찾아 태그 계산이 조용히 틀린다.
       - name: 체크아웃
         uses: actions/checkout@v7
@@ -58,19 +62,23 @@ jobs:
         run: |
           set -euo pipefail
           if [ -n "${{ inputs.image_tag }}" ]; then
-            TAG="${{ inputs.image_tag }}"
-            echo "수동 지정 태그: $TAG"
+            API_TAG="${{ inputs.image_tag }}"
+            REC_TAG="${{ inputs.recommendation_image_tag || inputs.image_tag }}"
+            echo "수동 지정 태그: api=$API_TAG recommendation=$REC_TAG"
           else
             # ⚠️ --abbrev=7 필수. docker/metadata-action 의 format=short 가 7자리다.
             #    git 기본 축약 길이는 저장소가 커지면 8자리 이상으로 늘어나 태그가 안 맞는다.
-            SHORT=$(git log -1 --abbrev=7 --format=%h -- api-server/)
-            if [ -z "$SHORT" ]; then
-              echo "::error::api-server/ 를 건드린 커밋을 찾지 못했다"; exit 1
+            API_SHORT=$(git log -1 --abbrev=7 --format=%h -- api-server/)
+            REC_SHORT=$(git log -1 --abbrev=7 --format=%h -- recommendation-server/)
+            if [ -z "$API_SHORT" ] || [ -z "$REC_SHORT" ]; then
+              echo "::error::api-server/ 또는 recommendation-server/ 를 건드린 커밋을 찾지 못했다"; exit 1
             fi
-            TAG="sha-${SHORT}"
-            echo "자동 계산 태그: $TAG (api-server를 건드린 마지막 커밋)"
+            API_TAG="sha-${API_SHORT}"
+            REC_TAG="sha-${REC_SHORT}"
+            echo "자동 계산 태그: api=$API_TAG recommendation=$REC_TAG"
           fi
-          echo "tag=$TAG" >> "$GITHUB_OUTPUT"
+          echo "api_tag=$API_TAG" >> "$GITHUB_OUTPUT"
+          echo "rec_tag=$REC_TAG" >> "$GITHUB_OUTPUT"
 
       - name: GHCR 로그인
         uses: docker/login-action@v4
@@ -79,22 +87,24 @@ jobs:
           username: ${{ github.actor }}
           password: ${{ secrets.GITHUB_TOKEN }}
 
-      # 이미지가 아직 없을 수 있다 — ci.yml 의 image job 이 병렬로 돌고 있기 때문이다.
-      # 없는 태그로 배포를 보내면 EC2에서 pull이 실패하고 롤백이 돈다(무해하지만 시끄럽다).
-      # 여기서 기다리는 편이 낫다. api-server를 안 건드린 커밋이면 이미 존재하므로 즉시 통과한다.
+      # 이미지가 아직 없을 수 있다 — ci.yml 의 두 image job이 병렬로 돌고 있기 때문이다.
+      # 서비스별 태그를 모두 확인한 뒤에 EC2로 배포한다.
       - name: 이미지가 GHCR에 올라올 때까지 대기
         run: |
           set -uo pipefail
-          IMAGE="ghcr.io/infinite-track/seoulection-api-server:${{ steps.tag.outputs.tag }}"
+          API_IMAGE="ghcr.io/infinite-track/seoulection-api-server:${{ steps.tag.outputs.api_tag }}"
+          REC_IMAGE="ghcr.io/infinite-track/seoulection-recommendation-server:${{ steps.tag.outputs.rec_tag }}"
           for i in $(seq 1 60); do
-            if docker manifest inspect "$IMAGE" > /dev/null 2>&1; then
-              echo "✅ 이미지 확인: $IMAGE (${i}번째 시도)"
+            if docker manifest inspect "$API_IMAGE" > /dev/null 2>&1 && \
+               docker manifest inspect "$REC_IMAGE" > /dev/null 2>&1; then
+              echo "✅ 이미지 확인: $API_IMAGE"
+              echo "✅ 이미지 확인: $REC_IMAGE (${i}번째 시도)"
               exit 0
             fi
-            echo "대기 중... ($i/60) $IMAGE"
+            echo "대기 중... ($i/60) api=$API_IMAGE recommendation=$REC_IMAGE"
             sleep 15
           done
-          echo "::error::15분 동안 $IMAGE 가 GHCR에 올라오지 않았다. CI의 image job이 실패했는지 확인할 것."
+          echo "::error::15분 동안 두 이미지가 GHCR에 올라오지 않았다. CI의 image job이 실패했는지 확인할 것."
           exit 1
 
       - name: AWS 자격증명 (OIDC)
@@ -107,7 +117,8 @@ jobs:
       - name: SSM으로 배포 실행
         id: ssm
         env:
-          TAG: ${{ steps.tag.outputs.tag }}
+          API_TAG: ${{ steps.tag.outputs.api_tag }}
+          REC_TAG: ${{ steps.tag.outputs.rec_tag }}
           INSTANCE_ID: ${{ secrets.EC2_INSTANCE_ID }}
           # 저장소 위치와 실행 사용자. EC2 구성이 다르면 저장소 Variables에서 바꾼다.
           # ⚠️ 이 인스턴스는 Ubuntu AMI라 기본 사용자가 ubuntu 다(Amazon Linux의 ec2-user 아님).
@@ -131,13 +142,13 @@ jobs:
           #    printf %q 가 bash 전용 $'\n' 표기를 만들어내고, SSM이 /bin/sh 로 실행하는 환경에서
           #    그게 리터럴로 해석되어 깨진다. 대신 한 줄에 한 명령씩 배열 원소로 넘긴다 —
           #    중첩 인용이 아예 없어진다.
-          jq -n --arg dir "$REPO_PATH" --arg u "$EC2_USER" --arg tag "$TAG" '{
+          jq -n --arg dir "$REPO_PATH" --arg u "$EC2_USER" --arg api_tag "$API_TAG" --arg rec_tag "$REC_TAG" '{
             commands: [
               "set -eu",
               "cd \($dir)",
               "sudo -u \($u) -H git fetch --quiet origin main",
               "sudo -u \($u) -H git reset --hard --quiet origin/main",
-              "sudo -u \($u) -H ./deploy/deploy.sh \($tag)"
+              "sudo -u \($u) -H ./deploy/deploy.sh \($api_tag) \($rec_tag)"
             ]
           }' > /tmp/ssm-params.json
           echo "::group::SSM 파라미터"; cat /tmp/ssm-params.json; echo "::endgroup::"
@@ -145,7 +156,7 @@ jobs:
           CMD_ID=$(aws ssm send-command \
             --instance-ids "$INSTANCE_ID" \
             --document-name AWS-RunShellScript \
-            --comment "deploy $TAG (run ${{ github.run_id }})" \
+            --comment "deploy api=$API_TAG recommendation=$REC_TAG (run ${{ github.run_id }})" \
             --timeout-seconds 600 \
             --parameters file:///tmp/ssm-params.json \
             --query 'Command.CommandId' --output text)
@@ -181,4 +192,4 @@ jobs:
             echo "::error::배포 실패 (SSM 상태: $STATUS). 위 로그를 확인할 것. 스크립트가 자동 롤백을 시도했다."
             exit 1
           fi
-          echo "✅ 배포 성공: $TAG"
+          echo "✅ 배포 성공: api=$API_TAG recommendation=$REC_TAG"
