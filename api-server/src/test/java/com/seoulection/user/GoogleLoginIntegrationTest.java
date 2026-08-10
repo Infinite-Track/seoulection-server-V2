@@ -122,17 +122,60 @@ class GoogleLoginIntegrationTest {
     }
 
     @Test
-    @DisplayName("🔴 만 14세 확인 필드를 빼고 보내면 400 — @AssertTrue만으로는 누락이 통과한다")
-    void missingAgeConfirmation_isRejected() throws Exception {
-        givenGoogleAccount("noage-" + System.nanoTime() + "@gmail.com", true, "닉");
+    @DisplayName("🔴 신규인데 가입 정보를 빼고 보내면 400 SIGNUP_INFO_REQUIRED — 계정은 만들어지지 않는다")
+    void newAccount_withoutSignUpInfo_isRejectedAndCreatesNothing() throws Exception {
+        String email = "noage-" + System.nanoTime() + "@gmail.com";
+        givenGoogleAccount(email, true, "닉");
 
-        // false 케이스만 테스트하면 절대 안 잡히는 구멍이다 — 필드를 아예 생략한 요청으로만 뚫린다.
+        // 2026-08-10 이전에는 이것이 INVALID_INPUT(@NotNull 위반)이었다. 가입 정보를 선택값으로
+        // 바꾸면서 코드가 바뀌었다 — 재방문자가 이 필드를 안 보내도 되게 하기 위해서다.
+        // 🔴 바뀌면 안 되는 성질은 그대로다: <b>동의 기록 없이 계정이 생기지 않는다.</b>
+        //    상태코드만 단언하면 그 성질을 놓친다(400이 나도 계정이 생겼을 수 있다).
         mockMvc.perform(post("/api/v1/auth/google")
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("""
                                 {"idToken":"whatever","birthYear":1998}"""))
                 .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.error.code").value("SIGNUP_INFO_REQUIRED"));
+
+        assertThat(countUsers(email)).as("가입 정보 없이 계정이 생기면 안 된다").isZero();
+    }
+
+    @Test
+    @DisplayName("★ 재방문자는 가입 정보 없이 로그인된다 — 이 변경의 목적이다")
+    void returningUser_needsNoSignUpInfo() throws Exception {
+        String email = "returning-" + System.nanoTime() + "@gmail.com";
+        givenGoogleAccount(email, true, "닉");
+
+        login().andExpect(status().isOk());   // 1회차: 가입 정보를 담아 가입
+
+        // 2회차: idToken만. 여기서 400이 나면 재방문자가 매번 출생연도를 입력해야 한다는 뜻이다.
+        mockMvc.perform(post("/api/v1/auth/google")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {"idToken":"fake-google-id-token"}"""))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.accessToken").isNotEmpty());
+
+        assertThat(countUsers(email)).as("계정이 하나 그대로여야 한다").isEqualTo(1);
+    }
+
+    @Test
+    @DisplayName("🔴 만 14세를 false로 <b>명시</b>하면 400 — '안 보냄'과 '거부함'은 다르다")
+    void explicitlyDeclinedAgeConfirmation_isRejected() throws Exception {
+        String email = "declined-" + System.nanoTime() + "@gmail.com";
+        givenGoogleAccount(email, true, "닉");
+
+        // null은 통과시키되 false는 막아야 한다. @AssertTrue가 그 성질을 갖는다 —
+        // 이 테스트가 없으면 @AssertTrue를 통째로 지워도 아무도 모른다.
+        mockMvc.perform(post("/api/v1/auth/google")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {"idToken":"whatever","ageOver14":false,"birthYear":1998}"""))
+                .andExpect(status().isBadRequest())
                 .andExpect(jsonPath("$.error.code").value("INVALID_INPUT"));
+
+        assertThat(countUsers(email)).as("거부했는데 계정이 생기면 안 된다").isZero();
     }
 
     @Test

@@ -84,6 +84,9 @@ public class GlobalExceptionHandler {
             case INVALID_CREDENTIALS -> HttpStatus.UNAUTHORIZED;   // 401 자격증명 오류
             case DUPLICATE_EMAIL -> HttpStatus.CONFLICT;           // 409 리소스 충돌
             case INVALID_PASSWORD -> HttpStatus.BAD_REQUEST;       // 400 토큰은 멀쩡, 본문 값이 틀림
+            // 400 — 실패가 아니라 "한 단계 더": 클라이언트가 가입 정보를 받아 같은 토큰으로 재요청한다.
+            // ⚠️ 401을 주지 말 것. 프론트가 "로그인 만료"로 오해해 토큰 갱신을 시도한다(INVALID_PASSWORD와 같은 이유).
+            case SIGNUP_INFO_REQUIRED -> HttpStatus.BAD_REQUEST;
         };
         log.info("인증 실패 reason={}: {}", reason, e.getMessage());
         return ResponseEntity.status(status)

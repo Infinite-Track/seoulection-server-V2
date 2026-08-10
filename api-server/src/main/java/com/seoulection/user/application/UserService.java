@@ -68,6 +68,14 @@ public class UserService {
             return UserResult.from(existing.get());
         }
 
+        // ── 여기부터는 신규 가입이다. 가입 정보(만 14세 확인·출생연도)가 있어야 진행할 수 있다.
+        // 🔴 이 검사가 <b>기존 계정 조회 뒤</b>에 있는 것이 핵심이다. 앞에 두면 재방문자도 걸려서
+        //    매 로그인마다 출생연도를 다시 묻게 된다(그게 이 변경 이전의 동작이었다).
+        if (!command.hasSignUpInfo()) {
+            throw new AuthException(Reason.SIGNUP_INFO_REQUIRED,
+                    "신규 소셜 계정인데 가입 정보 없음: " + account.email());
+        }
+
         String unusablePassword = passwordEncoder.encode(UUID.randomUUID().toString());
         String nickname = (account.name() == null || account.name().isBlank())
                 ? "회원" : account.name();
