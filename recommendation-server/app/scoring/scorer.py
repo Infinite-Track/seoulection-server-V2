@@ -89,6 +89,7 @@ def score_product(
         "product_name": product.get("product_name", ""),
         "brand": product.get("brand"),
         "category": product.get("category"),
+        "thumbnail_url": product.get("thumbnail_url"),
         "final_score": round(final_score, 6),
         "match_score": round(match_result["match_score"], 6),
         "dot_product": round(match_result["dot_product"], 6),

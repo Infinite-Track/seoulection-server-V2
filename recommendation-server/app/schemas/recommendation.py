@@ -44,6 +44,7 @@ class ProductScore(BaseModel):
     product_name: str
     brand: str | None = None
     category: str | None = None
+    thumbnail_url: str | None = None
 
     final_score: float
     match_score: float

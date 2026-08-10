@@ -141,7 +141,7 @@ class RecommendationHistoryServiceTest {
 
     private ProductScoreResult product(String productId, double finalScore, double riskPenalty) {
         return new ProductScoreResult(
-                productId, "serum", "brand", "Serum", finalScore,
+                productId, "serum", "brand", "Serum", "https://image", finalScore,
                 0.205206, 1.234, 0.631996, 0.324696, 1.0, riskPenalty,
                 false, List.of(), List.of("water", "pores"),
                 List.of(new FeatureContributionResult(

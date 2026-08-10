@@ -13,6 +13,8 @@ public record ProductScoreResponse(
         String productName,
         String brand,
         String category,
+        @JsonProperty("thumbnail_url")
+        String thumbnailUrl,
         @JsonProperty("final_score")
         double finalScore,
         @JsonProperty("match_score")
@@ -41,6 +43,7 @@ public record ProductScoreResponse(
                 result.productName(),
                 result.brand(),
                 result.category(),
+                result.thumbnailUrl(),
                 result.finalScore(),
                 result.matchScore(),
                 result.dotProduct(),

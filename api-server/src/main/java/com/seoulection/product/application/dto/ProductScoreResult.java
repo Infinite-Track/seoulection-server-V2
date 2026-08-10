@@ -11,6 +11,8 @@ public record ProductScoreResult(
         String productName,
         String brand,
         String category,
+        @JsonProperty("thumbnail_url")
+        String thumbnailUrl,
         @JsonProperty("final_score")
         double finalScore,
         @JsonProperty("match_score")
