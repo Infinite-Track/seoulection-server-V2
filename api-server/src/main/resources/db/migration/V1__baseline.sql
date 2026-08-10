@@ -215,6 +215,17 @@ create index if not exists idx_recommendation_batch_user_cursor
 create index if not exists idx_recommendation_item_batch_rank
     on recommendation_item (batch_id, rank);
 
-alter table recommendation_item
-    add constraint fk_recommendation_item_batch
-    foreign key (batch_id) references recommendation_batch;
+-- ⚠️ Postgres 는 ADD CONSTRAINT 에 IF NOT EXISTS 를 지원하지 않는다(테이블·인덱스와 달리).
+--    그래서 존재 여부를 직접 보고 건너뛴다. 이 파일의 다른 문장은 전부 IF NOT EXISTS 라
+--    여기만 빠지면 <b>이미 스키마가 있는 DB에서 이 줄에서만 실패한다</b> — 실제로 그렇게 배포가
+--    한 번 깨졌다(2026-08-10, ddl-auto=update 가 만들어 둔 같은 FK 가 이미 있었다).
+do $$
+begin
+    if not exists (
+        select 1 from pg_constraint where conname = 'fk_recommendation_item_batch'
+    ) then
+        alter table recommendation_item
+            add constraint fk_recommendation_item_batch
+            foreign key (batch_id) references recommendation_batch;
+    end if;
+end $$;
