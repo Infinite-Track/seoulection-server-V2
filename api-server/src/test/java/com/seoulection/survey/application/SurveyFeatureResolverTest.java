@@ -85,7 +85,7 @@ class SurveyFeatureResolverTest {
         SurveyDerivedInput result = resolver.resolve(7L);
 
         assertThat(result.categoryScores()).containsExactly(
-                new CategoryScore("water_score", "수분", 33.0 / 100.0)
+                new CategoryScore("water_score", "Hydration", 33.0 / 100.0)
         );
     }
 
@@ -102,7 +102,7 @@ class SurveyFeatureResolverTest {
         SurveyDerivedInput result = resolver.resolve(7L);
 
         assertThat(result.categoryScores()).containsExactly(
-                new CategoryScore("rough_score", "결", 1.0)
+                new CategoryScore("rough_score", "Texture", 1.0)
         );
     }
 
@@ -132,7 +132,7 @@ class SurveyFeatureResolverTest {
 
         // WATER/ROUGH는 아예 답이 없으니 findCatalog을 부르지도 않고, 결과에도 없다.
         assertThat(result.categoryScores()).containsExactly(
-                new CategoryScore("pores_score", "모공", 1.0)
+                new CategoryScore("pores_score", "Pores", 1.0)
         );
     }
 
@@ -149,7 +149,7 @@ class SurveyFeatureResolverTest {
         SurveyDerivedInput result = resolver.resolve(7L);
 
         assertThat(result.categoryScores()).containsExactly(
-                new CategoryScore("acne_score", "여드름", 0.25)
+                new CategoryScore("acne_score", "Acne", 0.25)
         );
     }
 
@@ -175,7 +175,7 @@ class SurveyFeatureResolverTest {
         );
 
         assertThat(result.avoidances()).containsExactly("PREGNANT");
-        assertThat(result.categoryScores()).containsExactly(new CategoryScore("acne_score", "여드름", 1.0));
+        assertThat(result.categoryScores()).containsExactly(new CategoryScore("acne_score", "Acne", 1.0));
         assertThat(result.skinTypeCode()).isEqualTo("dry");
         then(surveyAnswerRepository).shouldHaveNoInteractions();
     }

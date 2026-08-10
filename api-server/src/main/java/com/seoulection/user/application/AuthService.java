@@ -77,7 +77,7 @@ public class AuthService {
     public TokenPair refresh(String refreshToken) {
         StoredRefreshToken stored = refreshTokenStore.consume(refreshToken)
                 // 없음 / 만료 / 이미 회전됨 / 위조 — 넷을 구분하지 않는다(SC-003).
-                .orElseThrow(() -> new UnauthenticatedException("로그인이 필요합니다."));
+                .orElseThrow(() -> new UnauthenticatedException("Please log in."));
 
         // ⚠️ 이 검사가 없으면 비밀번호 변경이 무력화된다. 공격자가 들고 있던 옛 리프레시로 갱신하면
         // 새 액세스 토큰이 현재 세대로 발급되어, 죽었어야 할 세션이 그대로 되살아난다.
@@ -85,7 +85,7 @@ public class AuthService {
         if (stored.generation() != currentGeneration) {
             log.info("옛 세대의 리프레시 토큰 사용 시도: userId={}, tokenGen={}, currentGen={}",
                     stored.userId(), stored.generation(), currentGeneration);
-            throw new UnauthenticatedException("로그인이 필요합니다.");
+            throw new UnauthenticatedException("Please log in.");
         }
         return issueAndStore(stored.userId(), currentGeneration);
     }

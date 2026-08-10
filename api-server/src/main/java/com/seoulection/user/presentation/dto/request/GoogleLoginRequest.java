@@ -16,7 +16,7 @@ import jakarta.validation.constraints.NotBlank;
  *                  후자는 400이어야 하므로 이 구분이 무너지면 안 된다.
  */
 public record GoogleLoginRequest(
-        @NotBlank(message = "ID 토큰이 필요합니다.")
+        @NotBlank(message = "An ID token is required.")
         String idToken,
 
         // ⚠️ @NotNull을 일부러 뺐다 — 재방문자는 이 값을 보내지 않는다(위 javadoc 참조).
@@ -25,7 +25,7 @@ public record GoogleLoginRequest(
         //    ⚠️ 그래서 <b>누락은 여기서 안 걸린다</b> — 신규 가입에 필요한지는 서비스가 판정한다
         //       (없으면 SIGNUP_INFO_REQUIRED). 이 둘을 한쪽에만 두면 재방문자가 막히거나
         //       가입이 동의 기록 없이 통과한다.
-        @AssertTrue(message = "만 14세 이상만 가입할 수 있습니다.")
+        @AssertTrue(message = "You must be 14 or older to sign up.")
         Boolean ageOver14,
 
         Integer birthYear

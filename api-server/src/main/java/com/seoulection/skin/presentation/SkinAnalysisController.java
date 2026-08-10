@@ -50,11 +50,11 @@ public class SkinAnalysisController {
 
     private void validateImage(MultipartFile image) {
         if (image == null || image.isEmpty()) {
-            throw new IllegalArgumentException("셀카 이미지를 첨부해 주세요.");
+            throw new IllegalArgumentException("Please attach a selfie image.");
         }
         String contentType = image.getContentType();
         if (contentType == null || !contentType.startsWith("image/")) {
-            throw new IllegalArgumentException("이미지 파일만 업로드할 수 있습니다.");
+            throw new IllegalArgumentException("Only image files can be uploaded.");
         }
     }
 
@@ -62,7 +62,7 @@ public class SkinAnalysisController {
         try {
             return image.getBytes();
         } catch (IOException e) {
-            throw new UncheckedIOException("이미지를 읽는 중 오류가 발생했습니다.", e);
+            throw new UncheckedIOException("Something went wrong while reading the image.", e);
         }
     }
 }

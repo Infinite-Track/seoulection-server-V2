@@ -30,17 +30,17 @@ public record SocialLoginCommand(String idToken, Boolean ageOver14, Integer birt
 
     public SocialLoginCommand {
         if (idToken == null || idToken.isBlank()) {
-            throw new IllegalArgumentException("ID 토큰이 필요합니다.");
+            throw new IllegalArgumentException("An ID token is required.");
         }
         // ⚠️ null은 통과시킨다 — "안 보냄"은 오류가 아니라 재방문자의 정상 경로다.
         //    보냈는데 값이 틀린 경우만 여기서 막는다("거부함"과 "안 보냄"의 구분).
         if (ageOver14 != null && !ageOver14) {
-            throw new IllegalArgumentException("만 14세 이상만 가입할 수 있습니다.");
+            throw new IllegalArgumentException("You must be 14 or older to sign up.");
         }
         if (birthYear != null) {
             int latestAllowed = Year.now().getValue() - MIN_AGE;
             if (birthYear < EARLIEST_BIRTH_YEAR || birthYear > latestAllowed) {
-                throw new IllegalArgumentException("출생연도를 올바르게 입력해 주세요.");
+                throw new IllegalArgumentException("Please enter a valid birth year.");
             }
         }
     }

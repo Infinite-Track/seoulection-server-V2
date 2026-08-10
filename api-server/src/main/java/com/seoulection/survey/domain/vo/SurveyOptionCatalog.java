@@ -52,7 +52,7 @@ public record SurveyOptionCatalog(String questionKey, List<SurveyOption> options
                 .map(code -> {
                     SurveyOption option = selectable.get(code);
                     if (option == null) {
-                        throw new IllegalArgumentException("선택할 수 없는 항목입니다: " + code);
+                        throw new IllegalArgumentException("That option can't be selected: " + code);
                     }
                     return option;
                 })
@@ -65,7 +65,7 @@ public record SurveyOptionCatalog(String questionKey, List<SurveyOption> options
                 .filter(exclusive -> selected.size() > 1)
                 .ifPresent(exclusive -> {
                     throw new IllegalArgumentException(
-                            "‘%s’은(는) 다른 항목과 함께 선택할 수 없습니다.".formatted(exclusive.label()));
+                            "‘%s’ can't be combined with other options.".formatted(exclusive.label()));
                 });
 
         return selected.stream().map(SurveyOption::code).toList();

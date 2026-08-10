@@ -139,7 +139,7 @@ public class NimbusTokenIssuer implements TokenIssuer, TokenVerifier {
             jwt = decoder.decode(token); // 서명 불일치·만료·형식 오류 모두 JwtException
         } catch (JwtException e) {
             log.info("액세스 토큰 검증 실패: {}", e.getMessage());
-            throw new UnauthenticatedException("로그인이 필요합니다.");
+            throw new UnauthenticatedException("Please log in.");
         }
 
         String tokenId = jwt.getClaimAsString(CLAIM_TOKEN_ID);
@@ -148,13 +148,13 @@ public class NimbusTokenIssuer implements TokenIssuer, TokenVerifier {
         // 우리 발급 경로는 항상 jti를 넣으므로 여기 걸리는 토큰은 우리가 만든 게 아니다.
         if (tokenId == null || tokenId.isBlank()) {
             log.info("jti 없는 액세스 토큰 — 우리가 발급한 토큰이 아니다");
-            throw new UnauthenticatedException("로그인이 필요합니다.");
+            throw new UnauthenticatedException("Please log in.");
         }
 
         // 서명이 유효해도 로그아웃된 토큰이면 죽은 것이다. 이 조회 1회가 "즉시 강제 로그아웃"의 대가다.
         if (blacklist.isRevoked(tokenId)) {
             log.info("취소된 액세스 토큰 사용 시도: jti={}", tokenId);
-            throw new UnauthenticatedException("로그인이 필요합니다.");
+            throw new UnauthenticatedException("Please log in.");
         }
 
         Long userId;
@@ -162,7 +162,7 @@ public class NimbusTokenIssuer implements TokenIssuer, TokenVerifier {
             userId = Long.valueOf(jwt.getSubject());
         } catch (NumberFormatException e) {
             log.info("액세스 토큰의 subject가 사용자 PK가 아님: {}", jwt.getSubject());
-            throw new UnauthenticatedException("로그인이 필요합니다.");
+            throw new UnauthenticatedException("Please log in.");
         }
 
         // 개별 취소(블랙리스트)와 달리, 이건 "이 사용자의 옛 세대 토큰 전부"를 한 번에 죽인다.
@@ -176,7 +176,7 @@ public class NimbusTokenIssuer implements TokenIssuer, TokenVerifier {
         // 세대 클레임이 없는 토큰은 현재 세대와 비교할 수 없다 → 거부한다(무효화를 우회하는 구멍이 된다).
         if (generation == null || generation != generationStore.current(userId)) {
             log.info("옛 세대(또는 세대 없는) 액세스 토큰 사용 시도: userId={}, tokenGen={}", userId, generation);
-            throw new UnauthenticatedException("로그인이 필요합니다.");
+            throw new UnauthenticatedException("Please log in.");
         }
 
         return new AuthenticatedUser(userId, tokenId, jwt.getExpiresAt());

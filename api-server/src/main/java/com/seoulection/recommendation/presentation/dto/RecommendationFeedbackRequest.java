@@ -7,9 +7,9 @@ import jakarta.validation.constraints.NotNull;
 import java.math.BigDecimal;
 
 public record RecommendationFeedbackRequest(
-        @NotNull(message = "추천 피드백 점수를 입력해 주세요.")
-        @DecimalMin(value = "0.0", message = "추천 피드백 점수는 0점 이상이어야 합니다.")
-        @DecimalMax(value = "5.0", message = "추천 피드백 점수는 5점 이하여야 합니다.")
+        @NotNull(message = "Please give the recommendation a score.")
+        @DecimalMin(value = "0.0", message = "The score must be 0 or higher.")
+        @DecimalMax(value = "5.0", message = "The score must be 5 or lower.")
         BigDecimal score
 ) {
 }

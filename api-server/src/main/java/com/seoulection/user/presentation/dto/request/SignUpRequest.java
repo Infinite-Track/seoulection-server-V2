@@ -7,14 +7,14 @@ import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.NotNull;
 
 public record SignUpRequest(
-        @NotBlank(message = "이메일을 입력해 주세요.")
-        @Email(message = "올바른 이메일 형식이 아닙니다.")
+        @NotBlank(message = "Please enter your email.")
+        @Email(message = "That email address isn't valid.")
         String email,
 
-        @NotBlank(message = "비밀번호를 입력해 주세요.")
+        @NotBlank(message = "Please enter a password.")
         String password,
 
-        @NotBlank(message = "닉네임을 입력해 주세요.")
+        @NotBlank(message = "Please enter a nickname.")
         String nickname,
 
         /**
@@ -27,8 +27,8 @@ public record SignUpRequest(
          * <p>⚠️ primitive {@code boolean}이 아니라 래퍼 {@code Boolean}인 이유도 같다 —
          * primitive면 누락이 조용히 {@code false}가 되어 "안 보냄"과 "거부함"을 구분할 수 없다.
          */
-        @NotNull(message = "만 14세 이상인지 확인해 주세요.")
-        @AssertTrue(message = "만 14세 이상만 가입할 수 있습니다.")
+        @NotNull(message = "Please confirm that you are 14 or older.")
+        @AssertTrue(message = "You must be 14 or older to sign up.")
         Boolean ageOver14,
 
         /**
@@ -40,8 +40,8 @@ public record SignUpRequest(
          * <p>상한({@code 올해 - 14})은 여기서 걸지 않는다. {@code @Max}는 컴파일 상수만 받아서
          * 하드코딩하면 해가 바뀌는 순간 틀려지기 때문이다. 상한 검증은 {@code SignUpCommand}가 매번 계산해서 한다.
          */
-        @NotNull(message = "출생연도를 입력해 주세요.")
-        @Min(value = 1900, message = "출생연도를 올바르게 입력해 주세요.")
+        @NotNull(message = "Please enter your birth year.")
+        @Min(value = 1900, message = "Please enter a valid birth year.")
         Integer birthYear
 ) {
 }

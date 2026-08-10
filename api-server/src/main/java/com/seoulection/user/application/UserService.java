@@ -78,7 +78,7 @@ public class UserService {
 
         String unusablePassword = passwordEncoder.encode(UUID.randomUUID().toString());
         String nickname = (account.name() == null || account.name().isBlank())
-                ? "회원" : account.name();
+                ? "Member" : account.name();
         try {
             return UserResult.from(userRepository.save(User.create(
                     account.email(), unusablePassword, nickname, command.birthYear())));

@@ -9,10 +9,10 @@ import jakarta.validation.constraints.NotBlank;
  * 만진 사람이 계정을 통째로 빼앗을 수 있다.
  */
 public record ChangePasswordRequest(
-        @NotBlank(message = "현재 비밀번호를 입력해 주세요.")
+        @NotBlank(message = "Please enter your current password.")
         String currentPassword,
 
-        @NotBlank(message = "새 비밀번호를 입력해 주세요.")
+        @NotBlank(message = "Please enter a new password.")
         String newPassword
 ) {
 }

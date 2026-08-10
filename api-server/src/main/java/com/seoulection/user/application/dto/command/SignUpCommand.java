@@ -27,12 +27,12 @@ public record SignUpCommand(String email, String password, String nickname, bool
     public SignUpCommand {
         // java.md 규약: 입력 검증 실패는 IllegalArgumentException → GlobalExceptionHandler가 400으로 변환.
         if (!ageOver14) {
-            throw new IllegalArgumentException("만 14세 이상만 가입할 수 있습니다.");
+            throw new IllegalArgumentException("You must be 14 or older to sign up.");
         }
         // 상한을 상수가 아니라 매번 계산한다 — 하드코딩하면 해가 바뀌는 순간 조용히 틀려진다.
         int latestAllowed = Year.now().getValue() - MIN_AGE;
         if (birthYear < EARLIEST_BIRTH_YEAR || birthYear > latestAllowed) {
-            throw new IllegalArgumentException("출생연도를 올바르게 입력해 주세요.");
+            throw new IllegalArgumentException("Please enter a valid birth year.");
         }
     }
 }

@@ -40,7 +40,7 @@ class AiLabToolsReportMapperTest {
     @Test
     @DisplayName("skin_type=2 는 중성/normal 로 매핑된다")
     void mapsSkinType() {
-        assertEquals("중성", report.skinType());
+        assertEquals("Normal", report.skinType());
         assertEquals("normal", report.skinTypeCode());
     }
 

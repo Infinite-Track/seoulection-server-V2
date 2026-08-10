@@ -25,7 +25,7 @@ public class LegalController {
     public LegalDocumentResponse getDocument(@PathVariable String document) {
         String path = DOCUMENT_PATHS.get(document);
         if (path == null) {
-            throw new ResponseStatusException(HttpStatus.NOT_FOUND, "약관 문서를 찾을 수 없습니다.");
+            throw new ResponseStatusException(HttpStatus.NOT_FOUND, "We couldn't find that document.");
         }
         return loadDocument(document, path);
     }
@@ -43,7 +43,7 @@ public class LegalController {
         } catch (IOException exception) {
             throw new ResponseStatusException(
                     HttpStatus.INTERNAL_SERVER_ERROR,
-                    "약관 문서를 불러올 수 없습니다.",
+                    "We couldn't load that document.",
                     exception
             );
         }

@@ -43,18 +43,18 @@ public class SurveyFeatureResolver {
     }
 
     private static final List<FeatureQuestions> FEATURE_QUESTIONS = List.of(
-            new FeatureQuestions("water_score", "수분", List.of("WATER_DIRECT", "WATER_SITUATIONAL")),
-            new FeatureQuestions("rough_score", "결", List.of("ROUGH_DIRECT", "ROUGH_SITUATIONAL")),
-            new FeatureQuestions("pores_score", "모공", List.of("PORES_DIRECT", "PORES_SITUATIONAL")),
+            new FeatureQuestions("water_score", "Hydration", List.of("WATER_DIRECT", "WATER_SITUATIONAL")),
+            new FeatureQuestions("rough_score", "Texture", List.of("ROUGH_DIRECT", "ROUGH_SITUATIONAL")),
+            new FeatureQuestions("pores_score", "Pores", List.of("PORES_DIRECT", "PORES_SITUATIONAL")),
             // PHOTO_SUBSTITUTE 문항(Q8~Q14) — 직접형 하나뿐이라 평균 없이 그 값 그대로 쓴다.
             // 사진이 있으면 merge_user_features가 사진을 우선하니, 실제로는 사진 없는 경로에서만 값이 된다.
-            new FeatureQuestions("blackhead_score", "블랙헤드", List.of("BLACKHEAD_DIRECT")),
-            new FeatureQuestions("melanin_score", "멜라닌", List.of("MELANIN_DIRECT")),
-            new FeatureQuestions("acne_score", "여드름", List.of("ACNE_DIRECT")),
-            new FeatureQuestions("oily_intensity_score", "유분", List.of("OILY_INTENSITY_DIRECT")),
-            new FeatureQuestions("red_spot_score", "레드스팟", List.of("RED_SPOT_DIRECT")),
-            new FeatureQuestions("sensitivity_score", "민감도", List.of("SENSITIVITY_DIRECT")),
-            new FeatureQuestions("wrinkle_score", "주름", List.of("WRINKLE_DIRECT"))
+            new FeatureQuestions("blackhead_score", "Blackheads", List.of("BLACKHEAD_DIRECT")),
+            new FeatureQuestions("melanin_score", "Pigmentation", List.of("MELANIN_DIRECT")),
+            new FeatureQuestions("acne_score", "Acne", List.of("ACNE_DIRECT")),
+            new FeatureQuestions("oily_intensity_score", "Oiliness", List.of("OILY_INTENSITY_DIRECT")),
+            new FeatureQuestions("red_spot_score", "Redness", List.of("RED_SPOT_DIRECT")),
+            new FeatureQuestions("sensitivity_score", "Sensitivity", List.of("SENSITIVITY_DIRECT")),
+            new FeatureQuestions("wrinkle_score", "Wrinkles", List.of("WRINKLE_DIRECT"))
     );
 
     private final SurveyAnswerRepository surveyAnswerRepository;

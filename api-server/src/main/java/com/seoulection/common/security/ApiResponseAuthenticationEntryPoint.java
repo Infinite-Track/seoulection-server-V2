@@ -28,7 +28,7 @@ import java.io.IOException;
 public class ApiResponseAuthenticationEntryPoint implements AuthenticationEntryPoint {
 
     /** 실패 사유(서명 불일치/만료/취소/형식 오류)를 구분하지 않는 단일 메시지. FR-004/SC-003. */
-    private static final String MESSAGE = "로그인이 필요합니다.";
+    private static final String MESSAGE = "Please log in.";
 
     private final ApiResponseErrorWriter errorWriter;
 
@@ -44,7 +44,7 @@ public class ApiResponseAuthenticationEntryPoint implements AuthenticationEntryP
         // 사용자를 로그아웃시켜 버린다 — Redis가 잠깐 죽은 것뿐인데 전 사용자가 튕겨나간다.
         if (Boolean.TRUE.equals(request.getAttribute(JwtAuthenticationFilter.STORE_UNAVAILABLE_ATTRIBUTE))) {
             errorWriter.write(response, HttpStatus.SERVICE_UNAVAILABLE, "SERVICE_UNAVAILABLE",
-                    "일시적인 오류가 발생했습니다. 잠시 후 다시 시도해 주세요.");
+                    "Something went wrong. Please try again shortly.");
             return;
         }
 

@@ -110,7 +110,7 @@ class AuthControllerTest {
                         .content("{\"email\":\"a@b.com\",\"password\":\"pw123456\",\"nickname\":\"쿠키\",\"ageOver14\":false,\"birthYear\":1998}"))
                 .andExpect(status().isBadRequest())
                 .andExpect(jsonPath("$.error.code").value("INVALID_INPUT"))
-                .andExpect(jsonPath("$.error.message").value("만 14세 이상만 가입할 수 있습니다."));
+                .andExpect(jsonPath("$.error.message").value("You must be 14 or older to sign up."));
 
         then(userService).shouldHaveNoInteractions();
     }
@@ -162,7 +162,7 @@ class AuthControllerTest {
                                 + "\"ageOver14\":true,\"birthYear\":" + tooYoung + "}"))
                 .andExpect(status().isBadRequest())
                 .andExpect(jsonPath("$.error.code").value("INVALID_INPUT"))
-                .andExpect(jsonPath("$.error.message").value("출생연도를 올바르게 입력해 주세요."));
+                .andExpect(jsonPath("$.error.message").value("Please enter a valid birth year."));
     }
 
     @Test
@@ -250,7 +250,7 @@ class AuthControllerTest {
     @DisplayName("이미 쓴/위조된/만료된 리프레시는 전부 같은 401 (사유를 구분하지 않는다)")
     void refresh_invalidToken_returns401() throws Exception {
         given(authService.refresh(any()))
-                .willThrow(new UnauthenticatedException("로그인이 필요합니다."));
+                .willThrow(new UnauthenticatedException("Please log in."));
 
         mockMvc.perform(post("/api/v1/auth/refresh")
                         .contentType(MediaType.APPLICATION_JSON)

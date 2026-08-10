@@ -282,7 +282,7 @@ public class RecommendationProductDetailService {
         );
         if (!decision.allowed()) {
             throw new RateLimitExceededException(
-                    "상품 상세 조회는 %d일에 %d회까지 가능해요.".formatted(guestDetailWindow.toDays(), guestDetailLimit),
+                    "Product detail views are limited to %2$d times every %1$d days.".formatted(guestDetailWindow.toDays(), guestDetailLimit),
                     decision.retryAfter(),
                     "비회원 상세 조회 한도 초과: ip=%s, limit=%d".formatted(rateLimitKey, guestDetailLimit)
             );

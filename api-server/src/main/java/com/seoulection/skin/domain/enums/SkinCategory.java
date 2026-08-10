@@ -6,7 +6,7 @@ package com.seoulection.skin.domain.enums;
  * <p>각 지표의 {@code key}는 <b>AILabTools score_info 필드명과 동일</b>하다(예: {@code "water_score"}).
  * 상수명은 Java 관례상 대문자라 {@code WATER_SCORE} ↔ {@code "water_score"}처럼 대소문자만 다르다.
  * 원본 11지표를 min으로 접지 않고 1:1로 옮기며 {@code /100}으로 0~1 건강도만 환산한다.
- * {@code label}은 사용자 노출용 한글.
+ * {@code label}은 사용자 노출용 라벨(영문).
  *
  * <p>점수는 0.0~1.0 건강도(높을수록 좋음). 동점 정렬·핵심 고민 선정 시 enum 선언 순서를
  * 안정적 tie-breaker로 사용하므로 선언 순서를 임의로 바꾸지 말 것.
@@ -17,16 +17,16 @@ package com.seoulection.skin.domain.enums;
  */
 public enum SkinCategory {
 
-    WATER_SCORE("water_score", "수분"),
-    OILY_INTENSITY_SCORE("oily_intensity_score", "유분"),
-    PORES_SCORE("pores_score", "모공"),
-    BLACKHEAD_SCORE("blackhead_score", "블랙헤드"),
-    ACNE_SCORE("acne_score", "여드름"),
-    WRINKLE_SCORE("wrinkle_score", "주름"),
-    SENSITIVITY_SCORE("sensitivity_score", "민감도"),
-    MELANIN_SCORE("melanin_score", "색소·멜라닌"),
-    ROUGH_SCORE("rough_score", "피부결"),
-    RED_SPOT_SCORE("red_spot_score", "홍조");
+    WATER_SCORE("water_score", "Hydration"),
+    OILY_INTENSITY_SCORE("oily_intensity_score", "Oiliness"),
+    PORES_SCORE("pores_score", "Pores"),
+    BLACKHEAD_SCORE("blackhead_score", "Blackheads"),
+    ACNE_SCORE("acne_score", "Acne"),
+    WRINKLE_SCORE("wrinkle_score", "Wrinkles"),
+    SENSITIVITY_SCORE("sensitivity_score", "Sensitivity"),
+    MELANIN_SCORE("melanin_score", "Pigmentation"),
+    ROUGH_SCORE("rough_score", "Texture"),
+    RED_SPOT_SCORE("red_spot_score", "Redness");
 
     private final String key;
     private final String label;

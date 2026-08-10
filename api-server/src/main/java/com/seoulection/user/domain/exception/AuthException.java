@@ -23,10 +23,10 @@ public class AuthException extends RuntimeException {
     public enum Reason {
         /** 로그인 실패(이메일 없음 또는 비밀번호 불일치) — 어느 쪽인지 구분해 노출하지 않는다. → 401 */
         INVALID_CREDENTIALS("INVALID_CREDENTIALS",
-                "이메일 또는 비밀번호가 올바르지 않습니다."),
+                "That email or password isn't correct."),
         /** 이미 가입된 이메일로 재가입 시도 — 사전검사 통과 후 동시성으로 뚫린 경우 포함. → 409 */
         DUPLICATE_EMAIL("DUPLICATE_EMAIL",
-                "이미 사용 중인 이메일입니다."),
+                "That email is already in use."),
         /**
          * 비밀번호 변경 시 <b>현재 비밀번호</b>가 틀림. → 400 (401이 아니다)
          *
@@ -35,7 +35,7 @@ public class AuthException extends RuntimeException {
          * 갱신은 성공하는데 화면은 여전히 안 되는 이상한 상태에 빠진다.
          */
         INVALID_PASSWORD("INVALID_PASSWORD",
-                "현재 비밀번호가 올바르지 않습니다."),
+                "Your current password isn't correct."),
         /**
          * 소셜 로그인인데 <b>처음 온 계정</b>이고 가입 정보(만 14세 확인·출생연도)가 없음. → 400
          *
@@ -51,7 +51,7 @@ public class AuthException extends RuntimeException {
          * (이메일/비밀번호 경로의 열거와 성질이 다르다 — 거기서는 임의 이메일을 마음대로 넣어볼 수 있다.)
          */
         SIGNUP_INFO_REQUIRED("SIGNUP_INFO_REQUIRED",
-                "가입을 마치려면 만 14세 이상 확인과 출생연도가 필요합니다.");
+                "To finish signing up we need your age confirmation (14+) and birth year.");
 
         private final String code;
         private final String userMessage;

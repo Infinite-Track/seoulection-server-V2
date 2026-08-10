@@ -7,7 +7,7 @@ import jakarta.validation.constraints.NotBlank;
  * 블랙리스트에 올릴 대상이 바로 그 헤더의 토큰이라 로그아웃은 보호 엔드포인트다.
  */
 public record LogoutRequest(
-        @NotBlank(message = "리프레시 토큰이 필요합니다.")
+        @NotBlank(message = "A refresh token is required.")
         String refreshToken
 ) {
 }

@@ -181,7 +181,7 @@ class NimbusTokenIssuerTest {
 
         assertThatThrownBy(() -> issuer.verify(tokens.accessToken().value()))
                 .isInstanceOf(UnauthenticatedException.class)
-                .hasMessage("로그인이 필요합니다."); // 위조·만료와 동일한 메시지
+                .hasMessage("Please log in."); // 위조·만료와 동일한 메시지
     }
 
     @Test

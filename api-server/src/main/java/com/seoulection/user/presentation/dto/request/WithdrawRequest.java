@@ -9,7 +9,7 @@ import jakarta.validation.constraints.NotBlank;
  * 계정을 통째로 없앨 수 있다(changePassword와 같은 이유). 탈퇴는 그보다 더 파괴적이다.
  */
 public record WithdrawRequest(
-        @NotBlank(message = "비밀번호를 입력해 주세요.")
+        @NotBlank(message = "Please enter your password.")
         String password
 ) {
 }

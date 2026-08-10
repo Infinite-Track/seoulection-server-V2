@@ -125,7 +125,7 @@ public class GlobalExceptionHandler {
         if (status.is5xxServerError()) {
             log.error("상품 좋아요 처리 실패 reason={}: {}", reason, e.getMessage(), e);
             return ResponseEntity.status(status)
-                    .body(ApiResponse.fail("INTERNAL_ERROR", "일시적인 오류가 발생했습니다."));
+                    .body(ApiResponse.fail("INTERNAL_ERROR", "Something went wrong."));
         }
 
         log.info("상품 좋아요 요청 거절 reason={}: {}", reason, e.getMessage());
@@ -153,7 +153,7 @@ public class GlobalExceptionHandler {
     @ExceptionHandler(MethodArgumentNotValidException.class)
     public ResponseEntity<ApiResponse<Void>> handleValidation(MethodArgumentNotValidException e) {
         String msg = e.getBindingResult().getFieldErrors().stream()
-                .findFirst().map(fe -> fe.getDefaultMessage()).orElse("잘못된 입력입니다.");
+                .findFirst().map(fe -> fe.getDefaultMessage()).orElse("That input isn't valid.");
         return ResponseEntity.badRequest().body(ApiResponse.fail("INVALID_INPUT", msg));
     }
 
@@ -165,7 +165,7 @@ public class GlobalExceptionHandler {
     @ExceptionHandler(HttpMessageNotReadableException.class)
     public ResponseEntity<ApiResponse<Void>> handleNotReadable(HttpMessageNotReadableException e) {
         return ResponseEntity.badRequest()
-                .body(ApiResponse.fail("INVALID_INPUT", "요청 본문을 해석할 수 없습니다. 허용된 값인지 확인해 주세요."));
+                .body(ApiResponse.fail("INVALID_INPUT", "We couldn't read the request body. Check that the values are allowed."));
     }
 
     /** 경로 변수·쿼리 파라미터 형식 오류(UUID 등) → 400 */
@@ -174,7 +174,7 @@ public class GlobalExceptionHandler {
             MethodArgumentTypeMismatchException e
     ) {
         return ResponseEntity.badRequest()
-                .body(ApiResponse.fail("INVALID_INPUT", "요청 값의 형식이 올바르지 않습니다."));
+                .body(ApiResponse.fail("INVALID_INPUT", "A value in the request has the wrong format."));
     }
 
     /** 잘못된 입력(이미지 누락, 형식 오류 등) → 400 */
@@ -188,14 +188,14 @@ public class GlobalExceptionHandler {
     @ExceptionHandler(MissingServletRequestPartException.class)
     public ResponseEntity<ApiResponse<Void>> handleMissingPart(MissingServletRequestPartException e) {
         return ResponseEntity.badRequest()
-                .body(ApiResponse.fail("INVALID_INPUT", "셀카 이미지를 첨부해 주세요."));
+                .body(ApiResponse.fail("INVALID_INPUT", "Please attach a selfie image."));
     }
 
     /** 업로드 용량 초과 → 413 */
     @ExceptionHandler(MaxUploadSizeExceededException.class)
     public ResponseEntity<ApiResponse<Void>> handleMaxSize(MaxUploadSizeExceededException e) {
         return ResponseEntity.status(HttpStatus.CONTENT_TOO_LARGE) // 구 PAYLOAD_TOO_LARGE (Boot 4/Spring 7에서 개명·deprecated)
-                .body(ApiResponse.fail("FILE_TOO_LARGE", "이미지 용량이 너무 큽니다. (최대 5MB)"));
+                .body(ApiResponse.fail("FILE_TOO_LARGE", "That image is too large (5MB max)."));
     }
 
     /**
@@ -212,7 +212,7 @@ public class GlobalExceptionHandler {
     public ResponseEntity<ApiResponse<Void>> handleStoreUnavailable(RuntimeException e) {
         log.error("토큰 저장소 접근 실패", e); // 내부 상세(주소·스택)는 로그로만
         return ResponseEntity.status(HttpStatus.SERVICE_UNAVAILABLE)
-                .body(ApiResponse.fail("SERVICE_UNAVAILABLE", "일시적인 오류가 발생했습니다. 잠시 후 다시 시도해 주세요."));
+                .body(ApiResponse.fail("SERVICE_UNAVAILABLE", "Something went wrong. Please try again shortly."));
     }
 
     /** 예상치 못한 서버 오류 → 500 */
@@ -220,6 +220,6 @@ public class GlobalExceptionHandler {
     public ResponseEntity<ApiResponse<Void>> handleUnexpected(Exception e) {
         log.error("처리되지 않은 예외", e); // 사용자에겐 상세를 숨기되, 서버 로그엔 남긴다
         return ResponseEntity.status(HttpStatus.INTERNAL_SERVER_ERROR)
-                .body(ApiResponse.fail("INTERNAL_ERROR", "일시적인 오류가 발생했습니다. 잠시 후 다시 시도해 주세요."));
+                .body(ApiResponse.fail("INTERNAL_ERROR", "Something went wrong. Please try again shortly."));
     }
 }

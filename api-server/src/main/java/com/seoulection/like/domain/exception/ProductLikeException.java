@@ -6,27 +6,27 @@ public class ProductLikeException extends RuntimeException {
 
         INVALID_USER_ID(
                 "INVALID_USER_ID",
-                "올바르지 않은 사용자입니다."
+                "That user isn't valid."
         ),
 
         INVALID_PRODUCT_ID(
                 "INVALID_PRODUCT_ID",
-                "올바르지 않은 상품입니다."
+                "That product isn't valid."
         ),
 
         INVALID_CREATED_AT(
                 "INVALID_CREATED_AT",
-                "올바르지 않은 좋아요 정보입니다."
+                "That saved-product information isn't valid."
         ),
 
         INVALID_CURSOR(
                 "INVALID_CURSOR",
-                "좋아요 이력 커서가 올바르지 않습니다."
+                "That saved-products cursor isn't valid."
         ),
 
         INVALID_PAGE_SIZE(
                 "INVALID_PAGE_SIZE",
-                "좋아요 이력 조회 개수가 올바르지 않습니다."
+                "That saved-products page size isn't valid."
         );
 
         private final String code;

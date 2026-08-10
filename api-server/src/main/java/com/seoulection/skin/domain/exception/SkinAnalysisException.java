@@ -22,16 +22,16 @@ public class SkinAnalysisException extends RuntimeException {
     public enum Reason {
         /** 사진에서 얼굴을 찾지 못함 — 사용자가 다른 사진으로 고칠 수 있음. */
         NO_FACE("NO_FACE_DETECTED",
-                "얼굴이 잘 보이는 셀카를 올려주세요. (정면, 충분한 밝기, 가림 없이)"),
+                "Please upload a selfie where your face is clearly visible — facing forward, well lit, nothing covering it."),
         /** 얼굴 외 이미지 품질/형식 문제 — 역시 사용자가 고칠 수 있음. */
         BAD_IMAGE("INVALID_IMAGE",
-                "분석할 수 없는 이미지예요. 다른 사진으로 다시 시도해 주세요."),
+                "We can't analyze this image. Please try a different photo."),
         /** 분석 API 인증/쿼터 문제 — 서버 측 문제. 상세는 숨긴다. */
         ANALYZER_AUTH("ANALYZER_UNAVAILABLE",
-                "분석 서비스를 일시적으로 사용할 수 없어요. 잠시 후 다시 시도해 주세요."),
+                "The analysis service is temporarily unavailable. Please try again shortly."),
         /** 분석 API 장애/네트워크 오류 — 일시적, 재시도 가치 있음. */
         ANALYZER_UNAVAILABLE("ANALYZER_UNAVAILABLE",
-                "분석 서비스가 일시적으로 불안정해요. 잠시 후 다시 시도해 주세요.");
+                "The analysis service is unstable right now. Please try again shortly.");
 
         private final String code;
         private final String userMessage;

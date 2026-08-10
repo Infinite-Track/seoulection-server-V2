@@ -267,7 +267,7 @@ public class ProductService {
         );
         if (!decision.allowed()) {
             throw new RateLimitExceededException(
-                    "설문 추천은 %d일에 %d회까지 가능해요.".formatted(guestRecommendWindow.toDays(), guestRecommendLimit),
+                    "Survey recommendations are limited to %2$d times every %1$d days.".formatted(guestRecommendWindow.toDays(), guestRecommendLimit),
                     decision.retryAfter(),
                     "비회원 설문 추천 한도 초과: ip=%s, limit=%d".formatted(rateLimitKey, guestRecommendLimit)
             );

@@ -59,7 +59,7 @@ public class GoogleIdTokenVerifier implements SocialIdTokenVerifier {
         } catch (JwtException e) {
             // 사유(서명 불일치·만료·형식 오류)를 밖으로 구분해 알리지 않는다. 구분은 로그로만.
             log.info("구글 ID 토큰 검증 실패: {}", e.getMessage());
-            throw new UnauthenticatedException("로그인이 필요합니다.");
+            throw new UnauthenticatedException("Please log in.");
         }
 
         requireIssuer(jwt);
@@ -70,7 +70,7 @@ public class GoogleIdTokenVerifier implements SocialIdTokenVerifier {
         if (subject == null || email == null || email.isBlank()) {
             // 구글은 openid 스코프면 sub를, email 스코프면 email을 준다. 없으면 우리가 쓸 수 없는 토큰이다.
             log.info("구글 ID 토큰에 sub 또는 email이 없다: sub={}", subject);
-            throw new UnauthenticatedException("로그인이 필요합니다.");
+            throw new UnauthenticatedException("Please log in.");
         }
 
         return new SocialAccount(
@@ -85,7 +85,7 @@ public class GoogleIdTokenVerifier implements SocialIdTokenVerifier {
         String issuer = jwt.getClaimAsString("iss");
         if (!VALID_ISSUERS.contains(issuer)) {
             log.warn("구글이 아닌 발급자의 ID 토큰: iss={}", issuer);
-            throw new UnauthenticatedException("로그인이 필요합니다.");
+            throw new UnauthenticatedException("Please log in.");
         }
     }
 
@@ -97,7 +97,7 @@ public class GoogleIdTokenVerifier implements SocialIdTokenVerifier {
         List<String> audience = jwt.getAudience();
         if (audience == null || !audience.contains(clientId)) {
             log.warn("우리 클라이언트를 수신자로 하지 않는 ID 토큰: aud={}", audience);
-            throw new UnauthenticatedException("로그인이 필요합니다.");
+            throw new UnauthenticatedException("Please log in.");
         }
     }
 }

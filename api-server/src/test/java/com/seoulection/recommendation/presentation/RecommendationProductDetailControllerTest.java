@@ -59,7 +59,7 @@ class RecommendationProductDetailControllerTest {
         );
         given(tokenVerifier.verify(org.mockito.ArgumentMatchers.argThat(
                 token -> !VALID_TOKEN.equals(token)
-        ))).willThrow(new UnauthenticatedException("로그인이 필요합니다."));
+        ))).willThrow(new UnauthenticatedException("Please log in."));
     }
 
     @Test

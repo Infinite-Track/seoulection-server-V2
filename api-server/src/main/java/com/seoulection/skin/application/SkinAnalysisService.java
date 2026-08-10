@@ -93,7 +93,7 @@ public class SkinAnalysisService {
                 rateLimiter.tryConsume("analyze:user:" + userId, analyzeLimit, analyzeWindow);
         if (!decision.allowed()) {
             throw new RateLimitExceededException(
-                    "분석은 %d일에 %d회까지 가능해요.".formatted(analyzeWindow.toDays(), analyzeLimit),
+                    "Skin analysis is limited to %2$d times every %1$d days.".formatted(analyzeWindow.toDays(), analyzeLimit),
                     decision.retryAfter(),
                     "분석 한도 초과: userId=%d, limit=%d".formatted(userId, analyzeLimit));
         }
