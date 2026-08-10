@@ -225,6 +225,24 @@ EC2에서 보려면 `sudo tail -f /var/log/amazon/ssm/amazon-ssm-agent.log`.
 ⚠️ **자동 롤백은 이미지만 되돌린다.** `ddl-auto=update`가 이미 적용한 DDL은 되돌리지 않는다.
 그래서 배포 직전 백업이 필수 단계로 들어가 있다(백업 실패 = 배포 중단).
 
+## 배포 성공 판정 — `/actuator/health`
+
+`up -d --wait`은 컨테이너 healthcheck로 배포 성공을 판정한다. api-server의 healthcheck는
+`curl -fsS http://localhost:8080/actuator/health`다(컨테이너 <b>안에서</b> 부르므로 8080 미퍼블리시와 무관).
+
+전에는 "8080 포트가 열렸나"만 봤다. 스프링은 컨텍스트 초기화를 마친 뒤 포트를 열어서 근사치로는
+쓸 만했지만, **DB에 못 붙어 모든 요청이 500인 상태도 통과**시켰다. actuator health는 DataSource·Mongo·Redis
+연결까지 확인하므로 그 구멍이 막힌다(DOWN이면 503 → `curl -f`가 실패).
+
+- 🔴 **`SecurityConfig`의 `/actuator/health` permitAll을 지우지 말 것.** 지우면 healthcheck가 401을 받아
+  컨테이너가 영영 unhealthy가 되고, **앱이 멀쩡한데 배포가 롤백된다.** 그때 로그에는 "healthcheck 실패"만
+  남아 원인을 앱에서 찾게 된다. 이 성질은 `SecurityBoundaryTest`가 지킨다.
+- 🔴 **노출은 `health` 하나뿐이다**(`management.endpoints.web.exposure.include`). `env`·`beans`·`configprops`를
+  추가하지 말 것 — 설정값과 빈 구조가 통째로 나간다.
+- 응답은 `{"status":"UP"}` 한 줄이다(`show-details=never`). **어느 DB가 죽었는지는 안 나온다 — 로그로 본다.**
+  이 엔드포인트의 목적은 진단이 아니라 판정이다.
+- 외부에서는 Caddy가 `/actuator/*`를 **404**로 막는다(403이 아니라 404 — 존재를 알리지 않는다).
+
 ⚠️ **recommendation-server는 자동 재빌드되지 않는다.** EC2에서 build하는 유일한 서비스인데
 `up -d`는 이미지가 있으면 다시 빌드하지 않는다. 그 서비스를 고쳤으면 손으로 한 번:
 

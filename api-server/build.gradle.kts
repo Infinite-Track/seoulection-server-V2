@@ -19,6 +19,7 @@ repositories {
 
 dependencies {
 	implementation("org.springdoc:springdoc-openapi-starter-webmvc-ui:2.8.6")
+	implementation("org.springframework.boot:spring-boot-starter-actuator")
 	implementation("org.springframework.boot:spring-boot-starter-data-jpa")
 	// 스키마는 이제 db/migration/*.sql 이 유일한 출처다(ddl-auto=validate).
 	// ⚠️ Flyway 10+ 는 DB별 모듈이 분리돼 있다 — flyway-core 만 넣으면 런타임에

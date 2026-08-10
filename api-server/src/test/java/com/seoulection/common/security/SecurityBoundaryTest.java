@@ -79,6 +79,31 @@ class SecurityBoundaryTest {
     }
 
     @Test
+    @DisplayName("★ /actuator/health는 토큰 없이 200 — 이게 막히면 배포가 조용히 롤백된다")
+    void actuatorHealth_isOpenWithoutToken() throws Exception {
+        // 컨테이너 healthcheck가 이 경로를 토큰 없이 부른다. permitAll이 빠지면 401을 받아
+        // 컨테이너가 영영 unhealthy가 되고, deploy.sh의 up -d --wait이 실패해 앱이 멀쩡한데도
+        // 이미지가 롤백된다. 그때 로그에는 "healthcheck 실패"만 남아 원인을 앱에서 찾게 된다.
+        mockMvc.perform(get("/actuator/health"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.status").value("UP"))
+                // 상세를 끈 것까지 함께 못 박는다(show-details=never). 켜지면 컴포넌트별 상태와
+                // 그 안의 접속 정보가 이 공개 경로로 나간다.
+                .andExpect(jsonPath("$.components").doesNotExist());
+    }
+
+    @Test
+    @DisplayName("health 외의 actuator 경로는 토큰 없이 열리지 않는다 — /actuator/env가 200이면 설정값이 샌다")
+    void otherActuatorEndpoints_areNotPubliclyReadable() throws Exception {
+        // permitAll은 /actuator/health 하나뿐이므로 나머지는 anyRequest().authenticated()에 걸린다.
+        // ⚠️ 상태코드를 401로 단언하지 않는 이유: Security 필터는 DispatcherServlet보다 앞이라
+        //    매핑이 없어도(노출 목록에 없어서) 401이 나온다. 즉 401은 "없다"와 "있는데 막혔다"를
+        //    구분하지 못한다. 여기서 지키려는 성질은 하나다 — <b>익명으로 읽히지 않는다.</b>
+        MvcResult result = mockMvc.perform(get("/actuator/env")).andReturn();
+        assertThat(result.getResponse().getStatus()).isNotEqualTo(200);
+    }
+
+    @Test
     @DisplayName("★ 인증 실패 사유가 응답으로 새지 않는다 — 본문도 헤더도 동일 (SC-003)")
     void failureReasons_areIndistinguishable() throws Exception {
         String noHeader = bodyOf(mockMvc.perform(post("/api/v1/products/recommend")

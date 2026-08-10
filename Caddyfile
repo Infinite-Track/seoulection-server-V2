@@ -1,6 +1,6 @@
 # 운영 HTTPS 종단. docker-compose-prod.yml 의 caddy 서비스가 읽는다.
 #
-# Caddy 를 고른 이유: Let's Encrypt 인증서 발급·갱신이 기본 동작이라 설정이 이 세 줄로 끝난다.
+# Caddy 를 고른 이유: Let's Encrypt 인증서 발급·갱신이 기본 동작이라 설정이 이 몇 줄로 끝난다.
 # nginx 였다면 certbot 을 따로 붙이고 갱신 크론과 리로드까지 엮어야 한다.
 #
 # ⚠️ {$API_DOMAIN} 은 Caddy 가 자기 환경변수로 치환하는 문법이다(compose 보간이 아니다).
@@ -12,5 +12,16 @@
 # reverse_proxy 는 X-Forwarded-For / -Proto / -Host 를 자동으로 붙인다.
 # 앱이 그걸 신뢰하도록 SERVER_FORWARD_HEADERS_STRATEGY=framework 를 켜뒀다(compose 참조).
 {$API_DOMAIN} {
-	reverse_proxy api-server:8080
+	# 운영 상태 엔드포인트는 인터넷에 내보내지 않는다. 앱 쪽도 health 하나만 열고 상세를 끄지만,
+	# 여기서 한 겹 더 막는다(존재를 알리지 않도록 403 이 아니라 404 다).
+	# ⚠️ 컨테이너 healthcheck 는 컨테이너 안에서 localhost 로 부르므로 이 차단과 무관하게 동작한다.
+	# ⚠️ handle 블록을 쓰는 이유: 지시자 실행 순서에 기대지 않기 위해서다. handle 은 서로 배타적이고
+	#    적힌 순서대로 평가되므로, reverse_proxy 가 먼저 전부 삼키는 사고가 구조적으로 불가능하다.
+	handle /actuator/* {
+		respond 404
+	}
+
+	handle {
+		reverse_proxy api-server:8080
+	}
 }

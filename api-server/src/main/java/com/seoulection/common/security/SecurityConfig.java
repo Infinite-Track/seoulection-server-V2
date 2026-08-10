@@ -89,6 +89,12 @@ public class SecurityConfig {
                                 "/v3/api-docs/**",
                                 "/swagger-ui/**",
                                 "/swagger-ui.html").permitAll()
+                        // ── 컨테이너 healthcheck·배포 판정용. GET /actuator/health <b>하나만</b> 연다.
+                        // 🔴 이 줄이 없으면 healthcheck가 401을 받아 컨테이너가 영영 unhealthy가 되고,
+                        //    deploy.sh의 up -d --wait이 실패해 <b>앱은 멀쩡한데 배포가 롤백된다.</b>
+                        // ⚠️ 열리는 것은 {"status":"UP"} 한 줄뿐이다(show-details=never).
+                        //    나머지 actuator 경로는 여기 없으므로 인증이 필요하고, 외부에서는 Caddy가 404로 막는다.
+                        .requestMatchers(HttpMethod.GET, "/actuator/health").permitAll()
                         // ── 그 외 전부 보호 (피부 분석·상품 추천·로그아웃 포함)
                         .anyRequest().authenticated())
                 // 401 본문을 ApiResponse 형식으로 쓰게 한다. 이걸 빼면 Boot 기본 에러 JSON이 나간다.

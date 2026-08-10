@@ -7,7 +7,7 @@
 #   2. 퍼블리시하는 포트는 caddy의 80·443 **둘뿐**이다. DB도 api-server(8080)도 열지 않는다.
 #      컨테이너끼리는 compose 네트워크로 통신하므로 퍼블리시가 필요 없고,
 #      열어두면 인증 없는 Mongo·Redis가 인터넷에 노출된다.
-#      ⚠️ api-server의 8080을 다시 열지 말 것 — forward-headers 설정과 겹쳐 IP 한도가 뚫린다(아래 주석 참조).
+#      ⚠️ api-server의 8080을 다시 열지 말 것 — 평문이고, forward-headers 를 켠 채 프록시를 우회한다(아래 주석 참조).
 #   3. 어드민(8081)도 퍼블리시하지 않는다 — 어드민에는 인증이 없다(starter-security 미포함).
 #      접속은 SSH 터널로. ⚠️ localhost:8081 은 EC2에서도 죽어 있으니 컨테이너 IP를 목적지로 쓴다:
 #        IP=$(docker inspect -f '{{range .NetworkSettings.Networks}}{{.IPAddress}}{{end}}' seoulection-admin-server)
@@ -133,15 +133,18 @@ services:
       SPRINGDOC_ENABLED: "false"
       # ⚠️ 프론트 도메인이 정해지면 반드시 바꿀 것. 기본값으로 두면 배포된 프론트가 CORS에 막힌다.
       APP_CORS_ALLOWED_ORIGINS: ${APP_CORS_ALLOWED_ORIGINS:-http://localhost:3000}
-      # 🔴 Caddy 뒤에 있으므로 X-Forwarded-* 를 신뢰해 원 클라이언트 IP·프로토콜을 복원한다.
-      #    안 켜면 모든 요청의 getRemoteAddr() 가 Caddy 컨테이너 IP 하나가 되어
-      #    IP 기반 분석 호출 한도를 전 사용자가 한 버킷으로 공유한다.
-      #    ⚠️ 반대로 8080 을 퍼블리시한 채로 이걸 켜면 아무나 X-Forwarded-For 를 위조해
-      #       그 한도를 무력화할 수 있다 → 아래 ports 제거와 이 줄은 반드시 한 묶음이다.
+      # Caddy 뒤에 있으므로 X-Forwarded-* 를 신뢰해 원 클라이언트 IP·프로토콜을 복원한다.
+      # 안 켜면 getRemoteAddr() 가 전부 Caddy 컨테이너 IP 하나가 되고 getScheme() 이 http 로 보인다.
+      # ⚠️ 이 필터(ForwardedHeaderFilter)는 헤더를 누가 붙였는지 검증하지 않는다 — "앞단에 프록시가 있고
+      #    그 프록시만 통과한다"를 전제한 설정이다. 그래서 아래 ports 제거와 한 묶음이다.
+      #    (2026-08-08 기준 이 값을 읽는 코드는 아직 없다. 분석 호출 한도는 IP 가 아니라
+      #     userId 기준이다 — SkinAnalysisService 의 "analyze:user:{id}". 지금 뚫려 있다는 뜻이 아니라,
+      #     나중에 IP·접속기록·스킴 판정을 넣는 사람이 뒷문의 존재를 알 도리가 없다는 뜻이다.)
       SERVER_FORWARD_HEADERS_STRATEGY: framework
     # ⚠️ ports 없음 — 의도적이다. 인터넷에서 들어오는 유일한 경로는 caddy(80/443)이고,
     #    api-server 는 compose 네트워크 안에서만 닿는다. 8080 을 다시 열지 말 것:
-    #    위의 forward-headers 설정과 함께면 헤더 위조로 호출 한도가 뚫린다.
+    #    (1) 그 문은 평문이다 — 로그인 비밀번호와 Bearer 토큰이 그대로 지나간다.
+    #    (2) 위의 forward-headers 를 켠 채로 프록시를 우회하는 문이 생긴다.
     #    ⚠️ 8080 이 안 열리므로 EC2 의 localhost:8080 도 더는 응답하지 않는다(SSH 터널로도 못 붙는다).
     #    프록시를 건너뛰고 앱만 찔러봐야 하면 compose 네트워크 안에서:
     #      docker compose -f docker-compose-prod.yml exec caddy wget -qO- http://api-server:8080/
@@ -154,11 +157,17 @@ services:
         condition: service_healthy
       recommendation-server:
         condition: service_started
-    # 어드민이 이 서비스를 기다리게 하려고 붙였다. 스프링은 컨텍스트 초기화(JPA 스키마 생성 포함)를
-    # 마친 뒤에야 포트를 열기 때문에, "포트가 열렸다"가 "스키마가 준비됐다"의 쓸 만한 근사치가 된다.
-    # (actuator가 없어 제대로 된 readiness 엔드포인트가 없다 — 있으면 그걸 쓰는 게 맞다.)
+    # 어드민이 이 서비스를 기다리게 하려고 붙였고, deploy.sh의 up -d --wait이 배포 성공/실패를
+    # 이걸로 판정한다. actuator 도입 전에는 "8080 포트가 열렸나"만 봤는데, 그러면
+    # <b>DB에 못 붙어 모든 요청이 500인 상태도 통과</b>한다(스프링은 그래도 포트를 연다).
+    # /actuator/health 는 DataSource·Mongo·Redis 연결까지 확인하므로 그 구멍이 막힌다.
+    # ⚠️ curl -f 는 4xx·5xx에서 실패한다 — health가 DOWN이면 actuator가 503을 준다.
     healthcheck:
-      test: ["CMD-SHELL", "bash -c 'echo > /dev/tcp/localhost/8080'"]
+      # ⚠️ localhost 가 아니라 127.0.0.1 이다. alpine 계열 컨테이너에서 localhost 가 ::1(IPv6)로
+      #    먼저 풀리는데 서버는 IPv4 에만 붙어 있어 "connection refused" 가 나는 사례를 겪었다
+      #    (프론트 이미지에서 실측). 이 이미지는 Debian 계열이라 지금은 안 걸리지만,
+      #    베이스 이미지가 바뀌면 조용히 재발한다 — 주소를 못 박는 편이 싸다.
+      test: ["CMD", "curl", "-fsS", "http://127.0.0.1:8080/actuator/health"]
       interval: 10s
       timeout: 3s
       retries: 12
