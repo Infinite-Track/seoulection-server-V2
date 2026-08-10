@@ -123,6 +123,12 @@ services:
       GOOGLE_CLIENT_ID: ${GOOGLE_CLIENT_ID:-}
       # 추천 결과 스냅샷에 남길 알고리즘 버전. 알고리즘을 바꿔 배포할 때 같이 올린다.
       RECOMMENDATION_ALGORITHM_VERSION: ${RECOMMENDATION_ALGORITHM_VERSION:-v2}
+      # 🔴 운영에서는 Hibernate가 스키마를 만들지 않는다 — db/migration/V*.sql(Flyway)이 유일한 출처다.
+      #    validate 는 "엔티티와 실제 스키마가 맞는가"만 검사하고, 안 맞으면 <b>기동을 거부</b>한다.
+      #    update 로 되돌리지 말 것: 추가만 하고 제약·컬럼 제거를 못 해 코드와 DB가 조용히 어긋난다
+      #    (2026-08-09~10 배포 이틀 실패의 원인 — enum 제거 후 남은 CHECK 제약).
+      # ⚠️ 로컬 기본값은 update 다(application.properties). 여기서만 뒤집는다.
+      DDL_AUTO: ${DDL_AUTO:-validate}
       # ⚠️ 스펙은 전 엔드포인트·파라미터·스키마를 통째로 노출한다. 운영에서는 끈다.
       SPRINGDOC_ENABLED: "false"
       # ⚠️ 프론트 도메인이 정해지면 반드시 바꿀 것. 기본값으로 두면 배포된 프론트가 CORS에 막힌다.

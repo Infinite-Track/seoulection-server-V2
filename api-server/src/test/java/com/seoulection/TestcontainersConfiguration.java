@@ -1,10 +1,10 @@
 package com.seoulection;
 
 import org.springframework.boot.test.context.TestConfiguration;
-import org.springframework.boot.testcontainers.service.connection.ServiceConnection;
-import org.springframework.context.annotation.Bean;
 import org.springframework.test.context.DynamicPropertyRegistry;
 import org.springframework.test.context.DynamicPropertySource;
+import org.springframework.boot.testcontainers.service.connection.ServiceConnection;
+import org.springframework.context.annotation.Bean;
 import org.testcontainers.containers.GenericContainer;
 import org.testcontainers.mongodb.MongoDBContainer;
 import org.testcontainers.postgresql.PostgreSQLContainer;
@@ -47,12 +47,24 @@ public class TestcontainersConfiguration {
     }
 
     /**
-     * 테스트 전용 스키마 정책: 매 실행 새로 만들고 종료 시 드롭(create-drop) → 격리·정합성.
-     * 메인은 데이터 보존을 위해 update이므로, 여기서만 덮어쓴다.
-     * (application.properties를 test 리소스로 가리지 않고 이 프로퍼티만 얹는다.)
+     * 🔴 테스트는 <b>운영과 같은 방식</b>으로 스키마를 만든다 — Flyway가 만들고 Hibernate는 검사만 한다.
+     * 이 저장소에서 마이그레이션이 맞는지 검증되는 <b>유일한 지점</b>이다.
+     *
+     * <p>예전에는 {@code create-drop}이었다. 그러면 스키마를 <b>엔티티에서</b> 만들게 되어
+     * 테스트가 언제나 통과한다 — 마이그레이션이 틀려도 모른다. 실제로 그 구멍으로
+     * 배포가 이틀간 실패했다(2026-08-09~10, 운영에만 남아 있던 CHECK 제약).
+     *
+     * <p>⚠️ <b>{@code update}로 되돌리지 말 것.</b> 로컬 기본값이 {@code update}인 것과 헷갈리기 쉬운데,
+     * 여기서 {@code update}면 Flyway가 만든 스키마를 Hibernate가 덧칠해 어긋남을 덮어버린다.
+     * 그러면 CI가 초록불인 채로 운영에서만 터지는 상태로 돌아간다.
+     *
+     * <p>동작: 빈 컨테이너 DB → Flyway가 {@code V1__baseline.sql} 실행 → Hibernate가 엔티티와 대조.
+     *
+     * <p>⚠️ {@code create-drop}이 아니므로 <b>컨텍스트를 공유하는 테스트 간에 데이터가 남는다.</b>
+     * 고정 값(같은 이메일 등)에 의존하지 말고 실행마다 다른 값을 쓸 것.
      */
     @DynamicPropertySource
     static void testSchemaPolicy(DynamicPropertyRegistry registry) {
-        registry.add("spring.jpa.hibernate.ddl-auto", () -> "create-drop");
+        registry.add("spring.jpa.hibernate.ddl-auto", () -> "validate");
     }
 }
