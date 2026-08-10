@@ -37,6 +37,11 @@ jobs:
       api: ${{ steps.filter.outputs.api }}
       recommendation: ${{ steps.filter.outputs.recommendation }}
     steps:
+      - name: 체크아웃
+        uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+
       - name: 변경 경로 확인
         id: filter
         uses: dorny/paths-filter@v3
@@ -44,10 +49,8 @@ jobs:
           filters: |
             api:
               - 'api-server/**'
-              - '.github/workflows/ci.yml'
             recommendation:
               - 'recommendation-server/**'
-              - '.github/workflows/ci.yml'
 
   test:
     name: 서버 테스트
