@@ -131,7 +131,7 @@ class RecommendationHistoryServiceTest {
         );
         ProductCatalogSummary product = new ProductCatalogSummary(
                 "product-1", "product name", "category", "brand",
-                "https://image", 10L, new BigDecimal("0.1")
+                "https://image", 10L, new BigDecimal("0.1"), new BigDecimal("19.99")
         );
         return new RecommendationBatchEntry(
                 batch,

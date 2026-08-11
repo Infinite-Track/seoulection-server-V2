@@ -33,17 +33,23 @@ public class ProductController {
     private final ProductService productService;
     private final RecommendationProductDetailService recommendationProductDetailService;
 
-    /** 공개 엔드포인트 — 상품 기본 목록 및 상품명·브랜드·카테고리 검색. */
+    /**
+     * 공개 엔드포인트 — 상품 기본 목록 및 상품명·브랜드·카테고리 검색.
+     *
+     * <p>{@code sort}: {@code price_asc} · {@code price_desc} · {@code best_match}(기본). 가격이 없는
+     * 상품은 방향과 무관하게 뒤로 밀린다. 정렬을 바꾸면 커서도 무효다 — 새 정렬로 첫 페이지부터 다시 받아야 한다.
+     */
     @GetMapping
     public ProductCatalogSliceResponse getProducts(
             @RequestParam(required = false) String name,
             @RequestParam(required = false) String brand,
             @RequestParam(required = false) String category,
+            @RequestParam(required = false) String sort,
             @RequestParam(required = false) String cursor,
             @RequestParam(required = false) Integer size
     ) {
         return ProductCatalogSliceResponse.from(
-                productService.getProducts(name, brand, category, cursor, size)
+                productService.getProducts(name, brand, category, sort, cursor, size)
         );
     }
 

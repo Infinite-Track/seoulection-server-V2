@@ -168,7 +168,7 @@ class RecommendationHistoryRepositoryTest {
         productCatalogRepository.saveAndFlush(ProductCatalogJpaEntity.create(
                 id, name, "Serum", "P.CALM",
                 "https://image/" + id + ".jpg",
-                mentionCount, new BigDecimal(adRatio),
+                mentionCount, new BigDecimal(adRatio), new BigDecimal("19.99"),
                 "상세에서만 사용하는 큰 본문", null
         ));
     }

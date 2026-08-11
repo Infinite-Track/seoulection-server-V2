@@ -21,6 +21,7 @@ public record RecommendationProductDetailResponse(
         String category,
         @JsonProperty("thumbnail_url")
         String thumbnailUrl,
+        BigDecimal price,
         String content,
         String url,
         String domain,
@@ -52,6 +53,7 @@ public record RecommendationProductDetailResponse(
                 result.brand(),
                 result.category(),
                 result.thumbnailUrl(),
+                result.price(),
                 result.content(),
                 result.url(),
                 result.domain(),

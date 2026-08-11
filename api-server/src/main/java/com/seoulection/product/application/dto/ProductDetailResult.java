@@ -14,6 +14,7 @@ public record ProductDetailResult(
         String thumbnailUrl,
         Long mentionCount,
         BigDecimal adRatio,
+        BigDecimal price,
         String content,
         String url,
         String domain,
@@ -26,10 +27,10 @@ public record ProductDetailResult(
     /** Backward-compatible constructor for callers that only have catalog data. */
     public ProductDetailResult(
             String productId, String productName, String brand, String category,
-            String thumbnailUrl, Long mentionCount, BigDecimal adRatio,
+            String thumbnailUrl, Long mentionCount, BigDecimal adRatio, BigDecimal price,
             String content, String url, String domain
     ) {
-        this(productId, productName, brand, category, thumbnailUrl, mentionCount, adRatio,
+        this(productId, productName, brand, category, thumbnailUrl, mentionCount, adRatio, price,
                 content, url, domain,
                 thumbnailUrl == null ? List.of() : List.of(thumbnailUrl),
                 List.of(), List.of(), new ProductReviewSummaryResult(0, 0, 0, 0, 0), null);
@@ -45,6 +46,7 @@ public record ProductDetailResult(
                 product.thumbnailUrl(),
                 product.mentionCount(),
                 product.adRatio(),
+                product.price(),
                 product.content(),
                 productUrl == null ? null : productUrl.url(),
                 productUrl == null ? null : productUrl.domain(),

@@ -11,7 +11,8 @@ public record ProductCatalogItemResult(
         String category,
         String thumbnailUrl,
         Long mentionCount,
-        BigDecimal adRatio
+        BigDecimal adRatio,
+        BigDecimal price
 ) {
     public static ProductCatalogItemResult from(ProductCatalogSummary product) {
         return new ProductCatalogItemResult(
@@ -21,7 +22,8 @@ public record ProductCatalogItemResult(
                 product.category(),
                 product.thumbnailUrl(),
                 product.mentionCount(),
-                product.adRatio()
+                product.adRatio(),
+                product.price()
         );
     }
 }

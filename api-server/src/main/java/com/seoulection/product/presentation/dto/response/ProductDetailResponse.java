@@ -23,6 +23,7 @@ public record ProductDetailResponse(
         Long mentionCount,
         @JsonProperty("ad_ratio")
         BigDecimal adRatio,
+        BigDecimal price,
         String content,
         String url,
         String domain,
@@ -41,6 +42,7 @@ public record ProductDetailResponse(
                 product.thumbnailUrl(),
                 product.mentionCount(),
                 product.adRatio(),
+                product.price(),
                 product.content(),
                 product.url(),
                 product.domain(),

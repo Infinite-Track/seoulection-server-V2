@@ -14,6 +14,7 @@ public record RecommendationProductDetailResult(
         String brand,
         String category,
         String thumbnailUrl,
+        BigDecimal price,
         String content,
         String url,
         String domain,

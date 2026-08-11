@@ -16,6 +16,7 @@ import com.seoulection.product.domain.repository.ProductCatalogRepository;
 import com.seoulection.product.domain.vo.ProductCatalogCursor;
 import com.seoulection.product.domain.vo.ProductId;
 import com.seoulection.product.domain.vo.ProductCatalogSearchCondition;
+import com.seoulection.product.domain.vo.ProductCatalogSort;
 import com.seoulection.product.domain.vo.ProductUrl;
 import com.seoulection.product.infrastructure.persistence.jpa.ProductReviewJpaRepository;
 import com.seoulection.product.infrastructure.persistence.jpa.YoutuberReviewJpaRepository;
@@ -110,20 +111,22 @@ class ProductServiceTest {
                 "P.CALM",
                 "https://image/product-1.jpg",
                 25L,
-                new BigDecimal("0.24000")
+                new BigDecimal("0.24000"),
+                new BigDecimal("19.99")
         );
         ProductCatalogSummary second = new ProductCatalogSummary(
                 "product-2", "calming ampoule", "Serum", "P.CALM",
-                null, 10L, new BigDecimal("0.10000")
+                null, 10L, new BigDecimal("0.10000"), new BigDecimal("24.99")
         );
         ProductCatalogSummary extra = new ProductCatalogSummary(
                 "product-3", "calming toner", "Serum", "P.CALM",
-                null, 5L, BigDecimal.ZERO
+                null, 5L, BigDecimal.ZERO, new BigDecimal("9.90")
         );
         ProductCatalogCursor cursor = new ProductCatalogCursor("product-0");
         given(productCatalogCursorCodec.decode("cursor-value")).willReturn(cursor);
         given(productCatalogRepository.search(
                 new ProductCatalogSearchCondition("calming", "P.CALM", "Serum"),
+                ProductCatalogSort.DEFAULT,
                 cursor,
                 3
         )).willReturn(List.of(first, second, extra));
@@ -134,6 +137,7 @@ class ProductServiceTest {
                 "  calming  ",
                 "  P.CALM  ",
                 "  Serum  ",
+                null,
                 "cursor-value",
                 2
         );
@@ -147,7 +151,7 @@ class ProductServiceTest {
     @Test
     @DisplayName("상품 목록 크기는 최대 50개까지만 허용한다")
     void getProducts_invalidSize() {
-        assertThatThrownBy(() -> productService.getProducts(null, null, null, null, 51))
+        assertThatThrownBy(() -> productService.getProducts(null, null, null, null, null, 51))
                 .isInstanceOf(ProductException.class)
                 .extracting(error -> ((ProductException) error).reason())
                 .isEqualTo(ProductException.Reason.INVALID_PRODUCT_QUERY);
@@ -362,6 +366,7 @@ class ProductServiceTest {
                 "https://image/product-1.jpg",
                 25L,
                 new BigDecimal("0.24000"),
+                new BigDecimal("19.99"),
                 "상품 상세 설명",
                 new ProductUrl("https://shop.example/products/1", "shop.example")
         );

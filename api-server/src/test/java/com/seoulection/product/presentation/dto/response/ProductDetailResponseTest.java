@@ -27,6 +27,7 @@ class ProductDetailResponseTest {
                 "https://image/product-1.jpg",
                 25L,
                 new BigDecimal("0.24000"),
+                new BigDecimal("19.99"),
                 "상품 상세 설명",
                 "https://shop.example/products/1",
                 "shop.example"
@@ -37,6 +38,7 @@ class ProductDetailResponseTest {
         assertThat(json.get("product_id").stringValue()).isEqualTo("product-1");
         assertThat(json.get("mention_count").longValue()).isEqualTo(25L);
         assertThat(json.get("ad_ratio").decimalValue()).isEqualByComparingTo("0.24000");
+        assertThat(json.get("price").decimalValue()).isEqualByComparingTo("19.99");
         assertThat(json.get("content").stringValue()).isEqualTo("상품 상세 설명");
         assertThat(json.get("url").stringValue())
                 .isEqualTo("https://shop.example/products/1");

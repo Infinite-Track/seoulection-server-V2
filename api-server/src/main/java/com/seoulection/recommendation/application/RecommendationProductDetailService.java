@@ -256,6 +256,7 @@ public class RecommendationProductDetailService {
                 product.brand(),
                 product.category(),
                 product.thumbnailUrl(),
+                product.price(),
                 product.content(),
                 product.productUrl() == null ? null : product.productUrl().url(),
                 product.productUrl() == null ? null : product.productUrl().domain(),

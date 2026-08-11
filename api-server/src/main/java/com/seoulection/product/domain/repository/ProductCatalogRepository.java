@@ -4,6 +4,7 @@ import com.seoulection.product.domain.entity.ProductCatalog;
 import com.seoulection.product.domain.entity.ProductCatalogSummary;
 import com.seoulection.product.domain.vo.ProductCatalogCursor;
 import com.seoulection.product.domain.vo.ProductCatalogSearchCondition;
+import com.seoulection.product.domain.vo.ProductCatalogSort;
 import com.seoulection.product.domain.vo.ProductId;
 
 import java.util.Collection;
@@ -26,6 +27,7 @@ public interface ProductCatalogRepository {
 
     List<ProductCatalogSummary> search(
             ProductCatalogSearchCondition condition,
+            ProductCatalogSort sort,
             ProductCatalogCursor cursor,
             int limit
     );

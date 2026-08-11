@@ -74,7 +74,8 @@ class HomeServiceTest {
                 "Brand",
                 null,
                 10L,
-                BigDecimal.ZERO
+                BigDecimal.ZERO,
+                new BigDecimal("19.99")
         );
     }
 }

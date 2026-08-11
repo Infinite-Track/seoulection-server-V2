@@ -13,6 +13,7 @@ public record ProductCatalog(
         String thumbnailUrl,
         Long mentionCount,
         BigDecimal adRatio,
+        BigDecimal price,
         String content,
         ProductUrl productUrl
 ) {

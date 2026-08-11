@@ -12,7 +12,8 @@ public record ProductCatalogItemResponse(
         String category,
         @JsonProperty("thumbnail_url") String thumbnailUrl,
         @JsonProperty("mention_count") Long mentionCount,
-        @JsonProperty("ad_ratio") BigDecimal adRatio
+        @JsonProperty("ad_ratio") BigDecimal adRatio,
+        BigDecimal price
 ) {
     public static ProductCatalogItemResponse from(ProductCatalogItemResult result) {
         return new ProductCatalogItemResponse(
@@ -22,7 +23,8 @@ public record ProductCatalogItemResponse(
                 result.category(),
                 result.thumbnailUrl(),
                 result.mentionCount(),
-                result.adRatio()
+                result.adRatio(),
+                result.price()
         );
     }
 }

@@ -73,6 +73,7 @@ class RecommendationProductDetailControllerTest {
                         "brand",
                         "moisturizers",
                         "https://image",
+                        new BigDecimal("19.99"),
                         "상품 설명",
                         "https://shop.example/product-1",
                         "shop.example",

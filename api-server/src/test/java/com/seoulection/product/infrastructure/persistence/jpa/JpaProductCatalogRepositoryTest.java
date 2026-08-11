@@ -6,6 +6,7 @@ import com.seoulection.product.domain.entity.ProductCatalogSummary;
 import com.seoulection.product.domain.repository.ProductCatalogRepository;
 import com.seoulection.product.domain.vo.ProductCatalogCursor;
 import com.seoulection.product.domain.vo.ProductCatalogSearchCondition;
+import com.seoulection.product.domain.vo.ProductCatalogSort;
 import com.seoulection.product.domain.vo.ProductId;
 import jakarta.persistence.EntityManager;
 import org.junit.jupiter.api.DisplayName;
@@ -43,11 +44,13 @@ class JpaProductCatalogRepositoryTest {
 
         List<ProductCatalogSummary> first = productCatalogRepository.search(
                 new ProductCatalogSearchCondition("", "", ""),
+                ProductCatalogSort.DEFAULT,
                 null,
                 2
         );
         List<ProductCatalogSummary> next = productCatalogRepository.search(
                 new ProductCatalogSearchCondition("", "", ""),
+                ProductCatalogSort.DEFAULT,
                 new ProductCatalogCursor("product-2"),
                 2
         );
@@ -67,11 +70,13 @@ class JpaProductCatalogRepositoryTest {
 
         List<ProductCatalogSummary> byBrandAndCategory = productCatalogRepository.search(
                 new ProductCatalogSearchCondition("calming", "p.calm", "Serum"),
+                ProductCatalogSort.DEFAULT,
                 null,
                 20
         );
         List<ProductCatalogSummary> partialCategory = productCatalogRepository.search(
                 new ProductCatalogSearchCondition("", "", "Ser"),
+                ProductCatalogSort.DEFAULT,
                 null,
                 20
         );
@@ -79,6 +84,99 @@ class JpaProductCatalogRepositoryTest {
         assertThat(byBrandAndCategory).extracting(item -> item.id())
                 .containsExactly("product-1");
         assertThat(partialCategory).isEmpty();
+    }
+
+    @Test
+    @DisplayName("가격 오름차순은 가격이 같으면 ID로 끊고, 가격이 없는 상품은 맨 뒤로 민다")
+    void search_priceAscWithCursor() {
+        saveCatalog("product-1", "mid", "Brand", "Serum", "19.99");
+        saveCatalog("product-2", "cheap", "Brand", "Serum", "4.80");
+        saveCatalog("product-3", "mid twin", "Brand", "Serum", "19.99");
+        saveCatalog("product-4", "unpriced", "Brand", "Serum", null);
+
+        List<ProductCatalogSummary> first = productCatalogRepository.search(
+                new ProductCatalogSearchCondition("", "", ""),
+                ProductCatalogSort.PRICE_ASC,
+                null,
+                2
+        );
+        // 다음 페이지 시작점은 "마지막 상품의 정렬 키 + id" — 가격이 같은 product-3을 건너뛰면 안 된다.
+        List<ProductCatalogSummary> next = productCatalogRepository.search(
+                new ProductCatalogSearchCondition("", "", ""),
+                ProductCatalogSort.PRICE_ASC,
+                new ProductCatalogCursor("product-1", new BigDecimal("19.99")),
+                10
+        );
+
+        assertThat(first).extracting(item -> item.id())
+                .containsExactly("product-2", "product-1");
+        assertThat(next).extracting(item -> item.id())
+                .containsExactly("product-3", "product-4");
+    }
+
+    @Test
+    @DisplayName("가격 내림차순에서도 가격이 없는 상품은 맨 뒤로 간다")
+    void search_priceDesc() {
+        saveCatalog("product-1", "mid", "Brand", "Serum", "19.99");
+        saveCatalog("product-2", "cheap", "Brand", "Serum", "4.80");
+        saveCatalog("product-3", "unpriced", "Brand", "Serum", null);
+        saveCatalog("product-4", "pricey", "Brand", "Serum", "53.00");
+
+        List<ProductCatalogSummary> sorted = productCatalogRepository.search(
+                new ProductCatalogSearchCondition("", "", ""),
+                ProductCatalogSort.PRICE_DESC,
+                null,
+                10
+        );
+
+        assertThat(sorted).extracting(item -> item.id())
+                .containsExactly("product-4", "product-1", "product-2", "product-3");
+    }
+
+    @Test
+    @DisplayName("가격 정렬에도 이름·브랜드·카테고리 조건이 그대로 걸린다")
+    void search_priceSortKeepsFilters() {
+        saveCatalog("product-1", "calming serum", "P.CALM", "Serum", "19.99");
+        saveCatalog("product-2", "calming cream", "P.CALM", "Cream", "4.80");
+        saveCatalog("product-3", "gentle serum", "Sidmool", "Serum", "9.90");
+
+        List<ProductCatalogSummary> sorted = productCatalogRepository.search(
+                new ProductCatalogSearchCondition("", "p.calm", "Serum"),
+                ProductCatalogSort.PRICE_ASC,
+                null,
+                10
+        );
+
+        assertThat(sorted).extracting(item -> item.id()).containsExactly("product-1");
+    }
+
+    @Test
+    @DisplayName("브랜드 필터와 가격 정렬을 함께 걸면, 그 브랜드 안에서만 가격순으로 이어 읽는다")
+    void search_brandFilterWithPriceSortAcrossPages() {
+        saveCatalog("product-1", "calming serum", "P.CALM", "Serum", "19.99");
+        saveCatalog("product-2", "calming cream", "P.CALM", "Cream", "4.80");
+        saveCatalog("product-3", "calming toner", "P.CALM", "Toner", "53.00");
+        saveCatalog("product-4", "calming mist", "P.CALM", "Mist", null);
+        // 다른 브랜드 — 가격이 P.CALM 상품들 사이에 끼어 있어도 결과에 섞이면 안 된다.
+        saveCatalog("product-5", "gentle serum", "Sidmool", "Serum", "9.90");
+
+        ProductCatalogSearchCondition onlyPcalm = new ProductCatalogSearchCondition("", "p.calm", "");
+        List<ProductCatalogSummary> firstPage = productCatalogRepository.search(
+                onlyPcalm, ProductCatalogSort.PRICE_ASC, null, 2);
+        // 두 번째 페이지는 첫 페이지 마지막 상품의 (가격, id)에서 이어 읽는다.
+        ProductCatalogSummary last = firstPage.get(firstPage.size() - 1);
+        List<ProductCatalogSummary> secondPage = productCatalogRepository.search(
+                onlyPcalm,
+                ProductCatalogSort.PRICE_ASC,
+                new ProductCatalogCursor(last.id(), ProductCatalogSort.PRICE_ASC.sortKeyOf(last.price())),
+                10);
+
+        assertThat(firstPage).extracting(item -> item.id())
+                .containsExactly("product-2", "product-1");
+        assertThat(secondPage).extracting(item -> item.id())
+                .containsExactly("product-3", "product-4");
+        assertThat(firstPage).extracting(item -> item.brand()).containsOnly("P.CALM");
+        assertThat(secondPage).extracting(item -> item.brand()).containsOnly("P.CALM");
     }
 
     @Test
@@ -98,6 +196,7 @@ class JpaProductCatalogRepositoryTest {
                 "https://image/product-1.jpg",
                 25L,
                 new BigDecimal("0.24000"),
+                new BigDecimal("19.99"),
                 "상품 상세 설명",
                 url.id()
         ));
@@ -109,6 +208,7 @@ class JpaProductCatalogRepositoryTest {
         assertThat(product.name()).isEqualTo("calming serum");
         assertThat(product.mentionCount()).isEqualTo(25L);
         assertThat(product.adRatio()).isEqualByComparingTo("0.24000");
+        assertThat(product.price()).isEqualByComparingTo("19.99");
         assertThat(product.content()).isEqualTo("상품 상세 설명");
         assertThat(product.productUrl().url())
                 .isEqualTo("https://shop.example/products/1");
@@ -126,6 +226,7 @@ class JpaProductCatalogRepositoryTest {
                 null,
                 3L,
                 BigDecimal.ZERO,
+                null,
                 "상세 설명",
                 null
         ));
@@ -139,6 +240,10 @@ class JpaProductCatalogRepositoryTest {
     }
 
     private void saveCatalog(String id, String name, String brand, String category) {
+        saveCatalog(id, name, brand, category, null);
+    }
+
+    private void saveCatalog(String id, String name, String brand, String category, String price) {
         catalogJpaRepository.save(ProductCatalogJpaEntity.create(
                 id,
                 name,
@@ -147,6 +252,7 @@ class JpaProductCatalogRepositoryTest {
                 null,
                 0L,
                 BigDecimal.ZERO,
+                price == null ? null : new BigDecimal(price),
                 null,
                 null
         ));

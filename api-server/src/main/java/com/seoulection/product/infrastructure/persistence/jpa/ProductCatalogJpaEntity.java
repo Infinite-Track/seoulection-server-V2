@@ -42,6 +42,10 @@ public class ProductCatalogJpaEntity {
     @Column(name = "ad_ratio", precision = 8, scale = 5)
     private BigDecimal adRatio;
 
+    /** 판매가(USD). 카탈로그 CSV에 값이 없는 상품은 null이다 — 가격 정렬은 이런 상품을 뒤로 민다. */
+    @Column(precision = 10, scale = 2)
+    private BigDecimal price;
+
     @Column(columnDefinition = "text")
     private String content;
 
@@ -66,6 +70,7 @@ public class ProductCatalogJpaEntity {
             String thumbnailUrl,
             Long mentionCount,
             BigDecimal adRatio,
+            BigDecimal price,
             String content,
             Long productsUrlId
     ) {
@@ -76,6 +81,7 @@ public class ProductCatalogJpaEntity {
         this.thumbnailUrl = thumbnailUrl;
         this.mentionCount = mentionCount;
         this.adRatio = adRatio;
+        this.price = price;
         this.content = content;
         this.productsUrlId = productsUrlId;
     }
@@ -88,12 +94,13 @@ public class ProductCatalogJpaEntity {
             String thumbnailUrl,
             Long mentionCount,
             BigDecimal adRatio,
+            BigDecimal price,
             String content,
             Long productsUrlId
     ) {
         return new ProductCatalogJpaEntity(
                 id, name, category, brand, thumbnailUrl,
-                mentionCount, adRatio, content, productsUrlId
+                mentionCount, adRatio, price, content, productsUrlId
         );
     }
 
@@ -105,7 +112,8 @@ public class ProductCatalogJpaEntity {
                 brand,
                 thumbnailUrl,
                 mentionCount,
-                adRatio
+                adRatio,
+                price
         );
     }
 
@@ -118,6 +126,7 @@ public class ProductCatalogJpaEntity {
                 thumbnailUrl,
                 mentionCount,
                 adRatio,
+                price,
                 content,
                 productUrl == null
                         ? null

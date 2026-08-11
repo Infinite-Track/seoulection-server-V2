@@ -155,7 +155,8 @@ class ProductLikeServiceTest {
                 "서울렉션",
                 null,
                 0L,
-                BigDecimal.ZERO
+                BigDecimal.ZERO,
+                new BigDecimal("19.99")
         );
     }
 }

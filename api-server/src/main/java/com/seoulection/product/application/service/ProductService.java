@@ -24,6 +24,7 @@ import com.seoulection.product.domain.repository.ProductCatalogRepository;
 import com.seoulection.product.domain.repository.ProductInciAnalysisRepository;
 import com.seoulection.product.domain.vo.ProductCatalogCursor;
 import com.seoulection.product.domain.vo.ProductCatalogSearchCondition;
+import com.seoulection.product.domain.vo.ProductCatalogSort;
 import com.seoulection.product.domain.vo.ProductId;
 import com.seoulection.product.infrastructure.persistence.jpa.ProductReviewJpaRepository;
 import com.seoulection.product.infrastructure.persistence.jpa.YoutuberReviewJpaRepository;
@@ -84,6 +85,7 @@ public class ProductService {
             String name,
             String brand,
             String category,
+            String sort,
             String encodedCursor,
             Integer requestedSize
     ) {
@@ -95,6 +97,7 @@ public class ProductService {
             );
         }
 
+        ProductCatalogSort sortBy = ProductCatalogSort.from(sort);
         ProductCatalogCursor cursor = productCatalogCursorCodec.decode(encodedCursor);
         List<ProductCatalogSummary> fetched = productCatalogRepository.search(
                 new ProductCatalogSearchCondition(
@@ -102,6 +105,7 @@ public class ProductService {
                         normalize(brand),
                         normalize(category)
                 ),
+                sortBy,
                 cursor,
                 size + 1
         );
@@ -114,8 +118,10 @@ public class ProductService {
         String nextCursor = null;
         if (hasNext && !pageItems.isEmpty()) {
             ProductCatalogSummary last = pageItems.get(pageItems.size() - 1);
+            // 정렬 기준이 바뀌면 커서가 가리키는 위치도 바뀐다 — 다음 페이지의 시작점은
+            // "마지막 상품의 정렬 키 + id"다. 기본 정렬은 정렬 키가 없어 id만 담긴다.
             nextCursor = productCatalogCursorCodec.encode(
-                    new ProductCatalogCursor(last.id())
+                    new ProductCatalogCursor(last.id(), sortBy.sortKeyOf(last.price()))
             );
         }
 
@@ -294,7 +300,7 @@ public class ProductService {
                 .orElse(null);
         return new ProductDetailResult(
                 base.productId(), base.productName(), base.brand(), base.category(),
-                base.thumbnailUrl(), base.mentionCount(), base.adRatio(), base.content(),
+                base.thumbnailUrl(), base.mentionCount(), base.adRatio(), base.price(), base.content(),
                 base.url(), base.domain(), base.images(), productReviews, youtuberReviews, reviewSummary, analysis
         );
     }

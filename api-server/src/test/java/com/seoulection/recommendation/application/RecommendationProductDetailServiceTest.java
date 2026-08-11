@@ -114,6 +114,7 @@ class RecommendationProductDetailServiceTest {
                 "https://image",
                 0L,
                 BigDecimal.ZERO,
+                new BigDecimal("19.99"),
                 null,
                 new ProductUrl("https://shop.example/product-1", "shop.example")
         );
@@ -211,6 +212,7 @@ class RecommendationProductDetailServiceTest {
                 "https://image",
                 0L,
                 BigDecimal.ZERO,
+                new BigDecimal("19.99"),
                 null,
                 new ProductUrl("https://shop.example/product-1", "shop.example")
         );

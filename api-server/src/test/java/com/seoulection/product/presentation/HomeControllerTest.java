@@ -53,7 +53,8 @@ class HomeControllerTest {
                 "Sunscreen",
                 null,
                 15L,
-                BigDecimal.ZERO
+                BigDecimal.ZERO,
+                new BigDecimal("19.99")
         );
         given(homeService.getHome()).willReturn(new HomeResult(List.of(
                 new HomeSectionResult(

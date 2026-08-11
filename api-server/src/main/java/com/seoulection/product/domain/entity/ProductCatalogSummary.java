@@ -10,6 +10,8 @@ public record ProductCatalogSummary(
         String brand,
         String thumbnailUrl,
         Long mentionCount,
-        BigDecimal adRatio
+        BigDecimal adRatio,
+        /** 판매가(USD). 카탈로그에 값이 없는 상품은 null이다 — 가격 정렬에서 항상 뒤로 밀린다. */
+        BigDecimal price
 ) {
 }

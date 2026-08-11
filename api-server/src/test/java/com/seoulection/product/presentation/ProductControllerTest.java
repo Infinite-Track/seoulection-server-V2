@@ -66,9 +66,10 @@ class ProductControllerTest {
                 "Serum",
                 "https://image/product-1.jpg",
                 25L,
-                new BigDecimal("0.24000")
+                new BigDecimal("0.24000"),
+                new BigDecimal("19.99")
         );
-        given(productService.getProducts("calm", "P.CALM", "Serum", "cursor-value", 20))
+        given(productService.getProducts("calm", "P.CALM", "Serum", "price_asc", "cursor-value", 20))
                 .willReturn(new ProductCatalogSliceResult(
                         List.of(item), "next-value", true
                 ));
@@ -77,6 +78,7 @@ class ProductControllerTest {
                         .queryParam("name", "calm")
                         .queryParam("brand", "P.CALM")
                         .queryParam("category", "Serum")
+                        .queryParam("sort", "price_asc")
                         .queryParam("cursor", "cursor-value")
                         .queryParam("size", "20"))
                 .andExpect(status().isOk())
@@ -84,11 +86,12 @@ class ProductControllerTest {
                 .andExpect(jsonPath("$.items[0].product_name").value("calming serum"))
                 .andExpect(jsonPath("$.items[0].mention_count").value(25))
                 .andExpect(jsonPath("$.items[0].ad_ratio").value(0.24))
+                .andExpect(jsonPath("$.items[0].price").value(19.99))
                 .andExpect(jsonPath("$.next_cursor").value("next-value"))
                 .andExpect(jsonPath("$.has_next").value(true));
 
         then(productService).should()
-                .getProducts("calm", "P.CALM", "Serum", "cursor-value", 20);
+                .getProducts("calm", "P.CALM", "Serum", "price_asc", "cursor-value", 20);
     }
 
     @Test
