@@ -4,6 +4,8 @@ import lombok.RequiredArgsConstructor;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
+import org.springframework.core.annotation.Order;
+import org.springframework.core.env.Environment;
 import org.springframework.http.HttpMethod;
 import org.springframework.security.config.annotation.web.builders.HttpSecurity;
 import org.springframework.security.config.annotation.web.configuration.EnableWebSecurity;
@@ -37,7 +39,66 @@ public class SecurityConfig {
     @Value("${app.cors.allowed-origins}")
     private List<String> allowedOrigins;
 
+    @Value("${server.port:8080}")
+    private int serverPort;
+
+    @Value("${management.server.port:-1}")
+    private int configuredManagementPort;
+
+    private final Environment environment;
+
+    /**
+     * 관리 포트(actuator) 전용 체인 — {@code /actuator/health}·{@code /actuator/prometheus}를 연다.
+     *
+     * <p><b>왜 경로가 아니라 포트로 매칭하나:</b> 아래 메인 체인에
+     * {@code requestMatchers("/actuator/**").permitAll()}을 넣으면 <b>앱 포트(8080)에서도 열린다</b> —
+     * 그 포트는 Caddy가 인터넷에 프록시하는 포트다. 지표에는 엔드포인트 목록·힙·GC·커넥션풀이
+     * 실리므로, 방어를 Caddyfile의 {@code handle} 블록 한 겹에만 기대게 된다.
+     * 포트로 가르면 매칭 조건 자체가 "프록시가 닿지 않는 문"이 된다.
+     *
+     * <p>🔴 {@code port > 0} 검사를 빼지 말 것. 관리 포트를 끄면({@code -1}) {@code getLocalPort()}가
+     * -1을 돌려주는 요청과 <b>우연히 같아져</b> 이 체인이 앱 요청 전체를 permitAll 하게 된다 —
+     * 인증이 통째로 무력화되는데 <b>테스트는 초록불로 통과</b>한다(likely-mistakes #11과 같은 부류).
+     */
     @Bean
+    @Order(1)
+    SecurityFilterChain managementSecurityFilterChain(HttpSecurity http) throws Exception {
+        // 🔴 두 포트가 같으면 이 체인의 permitAll이 <b>앱 전체</b>에 걸린다. 그 상태로 뜨느니 안 뜨는 게 낫다
+        //    (설정 한 줄이 전 API를 익명에 여는 경로라, 런타임에 발견되게 두면 늦는다).
+        if (configuredManagementPort > 0 && configuredManagementPort == serverPort) {
+            throw new IllegalStateException(
+                    "management.server.port와 server.port가 같다(" + serverPort + ")."
+                            + " 관리 포트를 분리하지 않으면 actuator가 인터넷에 노출되고,"
+                            + " 관리 체인의 permitAll이 전 API에 적용된다.");
+        }
+        return http
+                .securityMatcher(request -> {
+                    int port = managementPort();
+                    return port > 0 && request.getLocalPort() == port;
+                })
+                // 이 포트는 compose 네트워크 안에서 Prometheus와 컨테이너 healthcheck만 부른다.
+                // 브라우저가 붙지 않으니 CSRF가 성립하지 않는다.
+                .csrf(csrf -> csrf.disable())
+                .sessionManagement(session -> session.sessionCreationPolicy(SessionCreationPolicy.STATELESS))
+                .authorizeHttpRequests(auth -> auth.anyRequest().permitAll())
+                .build();
+    }
+
+    /**
+     * 관리 커넥터가 <b>실제로</b> 열린 포트.
+     *
+     * <p>설정값을 그대로 쓰면 {@code management.server.port=0}(랜덤 할당)에서 틀린다 — 설정값은 0인데
+     * 실제 포트는 다른 값이라, 포트 비교가 영영 실패해 <b>지표가 401로 막힌다.</b> Boot가 관리 컨텍스트를
+     * 띄운 뒤 채워 넣는 {@code local.management.port}가 그 경우의 진짜 값이므로 이쪽을 우선한다.
+     * (운영은 고정 포트라 두 값이 같지만, 랜덤 포트를 쓰는 테스트가 이 차이를 잡아냈다.)
+     */
+    private int managementPort() {
+        Integer actual = environment.getProperty("local.management.port", Integer.class);
+        return actual != null ? actual : configuredManagementPort;
+    }
+
+    @Bean
+    @Order(2)
     SecurityFilterChain securityFilterChain(HttpSecurity http) throws Exception {
         return http
                 // 토큰을 Authorization 헤더로 보내므로 쿠키가 없다 → 브라우저가 요청에 인증정보를
@@ -89,12 +150,9 @@ public class SecurityConfig {
                                 "/v3/api-docs/**",
                                 "/swagger-ui/**",
                                 "/swagger-ui.html").permitAll()
-                        // ── 컨테이너 healthcheck·배포 판정용. GET /actuator/health <b>하나만</b> 연다.
-                        // 🔴 이 줄이 없으면 healthcheck가 401을 받아 컨테이너가 영영 unhealthy가 되고,
-                        //    deploy.sh의 up -d --wait이 실패해 <b>앱은 멀쩡한데 배포가 롤백된다.</b>
-                        // ⚠️ 열리는 것은 {"status":"UP"} 한 줄뿐이다(show-details=never).
-                        //    나머지 actuator 경로는 여기 없으므로 인증이 필요하고, 외부에서는 Caddy가 404로 막는다.
-                        .requestMatchers(HttpMethod.GET, "/actuator/health").permitAll()
+                        // ⚠️ actuator는 여기 없다 — 2026-08-12부터 <b>관리 포트(9091)로 분리</b>됐고
+                        //    위의 managementSecurityFilterChain이 그 포트에서만 연다.
+                        //    이 체인이 보는 8080에는 actuator가 매핑조차 되지 않으므로 열 것이 없다.
                         // ── 그 외 전부 보호 (피부 분석·상품 추천·로그아웃 포함)
                         .anyRequest().authenticated())
                 // 401 본문을 ApiResponse 형식으로 쓰게 한다. 이걸 빼면 Boot 기본 에러 JSON이 나간다.

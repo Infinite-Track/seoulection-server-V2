@@ -1,0 +1,17 @@
+# 대시보드 자동 등록. ./dashboards/*.json 을 Grafana 가 읽어 들인다.
+#
+# ⚠️ allowUiUpdates: false 다 — 화면에서 고친 내용이 재기동 때 파일 기준으로 되돌아간다.
+#    대시보드를 바꾸려면 JSON 을 고쳐 커밋할 것. "누가 언제 왜 바꿨나"가 git 에 남는 쪽을 택했다.
+apiVersion: 1
+
+providers:
+  - name: seoulection
+    orgId: 1
+    folder: Seoulection
+    type: file
+    disableDeletion: false
+    allowUiUpdates: false
+    updateIntervalSeconds: 30
+    options:
+      path: /etc/grafana/provisioning/dashboards
+      foldersFromFilesStructure: false

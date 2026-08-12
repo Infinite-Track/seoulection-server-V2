@@ -1,0 +1,46 @@
+# Prometheus 스크레이프 설정. docker-compose-prod.yml 의 prometheus 서비스가 읽는다.
+#
+# ⚠️ 여기 적힌 주소는 전부 <b>compose 네트워크 내부</b> 이름이다. 어느 것도 인터넷에서 닿지 않고,
+#    닿아서도 안 된다 — Prometheus 에는 인증이 없다.
+#
+# ⚠️ scrape_interval 이 곧 저장 비용이다. 15s 로 조이면 시계열당 데이터가 두 배가 되는데,
+#    t3.medium(4GB, 스왑 없음) + 루트 EBS 30GB 에서 그 두 배는 공짜가 아니다.
+#    30s 면 "언제 무슨 일이 있었나"를 보기에 충분하다 — 알림용 초단위 반응이 목적이 아니다.
+
+global:
+  scrape_interval: 30s
+  scrape_timeout: 10s
+  # 대시보드 제목이나 알림에 어느 환경인지 남는다. 나중에 스테이징이 생기면 여기로 구분한다.
+  external_labels:
+    env: prod
+
+scrape_configs:
+  # ── 애플리케이션 지표 (HTTP 응답시간·에러율·JVM 힙·GC·Hikari 커넥션풀)
+  # 🔴 포트가 8080 이 아니라 9091 인 것이 핵심이다. 8080 은 Caddy 가 인터넷에 프록시하는 포트라
+  #    actuator 를 얹지 않았다(application.properties 의 management.server.port 주석 참조).
+  #    이 주소를 8080 으로 고치면 스크레이프는 401 로 실패한다 — 실패하는 쪽이 옳다.
+  - job_name: api-server
+    metrics_path: /actuator/prometheus
+    static_configs:
+      - targets: ['api-server:9091']
+
+  # ── 컨테이너별 자원 사용량 (어느 컨테이너가 메모리를 먹는지)
+  # 4GB 에 컨테이너 10개를 띄우는 구성이라, OOM(Exited 137)이 났을 때 범인을 지목하는 것이
+  # 이 스택을 올리는 실질적인 이유다.
+  - job_name: cadvisor
+    static_configs:
+      - targets: ['cadvisor:8080']
+
+  # ── 호스트 지표 (메모리 총량·디스크 여유·CPU steal)
+  # 🔴 디스크 여유가 특히 중요하다. Prometheus TSDB·DB 백업·Docker 이미지가 전부 같은
+  #    루트 EBS(30GB) 에 산다 — 차면 스택 전체가 멈춘다.
+  - job_name: node-exporter
+    static_configs:
+      - targets: ['node-exporter:9100']
+
+  # ── Prometheus 자기 자신 (스크레이프가 밀리거나 TSDB 가 커지는 것을 본다)
+  # ⚠️ localhost 가 아니라 127.0.0.1 이다 — alpine 계열에서 localhost 가 ::1 로 먼저 풀려
+  #    connection refused 가 나는 함정을 피한다(likely-mistakes #23).
+  - job_name: prometheus
+    static_configs:
+      - targets: ['127.0.0.1:9090']

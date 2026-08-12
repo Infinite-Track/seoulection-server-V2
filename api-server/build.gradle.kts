@@ -20,6 +20,13 @@ repositories {
 dependencies {
 	implementation("org.springdoc:springdoc-openapi-starter-webmvc-ui:2.8.6")
 	implementation("org.springframework.boot:spring-boot-starter-actuator")
+	// Prometheus 스크레이프 형식(/actuator/prometheus). runtimeOnly인 이유는 코드에서 import할 일이
+	// 없기 때문이다 — 클래스패스에 있기만 하면 Boot가 엔드포인트를 자동 구성한다.
+	// ⚠️ Boot 4의 actuator 스타터가 spring-boot-starter-micrometer-metrics를 이미 품고 있어
+	//    그쪽은 따로 선언하지 않는다(pom 확인 2026-08-12).
+	// ✅ 이 의존성은 Jackson 2를 끌고 오지 않는다 — runtimeClasspath의 jackson 목록을
+	//    추가 전후로 비교해 동일함을 확인했다(#14·#14a로 두 번 당한 함정이라 매번 확인한다).
+	runtimeOnly("io.micrometer:micrometer-registry-prometheus")
 	implementation("org.springframework.boot:spring-boot-starter-data-jpa")
 	// 스키마는 이제 db/migration/*.sql 이 유일한 출처다(ddl-auto=validate).
 	// ⚠️ Flyway 10+ 는 DB별 모듈이 분리돼 있다 — flyway-core 만 넣으면 런타임에

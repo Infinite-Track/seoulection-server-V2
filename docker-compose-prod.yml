@@ -138,6 +138,13 @@ services:
       #     userId 기준이다 — SkinAnalysisService 의 "analyze:user:{id}". 지금 뚫려 있다는 뜻이 아니라,
       #     나중에 IP·접속기록·스킴 판정을 넣는 사람이 뒷문의 존재를 알 도리가 없다는 뜻이다.)
       SERVER_FORWARD_HEADERS_STRATEGY: framework
+      # 🔴 actuator(health·지표)를 <b>앱 포트와 다른 포트</b>에서 서빙한다. Caddy 는 8080 만 프록시하고
+      #    아래 ports 가 없으니 이 포트는 compose 네트워크 안에서만 닿는다 — Prometheus 와
+      #    컨테이너 healthcheck 가 쓴다(monitoring/prometheus.yml).
+      #    ⚠️ 8080 으로 맞추면 앱이 <b>기동을 거부한다</b>(SecurityConfig 의 가드) — 그 설정은
+      #       관리 체인의 permitAll 을 전 API 에 적용시키기 때문이다.
+      #    ⚠️ 바꾸면 아래 healthcheck 와 monitoring/prometheus.yml 도 같이 바꿀 것.
+      MANAGEMENT_PORT: 9091
     # ⚠️ ports 없음 — 의도적이다. 인터넷에서 들어오는 유일한 경로는 caddy(80/443)이고,
     #    api-server 는 compose 네트워크 안에서만 닿는다. 8080 을 다시 열지 말 것:
     #    (1) 그 문은 평문이다 — 로그인 비밀번호와 Bearer 토큰이 그대로 지나간다.
@@ -164,7 +171,9 @@ services:
       #    먼저 풀리는데 서버는 IPv4 에만 붙어 있어 "connection refused" 가 나는 사례를 겪었다
       #    (프론트 이미지에서 실측). 이 이미지는 Debian 계열이라 지금은 안 걸리지만,
       #    베이스 이미지가 바뀌면 조용히 재발한다 — 주소를 못 박는 편이 싸다.
-      test: ["CMD", "curl", "-fsS", "http://127.0.0.1:8080/actuator/health"]
+      # ⚠️ 포트가 9091이다(8080 아님) — 2026-08-12부터 actuator가 관리 포트로 분리됐다.
+      #    판정 기준 자체는 그대로다(여전히 DataSource·Mongo·Redis를 확인하는 전체 health).
+      test: ["CMD", "curl", "-fsS", "http://127.0.0.1:9091/actuator/health"]
       interval: 10s
       timeout: 3s
       retries: 12
@@ -229,11 +238,138 @@ services:
       api-server:
         condition: service_healthy
 
+  # ─────────────────────────────────────────────────────────────────────────────
+  # 관측 스택 (Prometheus + Grafana + exporter 2종) — 2026-08-12 추가
+  #
+  # 🔴 넷 다 ports 가 없다 — 의도적이다. Prometheus 에는 인증이 아예 없고, cadvisor·node-exporter 는
+  #    호스트 내부를 그대로 드러낸다. Grafana 만 자체 로그인이 있지만 그것도 퍼블리시하지 않는다.
+  #    접속은 어드민(8081)과 같은 방식으로 SSH 터널을 쓴다:
+  #      IP=$(docker inspect -f '{{range .NetworkSettings.Networks}}{{.IPAddress}}{{end}}' seoulection-grafana)
+  #      ssh -N -L 3000:$IP:3000 <EC2>     # 브라우저에서 http://localhost:3000
+  #
+  # 🔴 deploy.sh 의 SERVICES 배열에 이 넷을 넣지 말 것. 넣으면 <b>Grafana 가 안 떴다는 이유로
+  #    멀쩡한 api-server 배포가 롤백된다.</b> 관측은 서비스보다 덜 중요하다 — caddy 에 healthcheck 를
+  #    일부러 안 건 것과 같은 판단이다. 이 넷은 최초 1회 손으로 띄우고 restart 정책에 맡긴다:
+  #      docker compose -f docker-compose-prod.yml up -d prometheus grafana cadvisor node-exporter
+  #
+  # ⚠️ mem_limit 은 t3.medium(4GB, <b>스왑 없음</b>) 때문에 건다. 한도를 넘으면 그 컨테이너가
+  #    OOM 으로 죽는데, 그게 api-server 가 죽는 것보다 낫다는 선택이다. 넷의 합은 약 768MB 다.
+  #    올리기 전에 free -m 으로 여유를 확인할 것.
+
+  prometheus:
+    image: prom/prometheus:v3.1.0
+    container_name: seoulection-prometheus
+    restart: unless-stopped
+    user: "65534:65534"   # nobody. 볼륨 소유권이 root 로 잡히는 것을 막는다.
+    command:
+      - '--config.file=/etc/prometheus/prometheus.yml'
+      - '--storage.tsdb.path=/prometheus'
+      # 🔴 보관 한도가 <b>두 개인 것이 중요하다.</b> 시간만 걸면 지표 종류가 늘었을 때 용량이 그만큼
+      #    커지고, 루트 EBS(30GB)에는 DB 백업과 Docker 이미지도 같이 산다 — 차면 스택 전체가 멈춘다.
+      #    둘 중 먼저 걸리는 쪽이 적용된다.
+      - '--storage.tsdb.retention.time=15d'
+      - '--storage.tsdb.retention.size=2GB'
+      # 관리 API(삭제·재시작)를 열지 않는다. 인증이 없으므로 네트워크에 닿는 누구든 쓸 수 있게 된다.
+      - '--web.enable-lifecycle=false'
+    volumes:
+      - ./monitoring/prometheus.yml:/etc/prometheus/prometheus.yml:ro
+      - prod-prometheus-data:/prometheus
+    mem_limit: 320m
+    healthcheck:
+      # ⚠️ localhost 가 아니라 127.0.0.1 (busybox wget 은 ::1 에서 폴백하지 않는다).
+      test: ["CMD", "wget", "-q", "--spider", "http://127.0.0.1:9090/-/healthy"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 20s
+
+  grafana:
+    image: grafana/grafana-oss:11.4.0
+    container_name: seoulection-grafana
+    restart: unless-stopped
+    environment:
+      # 🔴 기본값을 주지 않는다. Grafana 의 기본 자격증명은 admin/admin 이라, 값이 비면
+      #    "주소만 알면 누구나 들어오는" 상태로 뜬다. 값이 없으면 기동 전에 멈추는 쪽이 낫다.
+      # ⚠️ 메시지에 "콜론+공백"을 넣지 말 것 — YAML 이 매핑으로 오해한다.
+      GF_SECURITY_ADMIN_PASSWORD: ${GRAFANA_ADMIN_PASSWORD:?GRAFANA_ADMIN_PASSWORD를 .env에 설정하세요 — openssl rand -base64 24}
+      GF_SECURITY_ADMIN_USER: ${GRAFANA_ADMIN_USER:-admin}
+      # 가입을 막는다. 터널 뒤에 있어도 열어둘 이유가 없다.
+      GF_USERS_ALLOW_SIGN_UP: "false"
+      GF_AUTH_ANONYMOUS_ENABLED: "false"
+      # 플러그인 설치·사용 통계 전송을 끈다(외부로 나가는 연결을 만들지 않는다).
+      GF_ANALYTICS_REPORTING_ENABLED: "false"
+      GF_ANALYTICS_CHECK_FOR_UPDATES: "false"
+    volumes:
+      - prod-grafana-data:/var/lib/grafana
+      # 데이터소스·대시보드를 파일로 심는다 — 볼륨을 지워도 화면이 그대로 복원된다.
+      - ./monitoring/grafana/provisioning:/etc/grafana/provisioning:ro
+    mem_limit: 256m
+    depends_on:
+      prometheus:
+        condition: service_started
+    healthcheck:
+      test: ["CMD-SHELL", "wget -q --spider http://127.0.0.1:3000/api/health || exit 1"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 30s
+
+  # 컨테이너별 CPU·메모리·네트워크. "어느 컨테이너가 메모리를 먹었나"에 답하는 유일한 소스다.
+  #
+  # 🔴 <b>이 컨테이너는 /var/run(도커 소켓 포함)을 본다 — 사실상 호스트 root 에 준하는 접근이다.</b>
+  #    :ro 는 큰 방어가 아니다(소켓은 읽기만으로도 명령을 보낼 수 있다). 포트를 퍼블리시하지 않아
+  #    외부에서 닿지 않는 것이 실질적인 방어선이므로, 여기에 ports 를 추가하지 말 것.
+  #    이미지 태그를 고정한 이유도 같다 — latest 로 두면 공급망 변경이 무검증으로 들어온다.
+  cadvisor:
+    image: gcr.io/cadvisor/cadvisor:v0.49.1
+    container_name: seoulection-cadvisor
+    restart: unless-stopped
+    command:
+      # 필요한 것만 켠다. 기본값은 지표를 과하게 뽑아 4GB 인스턴스에서 메모리를 크게 먹는다.
+      - '--docker_only=true'
+      - '--housekeeping_interval=30s'
+      - '--disable_metrics=percpu,sched,tcp,udp,advtcp,process,hugetlb,referenced_memory,cpu_topology,resctrl'
+    volumes:
+      - /:/rootfs:ro
+      - /var/run:/var/run:ro
+      - /sys:/sys:ro
+      - /var/lib/docker/:/var/lib/docker:ro
+      - /dev/disk/:/dev/disk:ro
+    devices:
+      - /dev/kmsg
+    mem_limit: 128m
+    # ⚠️ privileged 를 일부러 안 줬다. 없으면 일부 지표가 빠질 수 있지만 컨테이너 메모리·CPU 는 나온다.
+    #    지표가 실제로 비면 그때 privileged: true 를 검토할 것 — 먼저 주고 시작하지 말 것.
+
+  # 호스트 자체의 메모리·디스크·CPU. 🔴 스왑이 없는 인스턴스라 "메모리 여유"가 가장 중요한 지표다.
+  node-exporter:
+    image: prom/node-exporter:v1.8.2
+    container_name: seoulection-node-exporter
+    restart: unless-stopped
+    pid: host
+    command:
+      - '--path.procfs=/host/proc'
+      - '--path.sysfs=/host/sys'
+      - '--path.rootfs=/host'
+      # ⚠️ compose 는 $ 를 보간하므로 정규식의 $ 는 $$ 로 이스케이프한다. 한 글자만 틀려도
+      #    "variable is not set" 경고와 함께 필터가 조용히 어긋난다(컨테이너 인자로 실측 확인했다).
+      - '--collector.filesystem.mount-points-exclude=^/(sys|proc|dev|host|etc)($$|/)'
+    volumes:
+      # ⚠️ rslave 가 필요하다. 없으면 나중에 마운트된 파일시스템이 컨테이너에 안 보인다.
+      - /:/host:ro,rslave
+    mem_limit: 64m
+
 volumes:
   # ⚠️ 인스턴스의 루트 EBS 안에 산다. 인스턴스를 종료하면 데이터도 함께 사라진다.
   #    별도 EBS 볼륨 + 스냅샷 스케줄로 옮기는 것이 다음 과제다.
   prod-pgdata:
   prod-mongodata:
+  # 지표 시계열. 잃어도 서비스에는 영향이 없다(과거 그래프만 사라진다).
+  # ⚠️ retention.size=2GB 로 상한을 걸어 뒀다 — 루트 EBS 를 이 볼륨이 채우지 못하게 하는 장치다.
+  prod-prometheus-data:
+  # Grafana 내부 DB(사용자·설정). 데이터소스와 대시보드는 파일로 프로비저닝하므로
+  # 이 볼륨을 지워도 화면은 복원된다 — 다시 만들어야 하는 건 로그인 계정뿐이다.
+  prod-grafana-data:
   # 🔴 인증서·ACME 계정 키. 지우면 재발급이 필요하고 주당 5개 한도에 걸릴 수 있다.
   prod-caddy-data:
   prod-caddy-config:

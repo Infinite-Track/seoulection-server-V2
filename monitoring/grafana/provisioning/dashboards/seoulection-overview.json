@@ -1,0 +1,187 @@
+{
+  "uid": "seoulection-overview",
+  "title": "Seoulection — 운영 개요",
+  "description": "api-server 애플리케이션 지표 + 컨테이너/호스트 자원. 데이터소스 uid 는 datasources/prometheus.yml 과 맞춰야 한다.",
+  "tags": ["seoulection", "prod"],
+  "timezone": "browser",
+  "schemaVersion": 39,
+  "version": 1,
+  "editable": false,
+  "refresh": "30s",
+  "time": { "from": "now-6h", "to": "now" },
+  "panels": [
+    {
+      "type": "row",
+      "title": "호스트 — 먼저 볼 것 (4GB·스왑 없음)",
+      "gridPos": { "h": 1, "w": 24, "x": 0, "y": 0 },
+      "collapsed": false
+    },
+    {
+      "type": "stat",
+      "title": "호스트 메모리 여유",
+      "description": "🔴 스왑이 없다. 이 값이 바닥에 가까워지면 컨테이너가 Exited(137)로 죽는다.",
+      "datasource": { "type": "prometheus", "uid": "seoulection-prometheus" },
+      "gridPos": { "h": 6, "w": 6, "x": 0, "y": 1 },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "node_memory_MemAvailable_bytes",
+          "legendFormat": "available"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "bytes",
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              { "color": "red", "value": null },
+              { "color": "orange", "value": 314572800 },
+              { "color": "green", "value": 629145600 }
+            ]
+          }
+        },
+        "overrides": []
+      },
+      "options": { "colorMode": "background", "graphMode": "area", "reduceOptions": { "calcs": ["lastNotNull"] } }
+    },
+    {
+      "type": "stat",
+      "title": "루트 디스크 여유",
+      "description": "🔴 Prometheus TSDB·DB 백업·Docker 이미지가 전부 여기 산다. 차면 스택 전체가 멈춘다.",
+      "datasource": { "type": "prometheus", "uid": "seoulection-prometheus" },
+      "gridPos": { "h": 6, "w": 6, "x": 6, "y": 1 },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "node_filesystem_avail_bytes{mountpoint=\"/\",fstype!~\"tmpfs|overlay\"}",
+          "legendFormat": "free"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "bytes",
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              { "color": "red", "value": null },
+              { "color": "orange", "value": 3221225472 },
+              { "color": "green", "value": 8589934592 }
+            ]
+          }
+        },
+        "overrides": []
+      },
+      "options": { "colorMode": "background", "graphMode": "area", "reduceOptions": { "calcs": ["lastNotNull"] } }
+    },
+    {
+      "type": "timeseries",
+      "title": "컨테이너별 메모리 (working set)",
+      "description": "OOM 이 났을 때 범인을 지목하는 패널. mem_limit 을 건 모니터링 컨테이너가 한도에 붙어 있으면 한도를 올릴 때다.",
+      "datasource": { "type": "prometheus", "uid": "seoulection-prometheus" },
+      "gridPos": { "h": 6, "w": 12, "x": 12, "y": 1 },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "sum by (name) (container_memory_working_set_bytes{name=~\"seoulection.*|prometheus|grafana|cadvisor|node-exporter\"})",
+          "legendFormat": "{{name}}"
+        }
+      ],
+      "fieldConfig": { "defaults": { "unit": "bytes", "custom": { "fillOpacity": 10 } }, "overrides": [] }
+    },
+    {
+      "type": "row",
+      "title": "api-server — 트래픽과 오류",
+      "gridPos": { "h": 1, "w": 24, "x": 0, "y": 7 },
+      "collapsed": false
+    },
+    {
+      "type": "timeseries",
+      "title": "요청률 (경로별, req/s)",
+      "datasource": { "type": "prometheus", "uid": "seoulection-prometheus" },
+      "gridPos": { "h": 8, "w": 12, "x": 0, "y": 8 },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "sum by (uri) (rate(http_server_requests_seconds_count[5m]))",
+          "legendFormat": "{{uri}}"
+        }
+      ],
+      "fieldConfig": { "defaults": { "unit": "reqps", "custom": { "fillOpacity": 10 } }, "overrides": [] }
+    },
+    {
+      "type": "timeseries",
+      "title": "오류 응답 (4xx / 5xx, req/s)",
+      "description": "5xx 는 우리 버그, 4xx 는 클라이언트 문제다. 401/429 가 튀면 각각 토큰 만료·호출 한도를 의심한다.",
+      "datasource": { "type": "prometheus", "uid": "seoulection-prometheus" },
+      "gridPos": { "h": 8, "w": 12, "x": 12, "y": 8 },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "sum by (status) (rate(http_server_requests_seconds_count{status=~\"4..|5..\"}[5m]))",
+          "legendFormat": "{{status}}"
+        }
+      ],
+      "fieldConfig": { "defaults": { "unit": "reqps", "custom": { "fillOpacity": 10 } }, "overrides": [] }
+    },
+    {
+      "type": "timeseries",
+      "title": "응답시간 p95 (경로별)",
+      "description": "히스토그램 버킷 범위는 10ms~30s 로 잡혀 있다(application.properties). 상한을 넘는 호출은 +Inf 로 뭉쳐 여기서 안 보인다.",
+      "datasource": { "type": "prometheus", "uid": "seoulection-prometheus" },
+      "gridPos": { "h": 8, "w": 12, "x": 0, "y": 16 },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "histogram_quantile(0.95, sum by (le, uri) (rate(http_server_requests_seconds_bucket[5m])))",
+          "legendFormat": "{{uri}}"
+        }
+      ],
+      "fieldConfig": { "defaults": { "unit": "s" }, "overrides": [] }
+    },
+    {
+      "type": "timeseries",
+      "title": "JVM 힙 사용량",
+      "datasource": { "type": "prometheus", "uid": "seoulection-prometheus" },
+      "gridPos": { "h": 8, "w": 12, "x": 12, "y": 16 },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "sum(jvm_memory_used_bytes{area=\"heap\"})",
+          "legendFormat": "used"
+        },
+        {
+          "refId": "B",
+          "expr": "sum(jvm_memory_max_bytes{area=\"heap\"})",
+          "legendFormat": "max"
+        }
+      ],
+      "fieldConfig": { "defaults": { "unit": "bytes", "custom": { "fillOpacity": 10 } }, "overrides": [] }
+    },
+    {
+      "type": "timeseries",
+      "title": "DB 커넥션풀 (Hikari)",
+      "description": "pending 이 0 을 벗어나면 풀이 부족하다는 뜻 — 요청이 커넥션을 기다리고 있다.",
+      "datasource": { "type": "prometheus", "uid": "seoulection-prometheus" },
+      "gridPos": { "h": 8, "w": 12, "x": 0, "y": 24 },
+      "targets": [
+        { "refId": "A", "expr": "hikaricp_connections_active", "legendFormat": "active — {{pool}}" },
+        { "refId": "B", "expr": "hikaricp_connections_idle", "legendFormat": "idle — {{pool}}" },
+        { "refId": "C", "expr": "hikaricp_connections_pending", "legendFormat": "pending — {{pool}}" }
+      ],
+      "fieldConfig": { "defaults": { "unit": "short" }, "overrides": [] }
+    },
+    {
+      "type": "timeseries",
+      "title": "스크레이프 대상 상태 (up)",
+      "description": "0 으로 떨어진 job 은 Prometheus 가 못 긁고 있다는 뜻. api-server 가 0 이면 관리 포트(9091)나 actuator 노출 설정을 본다.",
+      "datasource": { "type": "prometheus", "uid": "seoulection-prometheus" },
+      "gridPos": { "h": 8, "w": 12, "x": 12, "y": 24 },
+      "targets": [{ "refId": "A", "expr": "up", "legendFormat": "{{job}}" }],
+      "fieldConfig": {
+        "defaults": { "unit": "short", "min": 0, "max": 1, "custom": { "fillOpacity": 20 } },
+        "overrides": []
+      }
+    }
+  ]
+}
