@@ -12,8 +12,7 @@ import com.seoulection.product.application.dto.ProductReviewResult;
 import com.seoulection.product.application.dto.ProductReviewSummaryResult;
 import com.seoulection.product.application.dto.YoutuberReviewResult;
 import com.seoulection.product.application.dto.ProductRecommendResult;
-import com.seoulection.product.application.dto.ProductRecommendationBatchResult;
-import com.seoulection.product.application.dto.RecommendationBatchRequest;
+import com.seoulection.product.application.dto.ProductScoreResult;
 import com.seoulection.product.application.dto.RecommendationRequest;
 import com.seoulection.product.domain.entity.EffectDescriptions;
 import com.seoulection.product.domain.entity.ProductCatalog;
@@ -29,6 +28,7 @@ import com.seoulection.product.domain.vo.ProductId;
 import com.seoulection.product.infrastructure.persistence.jpa.ProductReviewJpaRepository;
 import com.seoulection.product.infrastructure.persistence.jpa.YoutuberReviewJpaRepository;
 import com.seoulection.recommendation.application.RecommendationHistoryService;
+import com.seoulection.recommendation.domain.entity.RecommendationItem;
 import com.seoulection.skin.domain.entity.SkinReport;
 import com.seoulection.skin.domain.repository.PhotoQualityPolicyRepository;
 import com.seoulection.skin.domain.repository.SkinReportRepository;
@@ -47,7 +47,6 @@ import java.util.LinkedHashMap;
 import java.util.Locale;
 import java.util.Map;
 import java.util.Set;
-import java.util.UUID;
 
 @Service
 @RequiredArgsConstructor
@@ -154,12 +153,8 @@ public class ProductService {
             );
         }
 
-        List<RecommendationBatchRequest> batches = recommendationCategories(category).stream()
-                .map(categoryName -> new RecommendationBatchRequest(
-                        categoryName,
-                        UUID.randomUUID()
-                ))
-                .toList();
+        // 잘못된 카테고리는 설문·가중치 조회 같은 뒷일을 시작하기 전에 막는다.
+        String productCategory = recommendationCategory(category);
 
         SurveyDerivedInput surveyInput = surveyFeatureResolver.resolve(userId);
 
@@ -176,33 +171,51 @@ public class ProductService {
                 skinReport.categories(),
                 limit == null ? 5 : limit,
                 algorithm,
-                batches,
+                productCategory,
                 surveyInput.avoidances(),
                 surveyInput.categoryScores(),
                 photoWeight
         );
 
         ProductRecommendResult recommendation = recommendationClient.recommend(request);
-        List<ProductRecommendationBatchResult> verifiedBatches = batches.stream()
-                .map(requestBatch -> findMatchingBatch(
-                        recommendation,
-                        requestBatch
-                ))
-                .map(this::removeUnavailableProducts)
-                .toList();
-        ProductRecommendResult result = new ProductRecommendResult(
-                userId,
-                recommendation.algorithm(),
-                verifiedBatches
-        );
-        verifiedBatches.forEach(batch -> recommendationHistoryService.record(
-                batch.batchId(),
+        List<ProductScoreResult> results = withPersistedItemIds(
+                removeUnavailableProducts(recommendation.results()),
                 userId,
                 skinReportId,
+                recommendation.algorithm()
+        );
+        return new ProductRecommendResult(
+                userId,
                 recommendation.algorithm(),
-                batch.results()
-        ));
-        return result;
+                results
+        );
+    }
+
+    /**
+     * 결과를 개별 row로 저장하고, 각 상품 결과에 방금 발급된 recommendationItemId를 붙인다.
+     *
+     * <p>한 요청 = 한 번의 {@code record()} 호출이다. 예전처럼 카테고리마다 나눠 부르면 rank가
+     * 카테고리별로 1부터 다시 매겨지고 {@code recommendedAt}도 여러 개로 갈라진다 — 지금은 전체
+     * 점수 순위 하나이므로 rank도 1..N으로 이어져야 한다.
+     */
+    private List<ProductScoreResult> withPersistedItemIds(
+            List<ProductScoreResult> results,
+            Long userId,
+            Long skinReportId,
+            String algorithm
+    ) {
+        List<RecommendationItem> persisted = recommendationHistoryService.record(
+                userId, skinReportId, algorithm, results
+        );
+        Map<String, Long> itemIdByProductId = persisted.stream()
+                .collect(java.util.stream.Collectors.toMap(
+                        RecommendationItem::productId,
+                        RecommendationItem::id,
+                        (first, ignored) -> first
+                ));
+        return results.stream()
+                .map(result -> result.withItemId(itemIdByProductId.get(result.productId())))
+                .toList();
     }
 
     /**
@@ -226,14 +239,9 @@ public class ProductService {
     ) {
         consumeGuestRecommendQuota(rateLimitKey);
 
-        SurveyDerivedInput surveyInput = surveyFeatureResolver.resolveFromSubmission(avoidances, answers);
+        String productCategory = recommendationCategory(category);
 
-        List<RecommendationBatchRequest> batches = recommendationCategories(category).stream()
-                .map(categoryName -> new RecommendationBatchRequest(
-                        categoryName,
-                        UUID.randomUUID()
-                ))
-                .toList();
+        SurveyDerivedInput surveyInput = surveyFeatureResolver.resolveFromSubmission(avoidances, answers);
 
         RecommendationRequest request = new RecommendationRequest(
                 null,
@@ -242,25 +250,18 @@ public class ProductService {
                 List.of(),
                 limit == null ? 5 : limit,
                 algorithm,
-                batches,
+                productCategory,
                 surveyInput.avoidances(),
                 surveyInput.categoryScores(),
                 null  // 사진이 아예 없는 경로라 병합 가중치 자체가 의미 없다 — recommendation-server가 기본 처리
         );
 
         ProductRecommendResult recommendation = recommendationClient.recommend(request);
-        List<ProductRecommendationBatchResult> verifiedBatches = batches.stream()
-                .map(requestBatch -> findMatchingBatch(
-                        recommendation,
-                        requestBatch
-                ))
-                .map(this::removeUnavailableProducts)
-                .toList();
 
         return new ProductRecommendResult(
                 null,
                 recommendation.algorithm(),
-                verifiedBatches,
+                removeUnavailableProducts(recommendation.results()),
                 surveyInput.categoryScores()
         );
     }
@@ -369,12 +370,16 @@ public class ProductService {
         return value == null ? "" : value.trim();
     }
 
-    private List<String> recommendationCategories(String category) {
+    /**
+     * 클라이언트가 보낸 카테고리를 추천 서버가 아는 이름으로 정규화한다. 빈 값·{@code "all"}은
+     * 전 카테고리를 한 풀로 본다는 뜻이라 그대로 {@code "all"}로 넘긴다.
+     */
+    private String recommendationCategory(String category) {
         String normalized = normalize(category)
                 .toLowerCase()
                 .replace('_', ' ');
         if (normalized.isEmpty() || normalized.equals("all")) {
-            return RECOMMENDATION_CATEGORIES;
+            return "all";
         }
         if (!RECOMMENDATION_CATEGORIES.contains(normalized)) {
             throw new ProductException(
@@ -382,52 +387,22 @@ public class ProductService {
                     "지원하지 않는 추천 카테고리 category=" + category
             );
         }
-        return List.of(normalized);
-    }
-
-    private ProductRecommendationBatchResult findMatchingBatch(
-            ProductRecommendResult recommendation,
-            RecommendationBatchRequest requestBatch
-    ) {
-        if (recommendation == null || recommendation.batches() == null) {
-            throw unavailableRecommendationResponse(requestBatch);
-        }
-
-        return recommendation.batches().stream()
-                .filter(batch -> requestBatch.batchId().equals(batch.batchId()))
-                .filter(batch -> requestBatch.category().equals(batch.category()))
-                .findFirst()
-                .orElseThrow(() -> unavailableRecommendationResponse(requestBatch));
-    }
-
-    private ProductException unavailableRecommendationResponse(
-            RecommendationBatchRequest requestBatch
-    ) {
-        return new ProductException(
-                ProductException.Reason.RECOMMENDATION_UNAVAILABLE,
-                "추천 서버 배치 응답 불일치 category="
-                        + requestBatch.category()
-                        + ", batchId="
-                        + requestBatch.batchId()
-        );
+        return normalized;
     }
 
     /** Recommendation-server data can lag behind the catalog import; never expose dead detail links. */
-    private ProductRecommendationBatchResult removeUnavailableProducts(ProductRecommendationBatchResult batch) {
-        Set<String> ids = batch.results().stream()
+    private List<ProductScoreResult> removeUnavailableProducts(List<ProductScoreResult> results) {
+        Set<String> ids = results.stream()
                 .map(result -> result.productId())
                 .collect(java.util.stream.Collectors.toSet());
         if (ids.isEmpty()) {
-            return batch;
+            return results;
         }
         Set<String> availableIds = new HashSet<>(productCatalogRepository.findSummariesByIds(ids).stream()
                 .map(summary -> summary.id())
                 .toList());
-        return new ProductRecommendationBatchResult(
-                batch.category(), batch.batchId(),
-                batch.results().stream()
-                        .filter(result -> availableIds.contains(result.productId()))
-                        .toList()
-        );
+        return results.stream()
+                .filter(result -> availableIds.contains(result.productId()))
+                .toList();
     }
 }

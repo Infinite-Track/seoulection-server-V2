@@ -7,7 +7,7 @@ import com.seoulection.product.application.ProductCatalogCursorCodec;
 import com.seoulection.product.application.dto.ProductCatalogSliceResult;
 import com.seoulection.product.application.dto.ProductDetailResult;
 import com.seoulection.product.application.dto.ProductRecommendResult;
-import com.seoulection.product.application.dto.ProductRecommendationBatchResult;
+import com.seoulection.product.application.dto.ProductScoreResult;
 import com.seoulection.product.application.dto.RecommendationRequest;
 import com.seoulection.product.domain.entity.ProductCatalog;
 import com.seoulection.product.domain.entity.ProductCatalogSummary;
@@ -22,6 +22,7 @@ import com.seoulection.product.infrastructure.persistence.jpa.ProductReviewJpaRe
 import com.seoulection.product.infrastructure.persistence.jpa.YoutuberReviewJpaRepository;
 import com.seoulection.product.domain.repository.ProductInciAnalysisRepository;
 import com.seoulection.recommendation.application.RecommendationHistoryService;
+import com.seoulection.recommendation.domain.entity.RecommendationItem;
 import com.seoulection.skin.domain.entity.PhotoQualityPolicy;
 import com.seoulection.skin.domain.entity.SkinReport;
 import com.seoulection.skin.domain.repository.PhotoQualityPolicyRepository;
@@ -45,7 +46,6 @@ import java.time.Duration;
 import java.time.Instant;
 import java.util.List;
 import java.util.Optional;
-import java.util.UUID;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
@@ -100,6 +100,23 @@ class ProductServiceTest {
 
     @InjectMocks
     ProductService productService;
+
+    private static ProductScoreResult scored(String productId, String category) {
+        return new ProductScoreResult(
+                productId, productId + " name", "P.CALM", category, "treatments", "https://image",
+                0.9, 0.8, 1.0, 0.7, 0.6, 0.5, 0.1,
+                false, List.of(), List.of("water"), List.of(), null
+        );
+    }
+
+    private static RecommendationItem persisted(Long id, String productId, int rank) {
+        return new RecommendationItem(
+                id, 7L, 11L, "v1", Instant.parse("2026-07-17T00:00:00Z"),
+                productId, rank, "P.CALM", "Serum",
+                new BigDecimal("0.900"), new BigDecimal("0.100"),
+                List.of("water"), java.util.Map.of()
+        );
+    }
 
     @Test
     @DisplayName("상품 기본 목록과 검색 조건을 페이지 단위로 조회한다")
@@ -160,7 +177,7 @@ class ProductServiceTest {
     }
 
     @Test
-    @DisplayName("API 서버가 만든 배치 ID를 추천 요청과 사용자 이력에 동일하게 사용한다")
+    @DisplayName("추천 요청은 상품 분류 하나로 나가고, 결과는 평면 목록으로 유저 이력에 저장된다")
     void recommend_recordsHistory() {
         SkinReport skinReport = new SkinReport(
                 11L, 7L, "raw-id", "중성", "normal",
@@ -173,20 +190,8 @@ class ProductServiceTest {
                 List.of(new CategoryScore("water_score", "수분", 0.5))
         ));
         given(photoQualityPolicyRepository.find()).willReturn(new PhotoQualityPolicy(0.7));
-        given(recommendationClient.recommend(any())).willAnswer(invocation -> {
-            RecommendationRequest request = invocation.getArgument(0);
-            return new ProductRecommendResult(
-                    7L,
-                    "v1",
-                    request.batches().stream()
-                            .map(batch -> new ProductRecommendationBatchResult(
-                                    batch.category(),
-                                    batch.batchId(),
-                                    List.of()
-                            ))
-                            .toList()
-            );
-        });
+        given(recommendationClient.recommend(any()))
+                .willReturn(new ProductRecommendResult(7L, "v1", List.of()));
 
         ProductRecommendResult result = productService.recommend(
                 7L, 11L, 5, "v1", "treatments"
@@ -195,13 +200,10 @@ class ProductServiceTest {
         ArgumentCaptor<RecommendationRequest> requestCaptor =
                 ArgumentCaptor.forClass(RecommendationRequest.class);
         then(recommendationClient).should().recommend(requestCaptor.capture());
-        UUID batchId = requestCaptor.getValue().batches().get(0).batchId();
 
-        assertThat(batchId).isNotNull();
         assertThat(requestCaptor.getValue().algorithm()).isEqualTo("v1");
-        assertThat(requestCaptor.getValue().batches())
-                .extracting(batch -> batch.category())
-                .containsExactly("treatments");
+        assertThat(requestCaptor.getValue().productCategory()).isEqualTo("treatments");
+        assertThat(requestCaptor.getValue().limit()).isEqualTo(5);
         assertThat(requestCaptor.getValue().avoidances()).containsExactly("PREGNANT");
         assertThat(requestCaptor.getValue().categories())
                 .extracting(CategoryScore::key)
@@ -210,16 +212,121 @@ class ProductServiceTest {
                 .extracting(CategoryScore::key)
                 .containsExactly("water_score");
         assertThat(requestCaptor.getValue().photoWeight()).isEqualTo(0.7);
-        assertThat(result.batches()).hasSize(1);
-        assertThat(result.batches().get(0).batchId()).isEqualTo(batchId);
+        assertThat(result.results()).isEmpty();
         assertThat(result.userId()).isEqualTo(7L);
-        then(recommendationHistoryService).should().record(
-                batchId,
-                7L,
-                11L,
-                "v1",
-                List.of()
+        then(recommendationHistoryService).should().record(7L, 11L, "v1", List.of());
+    }
+
+    @Test
+    @DisplayName("저장된 추천 row의 id를 각 상품 결과에 붙여 내려준다 (상세 조회 키)")
+    void recommend_attachesPersistedItemIdsToResults() {
+        SkinReport skinReport = new SkinReport(
+                11L, 7L, "raw-id", "중성", "normal",
+                List.of(), List.of(), Instant.parse("2026-07-17T00:00:00Z"), null
         );
+        given(skinReportRepository.findById(11L)).willReturn(Optional.of(skinReport));
+        given(surveyFeatureResolver.resolve(7L))
+                .willReturn(SurveyDerivedInput.of(List.of(), List.of()));
+        given(photoQualityPolicyRepository.find()).willReturn(new PhotoQualityPolicy(1.0));
+        List<ProductScoreResult> engineResults = List.of(
+                scored("product-1", "Serum"),
+                scored("product-2", "Toner")
+        );
+        given(recommendationClient.recommend(any()))
+                .willReturn(new ProductRecommendResult(7L, "v1", engineResults));
+        given(productCatalogRepository.findSummariesByIds(any())).willReturn(List.of(
+                new ProductCatalogSummary("product-1", "n1", "Serum", "P.CALM", null, 0L, BigDecimal.ZERO, null),
+                new ProductCatalogSummary("product-2", "n2", "Toner", "P.CALM", null, 0L, BigDecimal.ZERO, null)
+        ));
+        given(recommendationHistoryService.record(any(), any(), any(), any())).willReturn(List.of(
+                persisted(100L, "product-1", 1),
+                persisted(101L, "product-2", 2)
+        ));
+
+        ProductRecommendResult result = productService.recommend(7L, 11L, 10, "v1", "all");
+
+        assertThat(result.results())
+                .extracting(ProductScoreResult::productId, ProductScoreResult::itemId)
+                .containsExactly(
+                        org.assertj.core.groups.Tuple.tuple("product-1", 100L),
+                        org.assertj.core.groups.Tuple.tuple("product-2", 101L)
+                );
+    }
+
+    @Test
+    @DisplayName("all 요청이어도 이력 저장은 한 번만 부른다 — rank가 1..N으로 이어져야 하므로")
+    void recommend_all_recordsOnce() {
+        SkinReport skinReport = new SkinReport(
+                11L, 7L, "raw-id", "중성", "normal",
+                List.of(), List.of(), Instant.parse("2026-07-17T00:00:00Z"), null
+        );
+        given(skinReportRepository.findById(11L)).willReturn(Optional.of(skinReport));
+        given(surveyFeatureResolver.resolve(7L))
+                .willReturn(SurveyDerivedInput.of(List.of(), List.of()));
+        given(photoQualityPolicyRepository.find()).willReturn(new PhotoQualityPolicy(1.0));
+        given(recommendationClient.recommend(any()))
+                .willReturn(new ProductRecommendResult(7L, "v2", List.of()));
+
+        productService.recommend(7L, 11L, 10, null, "all");
+
+        ArgumentCaptor<RecommendationRequest> requestCaptor =
+                ArgumentCaptor.forClass(RecommendationRequest.class);
+        then(recommendationClient).should().recommend(requestCaptor.capture());
+        assertThat(requestCaptor.getValue().productCategory()).isEqualTo("all");
+        assertThat(requestCaptor.getValue().limit()).isEqualTo(10);
+        then(recommendationHistoryService).should(org.mockito.Mockito.times(1))
+                .record(any(), any(), any(), any());
+    }
+
+    @Test
+    @DisplayName("결과가 0개면 빈 목록을 그대로 내려준다 (존재하지 않는 id가 나갈 방법이 없다)")
+    void recommend_withEmptyResults_returnsEmptyResultsWithoutPhantomId() {
+        SkinReport skinReport = new SkinReport(
+                11L, 7L, "raw-id", "중성", "normal",
+                List.of(), List.of(), Instant.parse("2026-07-17T00:00:00Z"), null
+        );
+        given(skinReportRepository.findById(11L)).willReturn(Optional.of(skinReport));
+        given(surveyFeatureResolver.resolve(7L))
+                .willReturn(SurveyDerivedInput.of(List.of(), List.of()));
+        given(photoQualityPolicyRepository.find()).willReturn(new PhotoQualityPolicy(1.0));
+        given(recommendationClient.recommend(any()))
+                .willReturn(new ProductRecommendResult(7L, "v1", List.of()));
+        given(recommendationHistoryService.record(7L, 11L, "v1", List.of()))
+                .willReturn(List.of());
+
+        ProductRecommendResult result = productService.recommend(
+                7L, 11L, 5, "v1", "face masks"
+        );
+
+        assertThat(result.results()).isEmpty();
+    }
+
+    @Test
+    @DisplayName("카탈로그에 없는 상품은 응답에서 걸러낸다 (죽은 상세 링크를 만들지 않는다)")
+    void recommend_dropsProductsMissingFromCatalog() {
+        SkinReport skinReport = new SkinReport(
+                11L, 7L, "raw-id", "중성", "normal",
+                List.of(), List.of(), Instant.parse("2026-07-17T00:00:00Z"), null
+        );
+        given(skinReportRepository.findById(11L)).willReturn(Optional.of(skinReport));
+        given(surveyFeatureResolver.resolve(7L))
+                .willReturn(SurveyDerivedInput.of(List.of(), List.of()));
+        given(photoQualityPolicyRepository.find()).willReturn(new PhotoQualityPolicy(1.0));
+        given(recommendationClient.recommend(any())).willReturn(new ProductRecommendResult(
+                7L, "v1", List.of(scored("alive", "Serum"), scored("stale", "Toner"))
+        ));
+        // 카탈로그에는 alive만 남아 있다.
+        given(productCatalogRepository.findSummariesByIds(any())).willReturn(List.of(
+                new ProductCatalogSummary("alive", "n", "Serum", "P.CALM", null, 0L, BigDecimal.ZERO, null)
+        ));
+        given(recommendationHistoryService.record(any(), any(), any(), any()))
+                .willReturn(List.of(persisted(100L, "alive", 1)));
+
+        ProductRecommendResult result = productService.recommend(7L, 11L, 10, "v1", "all");
+
+        assertThat(result.results())
+                .extracting(ProductScoreResult::productId)
+                .containsExactly("alive");
     }
 
     @Test
@@ -233,20 +340,8 @@ class ProductServiceTest {
         given(skinReportRepository.findById(11L)).willReturn(Optional.of(skinReport));
         given(surveyFeatureResolver.resolve(7L))
                 .willReturn(SurveyDerivedInput.of(List.of(), List.of()));
-        given(recommendationClient.recommend(any())).willAnswer(invocation -> {
-            RecommendationRequest request = invocation.getArgument(0);
-            return new ProductRecommendResult(
-                    7L,
-                    "v1",
-                    request.batches().stream()
-                            .map(batch -> new ProductRecommendationBatchResult(
-                                    batch.category(),
-                                    batch.batchId(),
-                                    List.of()
-                            ))
-                            .toList()
-            );
-        });
+        given(recommendationClient.recommend(any()))
+                .willReturn(new ProductRecommendResult(7L, "v1", List.of()));
 
         productService.recommend(7L, 11L, 5, "v1", "treatments");
 
@@ -273,20 +368,8 @@ class ProductServiceTest {
                 List.of(new CategoryScore("water_score", "수분", 0.1))
         ));
         given(photoQualityPolicyRepository.find()).willReturn(new PhotoQualityPolicy(1.0));
-        given(recommendationClient.recommend(any())).willAnswer(invocation -> {
-            RecommendationRequest request = invocation.getArgument(0);
-            return new ProductRecommendResult(
-                    7L,
-                    "v1",
-                    request.batches().stream()
-                            .map(batch -> new ProductRecommendationBatchResult(
-                                    batch.category(),
-                                    batch.batchId(),
-                                    List.of()
-                            ))
-                            .toList()
-            );
-        });
+        given(recommendationClient.recommend(any()))
+                .willReturn(new ProductRecommendResult(7L, "v1", List.of()));
 
         productService.recommend(7L, 11L, 5, "v1", "treatments");
 
@@ -303,56 +386,20 @@ class ProductServiceTest {
     }
 
     @Test
-    @DisplayName("최초 all 요청은 여섯 카테고리마다 서로 다른 배치 ID를 만든다")
-    void recommend_allCreatesBatchPerCategory() {
+    @DisplayName("지원하지 않는 카테고리는 추천 서버를 부르기 전에 막는다")
+    void recommend_rejectsUnsupportedCategory() {
         SkinReport skinReport = new SkinReport(
                 11L, 7L, "raw-id", "중성", "normal",
                 List.of(), List.of(), Instant.parse("2026-07-17T00:00:00Z"), null
         );
         given(skinReportRepository.findById(11L)).willReturn(Optional.of(skinReport));
-        given(surveyFeatureResolver.resolve(7L))
-                .willReturn(SurveyDerivedInput.of(List.of(), List.of()));
-        given(photoQualityPolicyRepository.find()).willReturn(new PhotoQualityPolicy(1.0));
-        given(recommendationClient.recommend(any())).willAnswer(invocation -> {
-            RecommendationRequest request = invocation.getArgument(0);
-            return new ProductRecommendResult(
-                    7L,
-                    "v2",
-                    request.batches().stream()
-                            .map(batch -> new ProductRecommendationBatchResult(
-                                    batch.category(),
-                                    batch.batchId(),
-                                    List.of()
-                            ))
-                            .toList()
-            );
-        });
 
-        ProductRecommendResult result = productService.recommend(
-                7L, 11L, 5, null, "all"
-        );
+        assertThatThrownBy(() -> productService.recommend(7L, 11L, 5, "v1", "perfumes"))
+                .isInstanceOf(ProductException.class)
+                .extracting(error -> ((ProductException) error).reason())
+                .isEqualTo(ProductException.Reason.INVALID_PRODUCT_QUERY);
 
-        ArgumentCaptor<RecommendationRequest> requestCaptor =
-                ArgumentCaptor.forClass(RecommendationRequest.class);
-        then(recommendationClient).should().recommend(requestCaptor.capture());
-
-        assertThat(requestCaptor.getValue().batches())
-                .extracting(batch -> batch.category())
-                .containsExactly(
-                        "treatments",
-                        "cleansers",
-                        "toners",
-                        "moisturizers",
-                        "sunscreens",
-                        "face masks"
-                );
-        assertThat(requestCaptor.getValue().batches())
-                .extracting(batch -> batch.batchId())
-                .doesNotHaveDuplicates();
-        assertThat(result.batches()).hasSize(6);
-        then(recommendationHistoryService).should(
-                org.mockito.Mockito.times(6)
-        ).record(any(), any(), any(), any(), any());
+        then(recommendationClient).shouldHaveNoInteractions();
     }
 
     @Test
@@ -413,20 +460,8 @@ class ProductServiceTest {
                         "dry"
                 )
         );
-        given(recommendationClient.recommend(any())).willAnswer(invocation -> {
-            RecommendationRequest request = invocation.getArgument(0);
-            return new ProductRecommendResult(
-                    null,
-                    "v2.1",
-                    request.batches().stream()
-                            .map(batch -> new ProductRecommendationBatchResult(
-                                    batch.category(),
-                                    batch.batchId(),
-                                    List.of()
-                            ))
-                            .toList()
-            );
-        });
+        given(recommendationClient.recommend(any()))
+                .willReturn(new ProductRecommendResult(null, "v2.1", List.of()));
 
         ProductRecommendResult result = productService.recommendForGuestSurvey(
                 "127.0.0.1",
@@ -444,6 +479,7 @@ class ProductServiceTest {
         assertThat(requestCaptor.getValue().userId()).isNull();
         assertThat(requestCaptor.getValue().skinReportId()).isNull();
         assertThat(requestCaptor.getValue().skinTypeCode()).isEqualTo("dry");
+        assertThat(requestCaptor.getValue().productCategory()).isEqualTo("treatments");
         assertThat(requestCaptor.getValue().categories()).isEmpty();
         assertThat(requestCaptor.getValue().avoidances()).containsExactly("PREGNANT");
         assertThat(requestCaptor.getValue().surveyCategories())

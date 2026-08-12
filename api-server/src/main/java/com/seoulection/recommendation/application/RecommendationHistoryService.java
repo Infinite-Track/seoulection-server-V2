@@ -1,11 +1,10 @@
 package com.seoulection.recommendation.application;
 
 import com.seoulection.product.application.dto.ProductScoreResult;
-import com.seoulection.recommendation.application.dto.RecommendationHistoryBatchResult;
+import com.seoulection.recommendation.application.dto.RecommendationHistoryItemResult;
 import com.seoulection.recommendation.application.dto.RecommendationHistoryPageResult;
-import com.seoulection.recommendation.domain.entity.RecommendationBatch;
-import com.seoulection.recommendation.domain.entity.RecommendationBatchEntry;
 import com.seoulection.recommendation.domain.entity.RecommendationItem;
+import com.seoulection.recommendation.domain.entity.RecommendationItemEntry;
 import com.seoulection.recommendation.domain.exception.RecommendationHistoryException;
 import com.seoulection.recommendation.domain.repository.RecommendationHistoryRepository;
 import com.seoulection.recommendation.domain.vo.RecommendationHistoryCursor;
@@ -17,11 +16,8 @@ import java.math.BigDecimal;
 import java.math.RoundingMode;
 import java.time.Instant;
 import java.util.ArrayList;
-import java.util.LinkedHashMap;
 import java.util.List;
-import java.util.Map;
 import java.util.Optional;
-import java.util.UUID;
 
 @Service
 @Transactional(readOnly = true)
@@ -44,23 +40,20 @@ public class RecommendationHistoryService {
         this.algorithmVersion = algorithmVersion;
     }
 
+    /**
+     * 지금 막 계산된 추천 결과를 유저에게 추천된 개별 상품 row로 저장한다. 배치 껍데기를 먼저
+     * 만들어두지 않으므로, 상품이 0개면 그냥 아무 row도 생기지 않는다 — 존재하지 않는 id를
+     * 클라이언트에 내려줄 방법 자체가 없다.
+     */
     @Transactional
-    public void record(
-            UUID batchId,
+    public List<RecommendationItem> record(
             Long userId,
             Long skinReportId,
             String algorithm,
             List<ProductScoreResult> productResults
     ) {
         Instant recommendedAt = Instant.now();
-
-        RecommendationBatch batch = new RecommendationBatch(
-                batchId,
-                userId,
-                skinReportId,
-                Optional.ofNullable(algorithm).orElse(algorithmVersion),
-                recommendedAt
-        );
+        String resolvedAlgorithm = Optional.ofNullable(algorithm).orElse(algorithmVersion);
 
         List<RecommendationItem> items = new ArrayList<>();
         List<ProductScoreResult> results = productResults == null ? List.of() : productResults;
@@ -68,12 +61,16 @@ public class RecommendationHistoryService {
             if (product.productId() == null || product.productId().isBlank()) {
                 continue;
             }
-            items.add(toItem(batchId, items.size() + 1, product));
+            items.add(toItem(
+                    userId, skinReportId, resolvedAlgorithm, recommendedAt,
+                    items.size() + 1, product
+            ));
         }
 
-        if (!items.isEmpty()) {
-            repository.save(batch, items);
+        if (items.isEmpty()) {
+            return List.of();
         }
+        return repository.save(items);
     }
 
     public RecommendationHistoryPageResult getHistory(
@@ -90,28 +87,28 @@ public class RecommendationHistoryService {
         }
 
         RecommendationHistoryCursor cursor = cursorCodec.decode(encodedCursor);
-        List<RecommendationBatchEntry> fetched = repository.findBatchesByUserId(
+        List<RecommendationItemEntry> fetched = repository.findItemsByUserId(
                 userId,
                 cursor,
                 size + 1
         );
 
         boolean hasNext = fetched.size() > size;
-        List<RecommendationBatchEntry> pageEntries = hasNext
+        List<RecommendationItemEntry> pageEntries = hasNext
                 ? new ArrayList<>(fetched.subList(0, size))
                 : fetched;
 
         String nextCursor = null;
         if (hasNext && !pageEntries.isEmpty()) {
-            RecommendationBatch last = pageEntries.get(pageEntries.size() - 1).batch();
+            RecommendationItem last = pageEntries.get(pageEntries.size() - 1).item();
             nextCursor = cursorCodec.encode(
-                    new RecommendationHistoryCursor(last.recommendedAt(), last.batchId())
+                    new RecommendationHistoryCursor(last.recommendedAt(), last.id())
             );
         }
 
         return new RecommendationHistoryPageResult(
                 pageEntries.stream()
-                        .map(RecommendationHistoryBatchResult::from)
+                        .map(RecommendationHistoryItemResult::from)
                         .toList(),
                 nextCursor,
                 hasNext
@@ -119,13 +116,19 @@ public class RecommendationHistoryService {
     }
 
     private RecommendationItem toItem(
-            UUID batchId,
+            Long userId,
+            Long skinReportId,
+            String algorithmVersion,
+            Instant recommendedAt,
             int rank,
             ProductScoreResult product
     ) {
         return new RecommendationItem(
                 null,
-                batchId,
+                userId,
+                skinReportId,
+                algorithmVersion,
+                recommendedAt,
                 product.productId(),
                 rank,
                 product.brand(),
@@ -137,8 +140,8 @@ public class RecommendationHistoryService {
         );
     }
 
-    private Map<String, Object> scoreDetail(ProductScoreResult product) {
-        Map<String, Object> detail = new LinkedHashMap<>();
+    private java.util.Map<String, Object> scoreDetail(ProductScoreResult product) {
+        java.util.Map<String, Object> detail = new java.util.LinkedHashMap<>();
         detail.put("match_score", product.matchScore());
         detail.put("dot_product", product.dotProduct());
         detail.put("cosine_similarity", product.cosineSimilarity());

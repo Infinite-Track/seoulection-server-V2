@@ -13,7 +13,6 @@ from app.services.recommendation_service import (
     PRODUCT_CATEGORY_KEYWORDS,
     RecommendationService,
     normalize_category,
-    product_category,
 )
 
 
@@ -22,18 +21,10 @@ router = APIRouter(prefix="/recommendations", tags=["recommendations"])
 
 @router.post("", response_model=RecommendResponse)
 def recommend(request: RecommendRequest):
-    if not request.batches:
-        raise HTTPException(status_code=400, detail="추천 배치가 하나 이상 필요합니다.")
-
-    normalized_categories = [
-        normalize_category(batch.category)
-        for batch in request.batches
-    ]
-    if len(normalized_categories) != len(set(normalized_categories)):
-        raise HTTPException(status_code=400, detail="추천 카테고리가 중복되었습니다.")
-    if any(
-            category not in PRODUCT_CATEGORY_KEYWORDS
-            for category in normalized_categories
+    normalized_category = normalize_category(request.product_category)
+    if (
+            normalized_category != "all"
+            and normalized_category not in PRODUCT_CATEGORY_KEYWORDS
     ):
         raise HTTPException(status_code=400, detail="지원하지 않는 추천 카테고리입니다.")
 
@@ -58,11 +49,7 @@ def recommend(request: RecommendRequest):
                 categories=request.categories,
                 limit=request.limit,
                 match_algorithm=match_algorithm,
-                category=(
-                    request.batches[0].category
-                    if len(request.batches) == 1
-                    else "all"
-                ),
+                category=request.product_category,
                 avoidances=request.avoidances,
                 survey_categories=request.survey_categories,
                 photo_weight=request.photo_weight,
@@ -73,19 +60,5 @@ def recommend(request: RecommendRequest):
     return {
         "user_id": request.user_id,
         "algorithm": match_algorithm.version,
-        "batches": [
-            {
-                "category": batch.category,
-                "batch_id": batch.batch_id,
-                "results": [
-                    result
-                    for result in results
-                    if product_category(result) == normalized_category
-                ],
-            }
-            for batch, normalized_category in zip(
-                request.batches,
-                normalized_categories,
-            )
-        ],
+        "results": results,
     }

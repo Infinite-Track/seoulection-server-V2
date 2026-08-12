@@ -1,14 +1,17 @@
 package com.seoulection.recommendation.domain.entity;
 
 import java.math.BigDecimal;
+import java.time.Instant;
 import java.util.List;
 import java.util.Map;
-import java.util.UUID;
 
-/** 추천 배치 안의 개별 제품과 추천 당시 점수 스냅샷. */
+/** 한 유저에게 한 시점에 추천된 제품 하나와 그때의 점수 스냅샷. */
 public record RecommendationItem(
         Long id,
-        UUID batchId,
+        Long userId,
+        Long skinReportId,
+        String algorithmVersion,
+        Instant recommendedAt,
         String productId,
         int rank,
         String brandName,

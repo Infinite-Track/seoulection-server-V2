@@ -6,14 +6,14 @@ import com.seoulection.recommendation.application.dto.RecommendationHistoryPageR
 import java.util.List;
 
 public record RecommendationHistoryPageResponse(
-        List<RecommendationHistoryBatchResponse> batches,
+        List<RecommendationHistoryItemResponse> items,
         @JsonProperty("next_cursor") String nextCursor,
         @JsonProperty("has_next") boolean hasNext
 ) {
     public static RecommendationHistoryPageResponse from(RecommendationHistoryPageResult result) {
         return new RecommendationHistoryPageResponse(
-                result.batches().stream()
-                        .map(RecommendationHistoryBatchResponse::from)
+                result.items().stream()
+                        .map(RecommendationHistoryItemResponse::from)
                         .toList(),
                 result.nextCursor(),
                 result.hasNext()

@@ -18,7 +18,6 @@ import com.seoulection.product.infrastructure.persistence.jpa.ProductReviewJpaRe
 import com.seoulection.product.infrastructure.persistence.jpa.YoutuberReviewJpaRepository;
 import com.seoulection.product.presentation.dto.request.GuestProductDetailRequest;
 import com.seoulection.recommendation.application.dto.RecommendationProductDetailResult;
-import com.seoulection.recommendation.domain.entity.RecommendationBatch;
 import com.seoulection.recommendation.domain.entity.RecommendationItem;
 import com.seoulection.recommendation.domain.exception.RecommendationHistoryException;
 import com.seoulection.recommendation.domain.repository.RecommendationHistoryRepository;
@@ -36,7 +35,6 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
-import java.util.UUID;
 import java.util.function.Function;
 import java.util.stream.Collectors;
 
@@ -99,18 +97,14 @@ public class RecommendationProductDetailService {
 
     public RecommendationProductDetailResult getDetail(
             Long userId,
-            UUID batchId,
-            String productId
+            Long itemId
     ) {
-        RecommendationBatch batch = recommendationRepository
-                .findOwnedBatch(batchId, userId)
-                .orElseThrow(() -> recommendationNotFound(batchId, productId));
         RecommendationItem item = recommendationRepository
-                .findOwnedItem(batchId, userId, productId)
-                .orElseThrow(() -> recommendationNotFound(batchId, productId));
-        SkinReport skinReport = skinReportRepository.findById(batch.skinReportId())
+                .findOwnedItem(itemId, userId)
+                .orElseThrow(() -> recommendationNotFound(itemId));
+        SkinReport skinReport = skinReportRepository.findById(item.skinReportId())
                 .filter(report -> report.userId().equals(userId))
-                .orElseThrow(() -> recommendationNotFound(batchId, productId));
+                .orElseThrow(() -> recommendationNotFound(itemId));
         Map<String, Double> skinScores = skinReport.categories().stream()
                 .collect(Collectors.toMap(
                         CategoryScore::key,
@@ -119,7 +113,7 @@ public class RecommendationProductDetailService {
                         LinkedHashMap::new
                 ));
 
-        ProductAndAnalysis loaded = loadProductAndAnalysis(productId);
+        ProductAndAnalysis loaded = loadProductAndAnalysis(item.productId());
         Map<String, FeatureContributionSnapshot> contributions =
                 extractContributions(item.scoreDetail());
         List<RecommendationProductDetailResult.FeatureReason> topFeatures = buildTopFeatures(
@@ -127,13 +121,13 @@ public class RecommendationProductDetailService {
         );
 
         return assembleResult(
-                batchId, loaded.product(), loaded.analysis(), topFeatures, item.finalScore(), item.riskScore()
+                itemId, loaded.product(), loaded.analysis(), topFeatures, item.finalScore(), item.riskScore()
         );
     }
 
     /**
      * 공개 엔드포인트 — 비회원 큐레이션 상세. 비회원 추천은 배치를 저장하지 않으므로(recommendForGuestSurvey
-     * 참고), 회원처럼 batchId로 저장된 매칭 정보를 조회할 수 없다. 대신 guest-recommend 응답에서 클라이언트가
+     * 참고), 회원처럼 itemId로 저장된 매칭 정보를 조회할 수 없다. 대신 guest-recommend 응답에서 클라이언트가
      * 이미 받은 매칭 정보(matched_features/feature_contributions/survey_categories)를 이번 요청에 그대로
      * 실어 보내면, 그 값만으로 동일한 "왜 이 제품인지" 비교를 계산한다 — 서버는 아무것도 조회·저장하지 않는다
      * (상품/성분처럼 회원과 공통인 공개 데이터는 제외).
@@ -219,7 +213,7 @@ public class RecommendationProductDetailService {
     }
 
     private RecommendationProductDetailResult assembleResult(
-            UUID batchId,
+            Long itemId,
             ProductCatalog product,
             ProductInciAnalysis analysis,
             List<RecommendationProductDetailResult.FeatureReason> topFeatures,
@@ -250,7 +244,7 @@ public class RecommendationProductDetailService {
         );
 
         return new RecommendationProductDetailResult(
-                batchId,
+                itemId,
                 product.id(),
                 product.name(),
                 product.brand(),
@@ -371,16 +365,10 @@ public class RecommendationProductDetailService {
                 .toList();
     }
 
-    private RecommendationHistoryException recommendationNotFound(
-            UUID batchId,
-            String productId
-    ) {
+    private RecommendationHistoryException recommendationNotFound(Long itemId) {
         return new RecommendationHistoryException(
-                RecommendationHistoryException.Reason.RECOMMENDATION_BATCH_NOT_FOUND,
-                "추천 배치 또는 상품 없음 batchId="
-                        + batchId
-                        + ", productId="
-                        + productId
+                RecommendationHistoryException.Reason.RECOMMENDATION_ITEM_NOT_FOUND,
+                "추천 내역 없음 itemId=" + itemId
         );
     }
 

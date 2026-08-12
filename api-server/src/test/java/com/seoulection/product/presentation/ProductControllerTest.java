@@ -8,7 +8,7 @@ import com.seoulection.common.security.TokenVerifier;
 import com.seoulection.product.application.dto.ProductCatalogItemResult;
 import com.seoulection.product.application.dto.ProductCatalogSliceResult;
 import com.seoulection.product.application.dto.ProductRecommendResult;
-import com.seoulection.product.application.dto.ProductRecommendationBatchResult;
+import com.seoulection.product.application.dto.ProductScoreResult;
 import com.seoulection.product.application.service.ProductService;
 import com.seoulection.recommendation.application.RecommendationProductDetailService;
 import com.seoulection.survey.application.dto.command.SubmitSurveyCommand;
@@ -26,7 +26,6 @@ import org.springframework.test.web.servlet.MockMvc;
 
 import java.math.BigDecimal;
 import java.util.List;
-import java.util.UUID;
 
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.eq;
@@ -97,11 +96,13 @@ class ProductControllerTest {
     @Test
     @DisplayName("★ 비회원 설문 추천은 토큰 없이 호출할 수 있다 — 401이 나오면 공개 설정이 빠진 것이다")
     void guestRecommend_isPublic() throws Exception {
-        UUID batchId = UUID.randomUUID();
         given(productService.recommendForGuestSurvey(
                 any(), any(), any(), any(), any(), any()
         )).willReturn(new ProductRecommendResult(
-                null, "v2.1", List.of(new ProductRecommendationBatchResult("treatments", batchId, List.of()))
+                null, "v2.1", List.of(new ProductScoreResult(
+                        "product-1", "Calming Serum", "P.CALM", "Serum", "treatments", "https://image",
+                        0.9, 0.8, 1.0, 0.7, 0.6, 0.5, 0.1,
+                        false, List.of(), List.of("water"), List.of(), null))
         ));
 
         mockMvc.perform(post("/api/v1/products/guest-recommend")
@@ -113,7 +114,8 @@ class ProductControllerTest {
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.user_id").doesNotExist())
                 .andExpect(jsonPath("$.algorithm").value("v2.1"))
-                .andExpect(jsonPath("$.batches[0].category").value("treatments"));
+                .andExpect(jsonPath("$.results[0].product_id").value("product-1"))
+                .andExpect(jsonPath("$.results[0].category").value("Serum"));
     }
 
     @Test

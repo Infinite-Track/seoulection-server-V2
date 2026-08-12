@@ -1,29 +1,42 @@
 package com.seoulection.recommendation.infrastructure.persistence.jpa;
 
+import org.springframework.data.domain.Pageable;
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
 
-import java.util.Collection;
+import java.time.Instant;
 import java.util.List;
 import java.util.Optional;
-import java.util.UUID;
 
 interface RecommendationItemJpaRepository
         extends JpaRepository<RecommendationItemJpaEntity, Long> {
 
+    Optional<RecommendationItemJpaEntity> findByIdAndUserId(Long id, Long userId);
+
     @Query("""
             select i
             from RecommendationItemJpaEntity i
-            where i.batchId in :batchIds
-            order by i.batchId, i.rank
+            where i.userId = :userId
+            order by i.recommendedAt desc, i.id desc
             """)
-    List<RecommendationItemJpaEntity> findAllByBatchIds(
-            @Param("batchIds") Collection<UUID> batchIds
+    List<RecommendationItemJpaEntity> findFirstPage(
+            @Param("userId") Long userId,
+            Pageable pageable
     );
 
-    Optional<RecommendationItemJpaEntity> findByBatchIdAndProductId(
-            UUID batchId,
-            String productId
+    @Query("""
+            select i
+            from RecommendationItemJpaEntity i
+            where i.userId = :userId
+              and (i.recommendedAt < :recommendedAt
+                   or (i.recommendedAt = :recommendedAt and i.id < :itemId))
+            order by i.recommendedAt desc, i.id desc
+            """)
+    List<RecommendationItemJpaEntity> findNextPage(
+            @Param("userId") Long userId,
+            @Param("recommendedAt") Instant recommendedAt,
+            @Param("itemId") Long itemId,
+            Pageable pageable
     );
 }

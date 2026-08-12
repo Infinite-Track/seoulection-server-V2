@@ -8,13 +8,12 @@ import java.nio.charset.StandardCharsets;
 import java.time.Instant;
 import java.time.format.DateTimeParseException;
 import java.util.Base64;
-import java.util.UUID;
 
 @Component
 public class RecommendationHistoryCursorCodec {
 
     public String encode(RecommendationHistoryCursor cursor) {
-        String raw = cursor.recommendedAt() + "|" + cursor.batchId();
+        String raw = cursor.recommendedAt() + "|" + cursor.itemId();
         return Base64.getUrlEncoder()
                 .withoutPadding()
                 .encodeToString(raw.getBytes(StandardCharsets.UTF_8));
@@ -36,8 +35,8 @@ public class RecommendationHistoryCursorCodec {
             }
 
             Instant recommendedAt = Instant.parse(raw.substring(0, delimiter));
-            UUID batchId = UUID.fromString(raw.substring(delimiter + 1));
-            return new RecommendationHistoryCursor(recommendedAt, batchId);
+            Long itemId = Long.parseLong(raw.substring(delimiter + 1));
+            return new RecommendationHistoryCursor(recommendedAt, itemId);
         } catch (IllegalArgumentException | DateTimeParseException e) {
             throw new RecommendationHistoryException(
                     RecommendationHistoryException.Reason.INVALID_CURSOR,

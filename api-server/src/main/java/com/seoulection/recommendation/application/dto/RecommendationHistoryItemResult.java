@@ -5,11 +5,15 @@ import com.seoulection.recommendation.domain.entity.RecommendationItem;
 import com.seoulection.recommendation.domain.entity.RecommendationItemEntry;
 
 import java.math.BigDecimal;
+import java.time.Instant;
 import java.util.List;
 import java.util.Map;
 
 public record RecommendationHistoryItemResult(
         Long recommendationItemId,
+        Long skinReportId,
+        String algorithmVersion,
+        Instant recommendedAt,
         String productId,
         int rank,
         String productName,
@@ -29,6 +33,9 @@ public record RecommendationHistoryItemResult(
 
         return new RecommendationHistoryItemResult(
                 item.id(),
+                item.skinReportId(),
+                item.algorithmVersion(),
+                item.recommendedAt(),
                 item.productId(),
                 item.rank(),
                 product == null ? null : product.name(),

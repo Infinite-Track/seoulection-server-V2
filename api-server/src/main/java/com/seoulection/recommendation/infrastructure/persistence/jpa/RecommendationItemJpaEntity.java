@@ -3,36 +3,27 @@ package com.seoulection.recommendation.infrastructure.persistence.jpa;
 import com.seoulection.recommendation.domain.entity.RecommendationItem;
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
-import jakarta.persistence.FetchType;
-import jakarta.persistence.ForeignKey;
 import jakarta.persistence.GeneratedValue;
 import jakarta.persistence.GenerationType;
 import jakarta.persistence.Id;
 import jakarta.persistence.Index;
-import jakarta.persistence.JoinColumn;
-import jakarta.persistence.ManyToOne;
 import jakarta.persistence.Table;
-import jakarta.persistence.UniqueConstraint;
 import lombok.AccessLevel;
 import lombok.NoArgsConstructor;
 import org.hibernate.annotations.JdbcTypeCode;
 import org.hibernate.type.SqlTypes;
 
 import java.math.BigDecimal;
+import java.time.Instant;
 import java.util.List;
 import java.util.Map;
-import java.util.UUID;
 
 @Entity
 @Table(
         name = "recommendation_item",
-        uniqueConstraints = @UniqueConstraint(
-                name = "uk_recommendation_item_batch_product",
-                columnNames = {"batch_id", "product_id"}
-        ),
         indexes = @Index(
-                name = "idx_recommendation_item_batch_rank",
-                columnList = "batch_id, rank"
+                name = "idx_recommendation_item_user_cursor",
+                columnList = "user_id, recommended_at, id"
         )
 )
 @NoArgsConstructor(access = AccessLevel.PROTECTED)
@@ -42,17 +33,17 @@ public class RecommendationItemJpaEntity {
     @GeneratedValue(strategy = GenerationType.IDENTITY)
     private Long id;
 
-    @Column(name = "batch_id", nullable = false)
-    private UUID batchId;
+    @Column(name = "user_id", nullable = false)
+    private Long userId;
 
-    @ManyToOne(fetch = FetchType.LAZY)
-    @JoinColumn(
-            name = "batch_id",
-            insertable = false,
-            updatable = false,
-            foreignKey = @ForeignKey(name = "fk_recommendation_item_batch")
-    )
-    private RecommendationBatchJpaEntity batch;
+    @Column(name = "skin_report_id", nullable = false)
+    private Long skinReportId;
+
+    @Column(name = "algorithm_version", nullable = false)
+    private String algorithmVersion;
+
+    @Column(name = "recommended_at", nullable = false, updatable = false)
+    private Instant recommendedAt;
 
     @Column(name = "product_id", nullable = false, length = 64)
     private String productId;
@@ -82,7 +73,10 @@ public class RecommendationItemJpaEntity {
 
     private RecommendationItemJpaEntity(RecommendationItem item) {
         this.id = item.id();
-        this.batchId = item.batchId();
+        this.userId = item.userId();
+        this.skinReportId = item.skinReportId();
+        this.algorithmVersion = item.algorithmVersion();
+        this.recommendedAt = item.recommendedAt();
         this.productId = item.productId();
         this.rank = item.rank();
         this.brandName = item.brandName();
@@ -100,7 +94,10 @@ public class RecommendationItemJpaEntity {
     RecommendationItem toDomain() {
         return new RecommendationItem(
                 id,
-                batchId,
+                userId,
+                skinReportId,
+                algorithmVersion,
+                recommendedAt,
                 productId,
                 rank,
                 brandName,

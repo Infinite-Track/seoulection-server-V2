@@ -10,7 +10,7 @@ public record ProductRecommendResponse(
         @JsonProperty("user_id")
         Long userId,
         String algorithm,
-        List<ProductRecommendationBatchResponse> batches,
+        List<ProductScoreResponse> results,
         @JsonProperty("survey_categories")
         List<CategoryScore> surveyCategories
 ) {
@@ -18,8 +18,8 @@ public record ProductRecommendResponse(
         return new ProductRecommendResponse(
                 result.userId(),
                 result.algorithm(),
-                result.batches().stream()
-                        .map(ProductRecommendationBatchResponse::from)
+                result.results().stream()
+                        .map(ProductScoreResponse::from)
                         .toList(),
                 result.surveyCategories()
         );

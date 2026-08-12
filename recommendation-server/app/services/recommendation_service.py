@@ -31,15 +31,6 @@ PRODUCT_CATEGORY_KEYWORDS = {
     "face_masks": ("mask", "patch"),
 }
 
-PRODUCT_CATEGORY_ORDER = (
-    "treatments",
-    "cleansers",
-    "toners",
-    "moisturizers",
-    "sunscreens",
-    "face_masks",
-)
-
 PRODUCT_CLASSIFICATION_ORDER = (
     "cleansers",
     "sunscreens",
@@ -67,6 +58,18 @@ def product_category(product: dict) -> str | None:
         ):
             return category
     return None
+
+
+def display_category(product: dict) -> str | None:
+    """화면 탭이 쓰는 카테고리 이름. 내부 키는 밑줄(face_masks)이지만 API 계약은 공백
+    표기(face masks)를 쓴다 — 요청의 product_category와 같은 형식으로 맞춘다.
+
+    ⚠️ ProductScore.category(카탈로그 원본 값: "Serum", "Ampoule"…)와는 다르다. 탭 분류는
+    상품명까지 훑는 키워드 매칭의 결과라 원본 카테고리만으로는 알 수 없다 — 그래서 서버가
+    계산해서 내려준다(프론트가 키워드 표를 복사하지 않게).
+    """
+    key = product_category(product)
+    return None if key is None else key.replace("_", " ")
 
 
 def matches_product_category(product: dict, category: str | None) -> bool:
@@ -171,6 +174,8 @@ class RecommendationService:
                 filter_reasons=filter_reasons,
                 match_algorithm=match_algorithm,
             )
+            # 응답이 평면 목록이라, 어느 탭에 속하는지는 각 항목이 들고 가야 한다.
+            scored["recommendation_category"] = display_category(product)
 
             scored_products.append(scored)
 
@@ -179,20 +184,12 @@ class RecommendationService:
             reverse=True,
         )
 
-        if normalize_category(category) == "all":
-            # 최초 all 요청의 limit은 전체 개수가 아니라 카테고리당 개수다.
-            # 프론트는 이 한 번의 응답을 여섯 탭으로 나누고, 이후 Retry부터
-            # 선택한 카테고리만 다시 요청한다.
-            results = []
-            for product_category_key in PRODUCT_CATEGORY_ORDER:
-                category_results = [
-                    product
-                    for product in scored_products
-                    if product_category(product) == product_category_key
-                ]
-                results.extend(category_results[:limit])
-        else:
-            results = scored_products[:limit]
+        # limit은 항상 이 요청 전체(카테고리 하나든 all이든)의 총 개수다. all 요청은
+        # 점수 상위 limit개를 카테고리 상관없이 그대로 뽑는다 — 그래서 카테고리별
+        # 결과 개수가 서로 다를 수 있다(어떤 카테고리는 0개일 수도 있다). 프론트는 이
+        # 응답을 category별로 나눠 탭에 채우고, 이후 Retry부터 선택한 카테고리만
+        # (그 카테고리 상품 풀 안에서) 다시 top-limit을 요청한다.
+        results = scored_products[:limit]
 
         if user_id is not None:
             self.recommendation_exclusion_repository.add(

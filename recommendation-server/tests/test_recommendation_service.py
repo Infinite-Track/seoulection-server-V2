@@ -156,10 +156,13 @@ class RecommendationServiceTest(unittest.TestCase):
         )
 
     @patch("app.services.recommendation_service.score_product")
-    def test_all_returns_limit_per_category(self, score_product):
+    def test_all_returns_global_top_limit_regardless_of_category(self, score_product):
         product_repository = MagicMock()
         exclusion_repository = MagicMock()
         product_repository.find_all.return_value = [
+            # treatment-low는 treatments 카테고리에서 유일한 저점 항목이지만, all은
+            # 카테고리별로 자리를 보장하지 않고 전체 점수 상위 limit개만 뽑는다 —
+            # 그래서 아래에서 limit=2일 때 제외돼야 한다.
             {
                 "product_id": "treatment-low",
                 "product_name": "Calming Serum",
@@ -195,13 +198,61 @@ class RecommendationServiceTest(unittest.TestCase):
             user_id=7,
             skin_type_code="dry",
             categories=[],
-            limit=1,
+            limit=2,
             category="all",
         )
 
         self.assertEqual(
             ["treatment-high", "toner-high"],
             [product["product_id"] for product in results],
+        )
+
+    @patch("app.services.recommendation_service.score_product")
+    def test_each_result_carries_the_tab_category_it_belongs_to(self, score_product):
+        # 응답이 평면 목록이라 프론트가 탭을 나누려면 항목마다 이 값이 있어야 한다.
+        # 카탈로그 원본 category("Ampoule")가 아니라 분류 결과("treatments")다.
+        product_repository = MagicMock()
+        exclusion_repository = MagicMock()
+        product_repository.find_all.return_value = [
+            {
+                "product_id": "ampoule-1",
+                "product_name": "Repair Ampoule",
+                "category": "Ampoule",
+                "score": 0.9,
+            },
+            {
+                "product_id": "mask-1",
+                "product_name": "Overnight Mask",
+                "category": "Mask",
+                "score": 0.8,
+            },
+        ]
+        exclusion_repository.find_product_ids.return_value = set()
+        score_product.side_effect = lambda **kwargs: {
+            "product_id": kwargs["product"]["product_id"],
+            "product_name": kwargs["product"]["product_name"],
+            "category": kwargs["product"]["category"],
+            "final_score": kwargs["product"]["score"],
+        }
+        service = RecommendationService(
+            product_repository=product_repository,
+            recommendation_exclusion_repository=exclusion_repository,
+        )
+
+        results = service.recommend(
+            user_id=7,
+            skin_type_code="dry",
+            categories=[],
+            limit=10,
+            category="all",
+        )
+
+        self.assertEqual(
+            [("ampoule-1", "treatments"), ("mask-1", "face masks")],
+            [
+                (product["product_id"], product["recommendation_category"])
+                for product in results
+            ],
         )
 
     @patch("app.services.recommendation_service.score_product")

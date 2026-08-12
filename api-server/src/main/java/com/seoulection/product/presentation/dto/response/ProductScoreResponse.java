@@ -13,6 +13,8 @@ public record ProductScoreResponse(
         String productName,
         String brand,
         String category,
+        @JsonProperty("recommendation_category")
+        String recommendationCategory,
         @JsonProperty("thumbnail_url")
         String thumbnailUrl,
         @JsonProperty("final_score")
@@ -35,7 +37,9 @@ public record ProductScoreResponse(
         @JsonProperty("matched_features")
         List<String> matchedFeatures,
         @JsonProperty("feature_contributions")
-        List<FeatureContributionResult> featureContributions
+        List<FeatureContributionResult> featureContributions,
+        @JsonProperty("recommendation_item_id")
+        Long itemId
 ) {
     public static ProductScoreResponse from(ProductScoreResult result) {
         return new ProductScoreResponse(
@@ -43,6 +47,7 @@ public record ProductScoreResponse(
                 result.productName(),
                 result.brand(),
                 result.category(),
+                result.recommendationCategory(),
                 result.thumbnailUrl(),
                 result.finalScore(),
                 result.matchScore(),
@@ -54,7 +59,8 @@ public record ProductScoreResponse(
                 result.filtered(),
                 result.filterReasons(),
                 result.matchedFeatures(),
-                result.featureContributions()
+                result.featureContributions(),
+                result.itemId()
         );
     }
 }

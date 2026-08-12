@@ -8,11 +8,10 @@ import com.seoulection.recommendation.application.dto.RecommendationProductDetai
 
 import java.math.BigDecimal;
 import java.util.List;
-import java.util.UUID;
 
 public record RecommendationProductDetailResponse(
-        @JsonProperty("batch_id")
-        UUID batchId,
+        @JsonProperty("item_id")
+        Long itemId,
         @JsonProperty("product_id")
         String productId,
         @JsonProperty("product_name")
@@ -47,7 +46,7 @@ public record RecommendationProductDetailResponse(
             RecommendationProductDetailResult result
     ) {
         return new RecommendationProductDetailResponse(
-                result.batchId(),
+                result.itemId(),
                 result.productId(),
                 result.productName(),
                 result.brand(),

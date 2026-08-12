@@ -5,10 +5,9 @@ import com.seoulection.product.application.dto.ProductReviewSummaryResult;
 import com.seoulection.product.application.dto.YoutuberReviewResult;
 import java.math.BigDecimal;
 import java.util.List;
-import java.util.UUID;
 
 public record RecommendationProductDetailResult(
-        UUID batchId,
+        Long itemId,
         String productId,
         String productName,
         String brand,

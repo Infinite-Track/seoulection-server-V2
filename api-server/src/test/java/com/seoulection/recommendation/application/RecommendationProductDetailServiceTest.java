@@ -13,7 +13,6 @@ import com.seoulection.product.infrastructure.persistence.jpa.ProductReviewJpaRe
 import com.seoulection.product.infrastructure.persistence.jpa.YoutuberReviewJpaRepository;
 import com.seoulection.product.presentation.dto.request.GuestProductDetailRequest;
 import com.seoulection.recommendation.application.dto.RecommendationProductDetailResult;
-import com.seoulection.recommendation.domain.entity.RecommendationBatch;
 import com.seoulection.recommendation.domain.entity.RecommendationItem;
 import com.seoulection.recommendation.domain.repository.RecommendationHistoryRepository;
 import com.seoulection.skin.domain.entity.SkinReport;
@@ -33,7 +32,6 @@ import java.time.Instant;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
-import java.util.UUID;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.ArgumentMatchers.any;
@@ -43,8 +41,7 @@ import static org.mockito.BDDMockito.then;
 @ExtendWith(MockitoExtension.class)
 class RecommendationProductDetailServiceTest {
 
-    private static final UUID BATCH_ID =
-            UUID.fromString("550e8400-e29b-41d4-a716-446655440000");
+    private static final Long ITEM_ID = 1L;
 
     @Mock
     RecommendationHistoryRepository recommendationRepository;
@@ -88,8 +85,11 @@ class RecommendationProductDetailServiceTest {
     @DisplayName("추천 기여 feature를 연결된 INCI 효능과 성분으로 조합한다")
     void getDetail() {
         RecommendationItem item = new RecommendationItem(
-                1L,
-                BATCH_ID,
+                ITEM_ID,
+                7L,
+                11L,
+                "v2",
+                Instant.parse("2026-07-19T07:30:00Z"),
                 "product-1",
                 1,
                 "brand",
@@ -146,13 +146,6 @@ class RecommendationProductDetailServiceTest {
                 1,
                 Instant.parse("2026-07-19T07:28:17.238Z")
         );
-        RecommendationBatch batch = new RecommendationBatch(
-                BATCH_ID,
-                7L,
-                11L,
-                "v2",
-                Instant.parse("2026-07-19T07:30:00Z")
-        );
         SkinReport skinReport = new SkinReport(
                 11L,
                 7L,
@@ -165,13 +158,8 @@ class RecommendationProductDetailServiceTest {
                 null
         );
 
-        given(recommendationRepository.findOwnedBatch(BATCH_ID, 7L))
-                .willReturn(Optional.of(batch));
-        given(recommendationRepository.findOwnedItem(
-                BATCH_ID,
-                7L,
-                "product-1"
-        )).willReturn(Optional.of(item));
+        given(recommendationRepository.findOwnedItem(ITEM_ID, 7L))
+                .willReturn(Optional.of(item));
         given(skinReportRepository.findById(11L))
                 .willReturn(Optional.of(skinReport));
         given(productCatalogRepository.findById(any()))
@@ -180,7 +168,7 @@ class RecommendationProductDetailServiceTest {
                 .willReturn(Optional.of(analysis));
 
         RecommendationProductDetailResult result =
-                service.getDetail(7L, BATCH_ID, "product-1");
+                service.getDetail(7L, ITEM_ID);
 
         assertThat(result.finalScore()).isEqualByComparingTo("0.920");
         assertThat(result.url()).isEqualTo("https://shop.example/product-1");
@@ -197,7 +185,7 @@ class RecommendationProductDetailServiceTest {
                 .containsExactly("Water", "Glycerin");
 
         then(recommendationRepository).should()
-                .findOwnedItem(BATCH_ID, 7L, "product-1");
+                .findOwnedItem(ITEM_ID, 7L);
         then(skinReportRepository).should().findById(11L);
     }
 

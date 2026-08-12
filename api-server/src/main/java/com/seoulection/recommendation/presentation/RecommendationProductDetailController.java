@@ -10,8 +10,6 @@ import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
 
-import java.util.UUID;
-
 @RestController
 @RequestMapping("/api/v1/recommendations")
 @RequiredArgsConstructor
@@ -19,14 +17,13 @@ public class RecommendationProductDetailController {
 
     private final RecommendationProductDetailService service;
 
-    @GetMapping("/{batchId}/products/{productId}")
+    @GetMapping("/items/{itemId}")
     public RecommendationProductDetailResponse getDetail(
             @AuthenticationPrincipal AuthenticatedUser user,
-            @PathVariable UUID batchId,
-            @PathVariable String productId
+            @PathVariable Long itemId
     ) {
         return RecommendationProductDetailResponse.from(
-                service.getDetail(user.userId(), batchId, productId)
+                service.getDetail(user.userId(), itemId)
         );
     }
 }

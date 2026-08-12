@@ -25,7 +25,6 @@ import org.springframework.test.web.servlet.MockMvc;
 import java.math.BigDecimal;
 import java.time.Instant;
 import java.util.List;
-import java.util.UUID;
 
 import static org.mockito.BDDMockito.given;
 import static org.mockito.BDDMockito.then;
@@ -40,8 +39,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 class RecommendationProductDetailControllerTest {
 
     private static final String VALID_TOKEN = "valid-access-token";
-    private static final UUID BATCH_ID =
-            UUID.fromString("550e8400-e29b-41d4-a716-446655440000");
+    private static final Long ITEM_ID = 1L;
 
     @Autowired
     MockMvc mockMvc;
@@ -67,7 +65,7 @@ class RecommendationProductDetailControllerTest {
     void getDetail() throws Exception {
         RecommendationProductDetailResult result =
                 new RecommendationProductDetailResult(
-                        BATCH_ID,
+                        ITEM_ID,
                         "product-1",
                         "calming cream",
                         "brand",
@@ -101,16 +99,15 @@ class RecommendationProductDetailControllerTest {
                         List.of(),
                         null
                 );
-        given(service.getDetail(7L, BATCH_ID, "product-1"))
+        given(service.getDetail(7L, ITEM_ID))
                 .willReturn(result);
 
         mockMvc.perform(get(
-                        "/api/v1/recommendations/{batchId}/products/{productId}",
-                        BATCH_ID,
-                        "product-1"
+                        "/api/v1/recommendations/items/{itemId}",
+                        ITEM_ID
                 ).header(HttpHeaders.AUTHORIZATION, "Bearer " + VALID_TOKEN))
                 .andExpect(status().isOk())
-                .andExpect(jsonPath("$.batch_id").value(BATCH_ID.toString()))
+                .andExpect(jsonPath("$.item_id").value(ITEM_ID))
                 .andExpect(jsonPath("$.final_score").value(0.92))
                 .andExpect(jsonPath("$.url").value("https://shop.example/product-1"))
                 .andExpect(jsonPath("$.domain").value("shop.example"))
@@ -126,16 +123,15 @@ class RecommendationProductDetailControllerTest {
                 .andExpect(jsonPath("$.ingredients.declared[1]")
                         .value("Glycerin"));
 
-        then(service).should().getDetail(7L, BATCH_ID, "product-1");
+        then(service).should().getDetail(7L, ITEM_ID);
     }
 
     @Test
     @DisplayName("추천 상품 상세는 인증이 필요하다")
     void getDetail_requiresAuthentication() throws Exception {
         mockMvc.perform(get(
-                        "/api/v1/recommendations/{batchId}/products/{productId}",
-                        BATCH_ID,
-                        "product-1"
+                        "/api/v1/recommendations/items/{itemId}",
+                        ITEM_ID
                 ))
                 .andExpect(status().isUnauthorized())
                 .andExpect(jsonPath("$.error.code").value("UNAUTHENTICATED"));
