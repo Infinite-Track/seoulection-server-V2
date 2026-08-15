@@ -92,6 +92,14 @@ class AnalyzeRateLimitIntegrationTest {
                                 {"email":"%s","password":"secret1234"}""".formatted(email)))
                 .andExpect(status().isOk())
                 .andReturn().getResponse().getContentAsString();
-        return JsonPath.read(body, "$.accessToken");
+        String token = JsonPath.read(body, "$.accessToken");
+        mockMvc.perform(post("/api/v1/users/me/consents")
+                        .header(HttpHeaders.AUTHORIZATION, "Bearer " + token)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {"items":["AGE_OVER_14","TERMS_OF_SERVICE","PRIVACY_COLLECTION_USE",
+                                  "SENSITIVE_INFORMATION_PROCESSING","AI_ANALYSIS_DISCLAIMER"]} """))
+                .andExpect(status().isOk());
+        return token;
     }
 }

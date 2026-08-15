@@ -11,13 +11,12 @@ import org.springframework.context.annotation.Import;
 import org.springframework.data.redis.core.StringRedisTemplate;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.MediaType;
-import org.springframework.mock.web.MockMultipartFile;
 import org.springframework.test.web.servlet.MockMvc;
 import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.ObjectMapper;
 
 import static org.assertj.core.api.Assertions.assertThat;
-import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.multipart;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
@@ -68,13 +67,13 @@ class LogoutFlowIntegrationTest {
     @DisplayName("★ 로그아웃하면 아직 만료 전인 액세스 토큰이 즉시 죽는다 (SC-006)")
     void logout_killsLiveAccessTokenImmediately() throws Exception {
         // 로그아웃 직전: 이 토큰은 30분 중 29분 넘게 남아 있고, 멀쩡히 통한다.
-        assertThat(analyzeStatus(accessToken)).isEqualTo(200);
+        assertThat(meStatus(accessToken)).isEqualTo(200);
 
         logout(accessToken, refreshToken).andExpect(status().isNoContent());
 
         // 로그아웃 직후: 남은 29분을 기다릴 필요 없이 즉시 거부되어야 한다.
         // 여기서 200이 나오면 블랙리스트를 도입한 유일한 이유가 사라진다.
-        assertThat(analyzeStatus(accessToken))
+        assertThat(meStatus(accessToken))
                 .as("로그아웃한 액세스 토큰은 남은 수명과 무관하게 즉시 무효여야 한다")
                 .isEqualTo(401);
     }
@@ -104,7 +103,7 @@ class LogoutFlowIntegrationTest {
 
         String newAccess = refreshed.get("accessToken").asString();
         assertThat(refreshed.get("refreshToken").asString()).isNotEqualTo(refreshToken);
-        assertThat(analyzeStatus(newAccess)).isEqualTo(200);
+        assertThat(meStatus(newAccess)).isEqualTo(200);
 
         // 한 번 쓴 리프레시는 다시 쓸 수 없다.
         mockMvc.perform(post("/api/v1/auth/refresh")
@@ -164,10 +163,8 @@ class LogoutFlowIntegrationTest {
                         {"refreshToken":"%s"}""".formatted(refresh)));
     }
 
-    private int analyzeStatus(String access) throws Exception {
-        MockMultipartFile selfie = new MockMultipartFile(
-                "image", "selfie.jpg", "image/jpeg", "fake-image-bytes".getBytes());
-        return mockMvc.perform(multipart("/api/v1/skin/analyze").file(selfie)
+    private int meStatus(String access) throws Exception {
+        return mockMvc.perform(get("/api/v1/users/me")
                         .header(HttpHeaders.AUTHORIZATION, "Bearer " + access))
                 .andReturn().getResponse().getStatus();
     }

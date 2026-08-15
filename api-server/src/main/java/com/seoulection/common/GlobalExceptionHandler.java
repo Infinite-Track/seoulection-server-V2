@@ -2,6 +2,7 @@ package com.seoulection.common;
 
 import com.seoulection.common.ratelimit.RateLimitExceededException;
 import com.seoulection.like.domain.exception.ProductLikeException;
+import com.seoulection.legal.application.ConsentRequiredException;
 import com.seoulection.product.domain.exception.ProductException;
 import com.seoulection.recommendation.domain.exception.RecommendationHistoryException;
 import com.seoulection.skin.domain.exception.SkinAnalysisException;
@@ -30,6 +31,14 @@ import org.springframework.web.multipart.support.MissingServletRequestPartExcept
 public class GlobalExceptionHandler {
 
     private static final Logger log = LoggerFactory.getLogger(GlobalExceptionHandler.class);
+
+    /** 현재 법률 문서 버전의 필수 동의가 없어 피부 분석을 처리할 수 없음 → 403. */
+    @ExceptionHandler(ConsentRequiredException.class)
+    public ResponseEntity<ApiResponse<Void>> handleConsentRequired(ConsentRequiredException e) {
+        log.info("필수 동의 없음: {}", e.missing());
+        return ResponseEntity.status(HttpStatus.FORBIDDEN)
+                .body(ApiResponse.fail("CONSENT_REQUIRED", "Please accept the required items to continue with skin analysis."));
+    }
 
     /**
      * 피부 분석 실패 → 원인({@link Reason})별로 상태코드를 가른다.
@@ -100,7 +109,7 @@ public class GlobalExceptionHandler {
         HttpStatus status = switch (reason) {
             case INVALID_PRODUCT_ID, INVALID_PRODUCT_QUERY, SKIN_REPORT_NOT_FOUND -> HttpStatus.BAD_REQUEST;
             case PRODUCT_NOT_FOUND -> HttpStatus.NOT_FOUND;
-            case SKIN_REPORT_FORBIDDEN -> HttpStatus.FORBIDDEN;
+            case SKIN_REPORT_FORBIDDEN, GUEST_RECOMMENDATION_LOGIN_REQUIRED -> HttpStatus.FORBIDDEN;
             case RECOMMENDATION_UNAVAILABLE -> HttpStatus.SERVICE_UNAVAILABLE;
         };
         if (status.is5xxServerError()) {

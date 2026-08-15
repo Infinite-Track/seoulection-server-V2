@@ -144,17 +144,17 @@ class SurveyControllerTest {
                         .content("""
                                 {"avoidances":["PREGNANT"],
                                  "answers":[{"questionKey":"WATER_DIRECT","codes":["WATER_VERY_DRY"]},
-                                            {"questionKey":"PORES_DIRECT","codes":["PORES_BARELY_VISIBLE"]}]}"""))
+                                            {"questionKey":"OILY_INTENSITY_DIRECT","codes":["OILY_T_ZONE"]}]}"""))
                 .andExpect(status().isOk());
 
         mockMvc.perform(get("/api/v1/survey/me").header(HttpHeaders.AUTHORIZATION, "Bearer " + accessToken))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.response.avoidances[0]").value("PREGNANT"))
-                // answers 배열 순서는 문항 노출 순서(WATER_DIRECT sortOrder 2 < PORES_DIRECT sortOrder 4)
+                // answers 배열 순서는 문항 노출 순서(WATER_DIRECT sortOrder 2 < OILY_INTENSITY_DIRECT sortOrder 4)
                 .andExpect(jsonPath("$.response.answers[0].questionKey").value("WATER_DIRECT"))
                 .andExpect(jsonPath("$.response.answers[0].codes[0]").value("WATER_VERY_DRY"))
-                .andExpect(jsonPath("$.response.answers[1].questionKey").value("PORES_DIRECT"))
-                .andExpect(jsonPath("$.response.answers[1].codes[0]").value("PORES_BARELY_VISIBLE"))
+                .andExpect(jsonPath("$.response.answers[1].questionKey").value("OILY_INTENSITY_DIRECT"))
+                .andExpect(jsonPath("$.response.answers[1].codes[0]").value("OILY_T_ZONE"))
                 .andExpect(jsonPath("$.response.submittedAt").isNotEmpty());
     }
 
@@ -186,7 +186,7 @@ class SurveyControllerTest {
         mockMvc.perform(get("/api/v1/survey/questions")
                         .header(HttpHeaders.AUTHORIZATION, "Bearer " + accessToken))
                 .andExpect(status().isOk())
-                .andExpect(jsonPath("$.questions.length()").value(15))
+                .andExpect(jsonPath("$.questions.length()").value(16))
                 .andExpect(jsonPath("$.questions[0].key").value("AVOIDANCE"))
                 .andExpect(jsonPath("$.questions[0].title").isNotEmpty())
                 .andExpect(jsonPath("$.questions[0].tier").value("CORE"))
@@ -201,19 +201,31 @@ class SurveyControllerTest {
                 .andExpect(jsonPath("$.questions[1].key").value("WATER_DIRECT"))
                 .andExpect(jsonPath("$.questions[1].tier").value("CORE"))
                 .andExpect(jsonPath("$.questions[1].options[0].code").value("WATER_VERY_DRY"))
-                // WATER_DIRECT 등 Q1~Q7은 "응답하지 않음"류 선택지가 없다 — 실제 답 4개뿐.
                 .andExpect(jsonPath("$.questions[1].options.length()").value(4))
                 .andExpect(jsonPath("$.questions[2].key").value("ROUGH_DIRECT"))
                 .andExpect(jsonPath("$.questions[2].options.length()").value(4))
-                .andExpect(jsonPath("$.questions[7].key").value("SKIN_TYPE_CHECK"))
+                .andExpect(jsonPath("$.questions[?(@.key == 'PORES_SITUATIONAL')]").isEmpty())
+                .andExpect(jsonPath("$.questions[3].key").value("OILY_INTENSITY_DIRECT"))
+                .andExpect(jsonPath("$.questions[3].tier").value("CORE"))
+                .andExpect(jsonPath("$.questions[3].options.length()").value(4))
+                .andExpect(jsonPath("$.questions[4].key").value("SENSITIVITY_DIRECT"))
+                .andExpect(jsonPath("$.questions[4].options.length()").value(4))
+                .andExpect(jsonPath("$.questions[6].key").value("ROUGH_SITUATIONAL"))
+                .andExpect(jsonPath("$.questions[7].key").value("OILY_INTENSITY_SITUATIONAL"))
                 .andExpect(jsonPath("$.questions[7].tier").value("CORE"))
-                .andExpect(jsonPath("$.questions[7].options[?(@.code == 'NOT_SURE')]").exists())
-                // Q8~Q14(PHOTO_SUBSTITUTE) — 사진 분석이 없는 "설문만" 경로에서만 프론트가 물어야 한다.
-                .andExpect(jsonPath("$.questions[8].key").value("BLACKHEAD_DIRECT"))
-                .andExpect(jsonPath("$.questions[8].tier").value("PHOTO_SUBSTITUTE"))
-                .andExpect(jsonPath("$.questions[8].options.length()").value(5))
-                .andExpect(jsonPath("$.questions[14].key").value("WRINKLE_DIRECT"))
-                .andExpect(jsonPath("$.questions[14].tier").value("PHOTO_SUBSTITUTE"));
+                .andExpect(jsonPath("$.questions[7].options.length()").value(4))
+                .andExpect(jsonPath("$.questions[8].key").value("SENSITIVITY_SITUATIONAL"))
+                .andExpect(jsonPath("$.questions[8].options.length()").value(4))
+                .andExpect(jsonPath("$.questions[9].key").value("SKIN_TYPE_CHECK"))
+                .andExpect(jsonPath("$.questions[9].tier").value("CORE"))
+                .andExpect(jsonPath("$.questions[9].options.length()").value(4))
+                // PHOTO_SUBSTITUTE — 사진 분석이 없는 "설문만" 경로에서만 프론트가 물어야 한다.
+                .andExpect(jsonPath("$.questions[10].key").value("PORES_DIRECT"))
+                .andExpect(jsonPath("$.questions[10].tier").value("PHOTO_SUBSTITUTE"))
+                .andExpect(jsonPath("$.questions[10].options.length()").value(4))
+                .andExpect(jsonPath("$.questions[11].key").value("BLACKHEAD_DIRECT"))
+                .andExpect(jsonPath("$.questions[15].key").value("WRINKLE_DIRECT"))
+                .andExpect(jsonPath("$.questions[15].tier").value("PHOTO_SUBSTITUTE"));
     }
 
     @Test

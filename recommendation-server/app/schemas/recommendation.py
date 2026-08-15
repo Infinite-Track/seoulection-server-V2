@@ -23,12 +23,6 @@ class RecommendRequest(BaseModel):
     # 추천 대상 상품 분류. "all"이면 전 카테고리를 한 풀로 보고 뽑는다.
     product_category: str = "all"
     avoidances: list[str] = Field(default_factory=list)
-    # 설문 자가진단 점수. 사진(categories)과 미리 합치지 않고 그대로 넘겨받는다 —
-    # 병합 정책(사진 우선 등)은 RecommendationService.merge_user_features가 결정한다.
-    survey_categories: list[SkinCategorySnapshot] = Field(default_factory=list)
-    # 같은 키가 사진·설문 둘 다에 있을 때 사진 쪽에 줄 가중치(0.0~1.0). None/누락이면 1.0(기존 동작 —
-    # 사진 전적 신뢰)으로 처리한다. 비회원 경로는 사진이 없어 실질적으로 안 쓰인다.
-    photo_weight: float | None = None
 
 
 class FeatureContribution(BaseModel):

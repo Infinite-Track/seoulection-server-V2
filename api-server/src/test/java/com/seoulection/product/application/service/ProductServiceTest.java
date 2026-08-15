@@ -23,9 +23,8 @@ import com.seoulection.product.infrastructure.persistence.jpa.YoutuberReviewJpaR
 import com.seoulection.product.domain.repository.ProductInciAnalysisRepository;
 import com.seoulection.recommendation.application.RecommendationHistoryService;
 import com.seoulection.recommendation.domain.entity.RecommendationItem;
-import com.seoulection.skin.domain.entity.PhotoQualityPolicy;
+import com.seoulection.skin.application.SkinScoreCombiner;
 import com.seoulection.skin.domain.entity.SkinReport;
-import com.seoulection.skin.domain.repository.PhotoQualityPolicyRepository;
 import com.seoulection.skin.domain.repository.SkinReportRepository;
 import com.seoulection.skin.domain.vo.CategoryScore;
 import com.seoulection.survey.application.SurveyFeatureResolver;
@@ -53,6 +52,7 @@ import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyInt;
 import static org.mockito.BDDMockito.given;
 import static org.mockito.BDDMockito.then;
+import static org.mockito.Mockito.lenient;
 
 @ExtendWith(MockitoExtension.class)
 class ProductServiceTest {
@@ -63,6 +63,8 @@ class ProductServiceTest {
         // 값 자체는 아래 테스트들이 any()/anyInt()로 매칭하므로 의미는 없고, NPE만 막으면 된다.
         ReflectionTestUtils.setField(productService, "guestRecommendLimit", 20);
         ReflectionTestUtils.setField(productService, "guestRecommendWindow", Duration.ofDays(1));
+        lenient().when(skinScoreCombiner.combine(any(), any()))
+                .thenAnswer(invocation -> invocation.getArgument(0));
     }
 
     @Mock
@@ -87,7 +89,7 @@ class ProductServiceTest {
     RateLimiter rateLimiter;
 
     @Mock
-    PhotoQualityPolicyRepository photoQualityPolicyRepository;
+    SkinScoreCombiner skinScoreCombiner;
 
     @Mock
     ProductReviewJpaRepository productReviewJpaRepository;
@@ -189,7 +191,10 @@ class ProductServiceTest {
                 List.of("PREGNANT"),
                 List.of(new CategoryScore("water_score", "수분", 0.5))
         ));
-        given(photoQualityPolicyRepository.find()).willReturn(new PhotoQualityPolicy(0.7));
+        given(skinScoreCombiner.combine(skinReport.categories(),
+                surveyFeatureResolver.resolve(7L))).willReturn(List.of(
+                new CategoryScore("acne_score", "여드름", 0.8),
+                new CategoryScore("water_score", "수분", 0.5)));
         given(recommendationClient.recommend(any()))
                 .willReturn(new ProductRecommendResult(7L, "v1", List.of()));
 
@@ -207,11 +212,7 @@ class ProductServiceTest {
         assertThat(requestCaptor.getValue().avoidances()).containsExactly("PREGNANT");
         assertThat(requestCaptor.getValue().categories())
                 .extracting(CategoryScore::key)
-                .containsExactly("acne_score");
-        assertThat(requestCaptor.getValue().surveyCategories())
-                .extracting(CategoryScore::key)
-                .containsExactly("water_score");
-        assertThat(requestCaptor.getValue().photoWeight()).isEqualTo(0.7);
+                .containsExactly("acne_score", "water_score");
         assertThat(result.results()).isEmpty();
         assertThat(result.userId()).isEqualTo(7L);
         then(recommendationHistoryService).should().record(7L, 11L, "v1", List.of());
@@ -227,7 +228,6 @@ class ProductServiceTest {
         given(skinReportRepository.findById(11L)).willReturn(Optional.of(skinReport));
         given(surveyFeatureResolver.resolve(7L))
                 .willReturn(SurveyDerivedInput.of(List.of(), List.of()));
-        given(photoQualityPolicyRepository.find()).willReturn(new PhotoQualityPolicy(1.0));
         List<ProductScoreResult> engineResults = List.of(
                 scored("product-1", "Serum"),
                 scored("product-2", "Toner")
@@ -263,7 +263,6 @@ class ProductServiceTest {
         given(skinReportRepository.findById(11L)).willReturn(Optional.of(skinReport));
         given(surveyFeatureResolver.resolve(7L))
                 .willReturn(SurveyDerivedInput.of(List.of(), List.of()));
-        given(photoQualityPolicyRepository.find()).willReturn(new PhotoQualityPolicy(1.0));
         given(recommendationClient.recommend(any()))
                 .willReturn(new ProductRecommendResult(7L, "v2", List.of()));
 
@@ -288,7 +287,6 @@ class ProductServiceTest {
         given(skinReportRepository.findById(11L)).willReturn(Optional.of(skinReport));
         given(surveyFeatureResolver.resolve(7L))
                 .willReturn(SurveyDerivedInput.of(List.of(), List.of()));
-        given(photoQualityPolicyRepository.find()).willReturn(new PhotoQualityPolicy(1.0));
         given(recommendationClient.recommend(any()))
                 .willReturn(new ProductRecommendResult(7L, "v1", List.of()));
         given(recommendationHistoryService.record(7L, 11L, "v1", List.of()))
@@ -311,7 +309,6 @@ class ProductServiceTest {
         given(skinReportRepository.findById(11L)).willReturn(Optional.of(skinReport));
         given(surveyFeatureResolver.resolve(7L))
                 .willReturn(SurveyDerivedInput.of(List.of(), List.of()));
-        given(photoQualityPolicyRepository.find()).willReturn(new PhotoQualityPolicy(1.0));
         given(recommendationClient.recommend(any())).willReturn(new ProductRecommendResult(
                 7L, "v1", List.of(scored("alive", "Serum"), scored("stale", "Toner"))
         ));
@@ -330,8 +327,8 @@ class ProductServiceTest {
     }
 
     @Test
-    @DisplayName("프론트가 선명도를 보낸 리포트는 그 값을 photo_weight로 쓰고, 어드민 기본값은 조회하지 않는다")
-    void recommend_usesClientSuppliedSharpness_skipsPolicyLookup() {
+    @DisplayName("추천 병합 가중치는 사진 선명도와 분리한다")
+    void recommend_doesNotUseSharpnessAsPhotoWeight() {
         SkinReport skinReport = new SkinReport(
                 11L, 7L, "raw-id", "중성", "normal",
                 List.of(new CategoryScore("acne_score", "여드름", 0.8)), List.of(),
@@ -340,22 +337,20 @@ class ProductServiceTest {
         given(skinReportRepository.findById(11L)).willReturn(Optional.of(skinReport));
         given(surveyFeatureResolver.resolve(7L))
                 .willReturn(SurveyDerivedInput.of(List.of(), List.of()));
+        given(skinScoreCombiner.combine(skinReport.categories(),
+                surveyFeatureResolver.resolve(7L))).willReturn(skinReport.categories());
         given(recommendationClient.recommend(any()))
                 .willReturn(new ProductRecommendResult(7L, "v1", List.of()));
 
         productService.recommend(7L, 11L, 5, "v1", "treatments");
 
-        ArgumentCaptor<RecommendationRequest> requestCaptor =
-                ArgumentCaptor.forClass(RecommendationRequest.class);
-        then(recommendationClient).should().recommend(requestCaptor.capture());
-        assertThat(requestCaptor.getValue().photoWeight()).isEqualTo(0.42);
-        then(photoQualityPolicyRepository).shouldHaveNoInteractions();
+        then(skinScoreCombiner).should().combine(skinReport.categories(),
+                surveyFeatureResolver.resolve(7L));
     }
 
     @Test
-    @DisplayName("사진 점수와 설문 점수는 미리 합치지 않고 별도 필드로 그대로 보낸다 " +
-            "(둘 중 뭘 우선할지는 recommendation-server의 몫)")
-    void recommend_sendsPhotoAndSurveyCategoriesSeparately_doesNotMergeInJava() {
+    @DisplayName("API에서 병합한 최종 점수만 추천 서버에 보낸다")
+    void recommend_sendsCombinedCategories() {
         SkinReport skinReport = new SkinReport(
                 11L, 7L, "raw-id", "중성", "normal",
                 List.of(new CategoryScore("water_score", "수분", 0.9)), List.of(),
@@ -364,10 +359,10 @@ class ProductServiceTest {
         given(skinReportRepository.findById(11L)).willReturn(Optional.of(skinReport));
         given(surveyFeatureResolver.resolve(7L)).willReturn(SurveyDerivedInput.of(
                 List.of(),
-                // 사진과 같은 키(water_score)라도 여기서는 손대지 않는다 — 합치는 건 Java의 몫이 아니다.
                 List.of(new CategoryScore("water_score", "수분", 0.1))
         ));
-        given(photoQualityPolicyRepository.find()).willReturn(new PhotoQualityPolicy(1.0));
+        given(skinScoreCombiner.combine(any(), any())).willReturn(
+                List.of(new CategoryScore("water_score", "수분", 0.74)));
         given(recommendationClient.recommend(any()))
                 .willReturn(new ProductRecommendResult(7L, "v1", List.of()));
 
@@ -379,10 +374,7 @@ class ProductServiceTest {
 
         assertThat(requestCaptor.getValue().categories())
                 .extracting(CategoryScore::key, CategoryScore::score)
-                .containsExactly(org.assertj.core.groups.Tuple.tuple("water_score", 0.9));
-        assertThat(requestCaptor.getValue().surveyCategories())
-                .extracting(CategoryScore::key, CategoryScore::score)
-                .containsExactly(org.assertj.core.groups.Tuple.tuple("water_score", 0.1));
+                .containsExactly(org.assertj.core.groups.Tuple.tuple("water_score", 0.74));
     }
 
     @Test
@@ -480,9 +472,8 @@ class ProductServiceTest {
         assertThat(requestCaptor.getValue().skinReportId()).isNull();
         assertThat(requestCaptor.getValue().skinTypeCode()).isEqualTo("dry");
         assertThat(requestCaptor.getValue().productCategory()).isEqualTo("treatments");
-        assertThat(requestCaptor.getValue().categories()).isEmpty();
         assertThat(requestCaptor.getValue().avoidances()).containsExactly("PREGNANT");
-        assertThat(requestCaptor.getValue().surveyCategories())
+        assertThat(requestCaptor.getValue().categories())
                 .extracting(CategoryScore::key)
                 .containsExactly("acne_score");
         assertThat(result.userId()).isNull();

@@ -14,14 +14,15 @@ import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
+import java.util.Set;
 import java.util.stream.Collectors;
 
 /**
  * 설문 답을 추천 계산 입력({@link SurveyDerivedInput})으로 옮긴다.
  *
  * <p>AVOIDANCE는 코드를 그대로 넘긴다 — recommendation-server의 하드 필터가 코드 자체로 판단한다.
- * WATER/ROUGH/PORES는 직접·상황형 두 문항의 {@link SurveyOption#value}(0~100)를 평균해, PHOTO_SUBSTITUTE
- * 문항(BLACKHEAD/MELANIN/ACNE/OILY_INTENSITY/RED_SPOT/SENSITIVITY/WRINKLE)은 직접형 문항 하나의 값을
+ * WATER/ROUGH/OILY/SENSITIVITY는 직접·상황형 두 문항의 {@link SurveyOption#value}(0~100)를 평균한다.
+ * PHOTO_SUBSTITUTE 문항(BLACKHEAD/MELANIN/ACNE/RED_SPOT/WRINKLE)은 직접형 문항 하나의 값을
  * 그대로, 사진 분석과 같은 스케일(0.0~1.0)의 {@link CategoryScore}로 만든다. 문항이 전부 무응답이면
  * 그 특징은 아예 만들지 않는다 — recommendation-server 쪽 기존 fallback이 "이 특징은 안 따진다"로 처리한다.
  * SKIN_TYPE_CHECK는 코드를 소문자로 바꿔 {@code skin_type_code} 후보로 내놓는다(회원 경로는 지금 이 값을
@@ -45,15 +46,17 @@ public class SurveyFeatureResolver {
     private static final List<FeatureQuestions> FEATURE_QUESTIONS = List.of(
             new FeatureQuestions("water_score", "Hydration", List.of("WATER_DIRECT", "WATER_SITUATIONAL")),
             new FeatureQuestions("rough_score", "Texture", List.of("ROUGH_DIRECT", "ROUGH_SITUATIONAL")),
-            new FeatureQuestions("pores_score", "Pores", List.of("PORES_DIRECT", "PORES_SITUATIONAL")),
-            // PHOTO_SUBSTITUTE 문항(Q8~Q14) — 직접형 하나뿐이라 평균 없이 그 값 그대로 쓴다.
-            // 사진이 있으면 merge_user_features가 사진을 우선하니, 실제로는 사진 없는 경로에서만 값이 된다.
+            new FeatureQuestions("pores_score", "Pores", List.of("PORES_DIRECT")),
+            new FeatureQuestions("oily_intensity_score", "Oiliness",
+                    List.of("OILY_INTENSITY_DIRECT", "OILY_INTENSITY_SITUATIONAL")),
+            new FeatureQuestions("sensitivity_score", "Sensitivity",
+                    List.of("SENSITIVITY_DIRECT", "SENSITIVITY_SITUATIONAL")),
+            // PHOTO_SUBSTITUTE 문항 — 직접형 하나뿐이라 평균 없이 그 값 그대로 쓴다.
+            // 사진이 있으면 API 병합기가 항목별 신뢰도 정책으로 함께 반영한다.
             new FeatureQuestions("blackhead_score", "Blackheads", List.of("BLACKHEAD_DIRECT")),
             new FeatureQuestions("melanin_score", "Pigmentation", List.of("MELANIN_DIRECT")),
             new FeatureQuestions("acne_score", "Acne", List.of("ACNE_DIRECT")),
-            new FeatureQuestions("oily_intensity_score", "Oiliness", List.of("OILY_INTENSITY_DIRECT")),
             new FeatureQuestions("red_spot_score", "Redness", List.of("RED_SPOT_DIRECT")),
-            new FeatureQuestions("sensitivity_score", "Sensitivity", List.of("SENSITIVITY_DIRECT")),
             new FeatureQuestions("wrinkle_score", "Wrinkles", List.of("WRINKLE_DIRECT"))
     );
 
@@ -78,7 +81,7 @@ public class SurveyFeatureResolver {
     ) {
         if (answers.stream().anyMatch(a -> AVOIDANCE.equals(a.questionKey()))) {
             throw new IllegalArgumentException(
-                    "'%s' 문항은 answers가 아니라 avoidances로 제출하세요.".formatted(AVOIDANCE));
+                    "Submit the '%s' question through avoidances, not answers.".formatted(AVOIDANCE));
         }
 
         Map<String, List<String>> codesByQuestion = new HashMap<>();
@@ -94,14 +97,19 @@ public class SurveyFeatureResolver {
     private SurveyDerivedInput resolveFrom(Map<String, List<String>> codesByQuestion) {
         List<String> avoidances = codesByQuestion.getOrDefault(AVOIDANCE, List.of());
 
-        List<CategoryScore> categoryScores = FEATURE_QUESTIONS.stream()
-                .map(featureQuestions -> resolveFeatureScore(featureQuestions, codesByQuestion))
+        List<ResolvedFeature> resolvedFeatures = FEATURE_QUESTIONS.stream()
+                .map(featureQuestions -> resolveFeature(featureQuestions, codesByQuestion))
                 .filter(Objects::nonNull)
                 .toList();
+        List<CategoryScore> categoryScores = resolvedFeatures.stream().map(ResolvedFeature::score).toList();
+        Set<String> consistentFeatureKeys = resolvedFeatures.stream()
+                .filter(ResolvedFeature::consistent)
+                .map(feature -> feature.score().key())
+                .collect(Collectors.toUnmodifiableSet());
 
         String skinTypeCode = resolveSkinTypeCode(codesByQuestion);
 
-        return new SurveyDerivedInput(avoidances, categoryScores, skinTypeCode);
+        return new SurveyDerivedInput(avoidances, categoryScores, skinTypeCode, consistentFeatureKeys);
     }
 
     private String resolveSkinTypeCode(Map<String, List<String>> codesByQuestion) {
@@ -112,7 +120,10 @@ public class SurveyFeatureResolver {
         return codes.get(0).toLowerCase();
     }
 
-    private CategoryScore resolveFeatureScore(
+    private record ResolvedFeature(CategoryScore score, boolean consistent) {
+    }
+
+    private ResolvedFeature resolveFeature(
             FeatureQuestions featureQuestions,
             Map<String, List<String>> codesByQuestion
     ) {
@@ -126,7 +137,13 @@ public class SurveyFeatureResolver {
         }
 
         double average = answeredValues.stream().mapToInt(Integer::intValue).average().orElseThrow();
-        return new CategoryScore(featureQuestions.featureKey(), featureQuestions.label(), average / 100.0);
+        boolean consistent = featureQuestions.questionKeys().size() == 1
+                || (answeredValues.size() == featureQuestions.questionKeys().size()
+                && answeredValues.stream().mapToInt(Integer::intValue).max().orElseThrow()
+                - answeredValues.stream().mapToInt(Integer::intValue).min().orElseThrow() <= 33);
+        return new ResolvedFeature(
+                new CategoryScore(featureQuestions.featureKey(), featureQuestions.label(), average / 100.0),
+                consistent);
     }
 
     private Integer resolveAnsweredValue(String questionKey, Map<String, List<String>> codesByQuestion) {

@@ -40,7 +40,7 @@ public class SurveyService {
         if (command.answers().stream().anyMatch(a -> AVOIDANCE.equals(a.questionKey()))) {
             // AVOIDANCE는 전용 필드(avoidances)로만 받는다 — answers에 섞이면 같은 문항 키로 두 행을
             // 동시에 upsert하려 들어 unique(user_id, question_key) 위반으로 500이 샌다. 여기서 400으로 막는다.
-            throw new IllegalArgumentException("'%s' 문항은 answers가 아니라 avoidances로 제출하세요.".formatted(AVOIDANCE));
+            throw new IllegalArgumentException("Submit the '%s' question through avoidances, not answers.".formatted(AVOIDANCE));
         }
 
         Instant now = Instant.now();

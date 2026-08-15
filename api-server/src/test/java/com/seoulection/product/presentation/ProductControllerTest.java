@@ -5,6 +5,7 @@ import com.seoulection.common.security.ApiResponseErrorWriter;
 import com.seoulection.common.security.JwtAuthenticationFilter;
 import com.seoulection.common.security.SecurityConfig;
 import com.seoulection.common.security.TokenVerifier;
+import com.seoulection.experiment.GuestRecommendationExperiment;
 import com.seoulection.product.application.dto.ProductCatalogItemResult;
 import com.seoulection.product.application.dto.ProductCatalogSliceResult;
 import com.seoulection.product.application.dto.ProductRecommendResult;
@@ -55,6 +56,9 @@ class ProductControllerTest {
     @MockitoBean
     RecommendationProductDetailService recommendationProductDetailService;
 
+    @MockitoBean
+    GuestRecommendationExperiment guestRecommendationExperiment;
+
     @Test
     @DisplayName("상품 목록과 검색은 로그인 없이 조회할 수 있다")
     void getProducts() throws Exception {
@@ -94,8 +98,12 @@ class ProductControllerTest {
     }
 
     @Test
-    @DisplayName("★ 비회원 설문 추천은 토큰 없이 호출할 수 있다 — 401이 나오면 공개 설정이 빠진 것이다")
-    void guestRecommend_isPublic() throws Exception {
+    @DisplayName("★ test 배정 비회원은 토큰 없이 설문 추천을 호출할 수 있다")
+    void guestRecommend_testVariantIsAllowed() throws Exception {
+        given(guestRecommendationExperiment.evaluate("anon-test"))
+                .willReturn(new GuestRecommendationExperiment.Assignment(
+                        GuestRecommendationExperiment.Variant.TEST
+                ));
         given(productService.recommendForGuestSurvey(
                 any(), any(), any(), any(), any(), any()
         )).willReturn(new ProductRecommendResult(
@@ -106,6 +114,7 @@ class ProductControllerTest {
         ));
 
         mockMvc.perform(post("/api/v1/products/guest-recommend")
+                        .header("X-PostHog-Distinct-Id", "anon-test")
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("""
                                 {"avoidances":["PREGNANT"],
@@ -119,13 +128,36 @@ class ProductControllerTest {
     }
 
     @Test
+    @DisplayName("control로 배정된 비회원은 회원 추천으로 유도한다")
+    void guestRecommend_controlVariantIsForbidden() throws Exception {
+        given(guestRecommendationExperiment.evaluate(null))
+                .willReturn(GuestRecommendationExperiment.Assignment.control());
+
+        mockMvc.perform(post("/api/v1/products/guest-recommend")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {"avoidances":[],"answers":[],"limit":5,"category":"all"}
+                                """))
+                .andExpect(status().isForbidden())
+                .andExpect(jsonPath("$.error.code")
+                        .value("GUEST_RECOMMENDATION_LOGIN_REQUIRED"));
+
+        then(productService).shouldHaveNoInteractions();
+    }
+
+    @Test
     @DisplayName("비회원 설문 추천 요청을 커맨드로 정확히 옮겨 서비스에 전달한다")
     void guestRecommend_translatesRequestFieldsToService() throws Exception {
+        given(guestRecommendationExperiment.evaluate("anon-test"))
+                .willReturn(new GuestRecommendationExperiment.Assignment(
+                        GuestRecommendationExperiment.Variant.TEST
+                ));
         given(productService.recommendForGuestSurvey(
                 any(), eq(List.of("PREGNANT")), any(), eq(5), isNull(), eq("treatments")
         )).willReturn(new ProductRecommendResult(null, "v2.1", List.of()));
 
         mockMvc.perform(post("/api/v1/products/guest-recommend")
+                        .header("X-PostHog-Distinct-Id", "anon-test")
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("""
                                 {"avoidances":["PREGNANT"],

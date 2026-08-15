@@ -28,7 +28,7 @@ public class OpenApiConfig {
     OpenAPI seoulectionOpenApi() {
         return new OpenAPI()
                 .info(new Info()
-                        .title("Seoulection API")
+                        .title("MySeoulection API")
                         .version("v1")
                         .description("""
                                 셀카 기반 피부 분석 · K-뷰티 개인화 큐레이션 API.

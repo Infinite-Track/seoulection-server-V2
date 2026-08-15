@@ -13,12 +13,12 @@ import java.util.Map;
 @RequestMapping("/api/v1/legal")
 public class LegalController {
 
-    // 법률 본문은 Java 문자열로 복제하지 않는다. 법무 검토가 끝난 한국어 Markdown 원문만
-    // resources/legal 아래에서 교체하면 API와 화면이 항상 같은 문서를 보게 된다.
+    // Keep legal copy in Markdown resources so the API and UI always render the same document.
     private static final Map<String, String> DOCUMENT_PATHS = Map.of(
-            "terms", "legal/terms.ko.md",
-            "privacy", "legal/privacy.ko.md",
-            "ai-analysis", "legal/ai-analysis.ko.md"
+            "terms", "legal/terms-of-service.md",
+            "privacy", "legal/privacy-policy.md",
+            "ai-analysis", "legal/ai-cosmetic-disclaimer.md",
+            "sensitive-information", "legal/sensitive-information-consent.en.md"
     );
 
     @GetMapping("/{document}")
@@ -54,13 +54,13 @@ public class LegalController {
                 .filter(line -> line.startsWith("# "))
                 .map(line -> line.substring(2).trim())
                 .findFirst()
-                .orElse("Seoulection 법률 문서");
+                .orElse("MySeoulection Legal Document");
     }
 
     private String markdownEffectiveDate(String content) {
         return content.lines()
-                .filter(line -> line.startsWith("> 시행일:"))
-                .map(line -> line.substring("> 시행일:".length()).trim())
+                .filter(line -> line.startsWith("> Effective date:"))
+                .map(line -> line.substring("> Effective date:".length()).trim())
                 .findFirst()
                 .orElse("");
     }

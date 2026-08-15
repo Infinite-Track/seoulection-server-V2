@@ -1,7 +1,9 @@
 package com.seoulection.product.presentation;
 
 import com.seoulection.common.security.AuthenticatedUser;
+import com.seoulection.experiment.GuestRecommendationExperiment;
 import com.seoulection.product.application.service.ProductService;
+import com.seoulection.product.domain.exception.ProductException;
 import com.seoulection.product.presentation.dto.request.GuestProductDetailRequest;
 import com.seoulection.product.presentation.dto.request.GuestSurveyRecommendRequest;
 import com.seoulection.product.presentation.dto.request.ProductRecommendRequest;
@@ -19,6 +21,7 @@ import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
+import org.springframework.web.bind.annotation.RequestHeader;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
@@ -32,6 +35,7 @@ public class ProductController {
 
     private final ProductService productService;
     private final RecommendationProductDetailService recommendationProductDetailService;
+    private final GuestRecommendationExperiment guestRecommendationExperiment;
 
     /**
      * 공개 엔드포인트 — 상품 기본 목록 및 상품명·브랜드·카테고리 검색.
@@ -84,8 +88,11 @@ public class ProductController {
     @PostMapping("/guest-recommend")
     public ProductRecommendResponse guestRecommend(
             @Valid @RequestBody GuestSurveyRecommendRequest request,
+            @RequestHeader(value = "X-PostHog-Distinct-Id", required = false) String postHogDistinctId,
+            @AuthenticationPrincipal AuthenticatedUser user,
             HttpServletRequest httpRequest
     ) {
+        requireGuestExperimentAccess(user, postHogDistinctId);
         List<SubmitSurveyCommand.AnswerInput> answers = request.answers().stream()
                 .map(a -> new SubmitSurveyCommand.AnswerInput(a.questionKey(), a.codes()))
                 .toList();
@@ -108,11 +115,27 @@ public class ProductController {
     @PostMapping("/guest-recommend/detail")
     public RecommendationProductDetailResponse guestRecommendDetail(
             @Valid @RequestBody GuestProductDetailRequest request,
+            @RequestHeader(value = "X-PostHog-Distinct-Id", required = false) String postHogDistinctId,
+            @AuthenticationPrincipal AuthenticatedUser user,
             HttpServletRequest httpRequest
     ) {
+        requireGuestExperimentAccess(user, postHogDistinctId);
         return RecommendationProductDetailResponse.from(
                 recommendationProductDetailService.getGuestDetail(request, clientIp(httpRequest))
         );
+    }
+
+    /** 회원은 항상 허용하고, 비회원만 서버에서 같은 PostHog ID로 test 배정인지 다시 확인한다. */
+    private void requireGuestExperimentAccess(AuthenticatedUser user, String postHogDistinctId) {
+        if (user != null) {
+            return;
+        }
+        if (!guestRecommendationExperiment.evaluate(postHogDistinctId).allowsGuestRecommendation()) {
+            throw new ProductException(
+                    ProductException.Reason.GUEST_RECOMMENDATION_LOGIN_REQUIRED,
+                    "Guest recommendation rejected because the server-side experiment assignment was not test"
+            );
+        }
     }
 
     /** 리버스 프록시 뒤에서도 실제 클라이언트 IP를 얻으려고 X-Forwarded-For를 우선 본다. */

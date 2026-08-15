@@ -7,7 +7,6 @@ import com.seoulection.user.application.UserService;
 import com.seoulection.user.application.dto.command.ChangePasswordCommand;
 import com.seoulection.user.presentation.dto.request.ChangePasswordRequest;
 import com.seoulection.user.presentation.dto.request.UpdateNicknameRequest;
-import com.seoulection.user.presentation.dto.request.WithdrawRequest;
 import com.seoulection.user.presentation.dto.response.TokenResponse;
 import com.seoulection.user.presentation.dto.response.UserResponse;
 import jakarta.validation.Valid;
@@ -66,13 +65,13 @@ public class UserController {
     }
 
     /**
-     * 회원 탈퇴 — soft-delete. 비밀번호 재확인 후 이 사용자의 모든 토큰이 무효화된다(전 기기 즉시 로그아웃).
+     * Google 전용 회원 탈퇴 — 인증된 현재 사용자를 soft-delete하고 모든 토큰을 무효화한다(전 기기 즉시 로그아웃).
+     * 서비스 비밀번호가 없는 계정이므로 별도 요청 본문을 받지 않는다.
      * 본문·봉투 없이 204. 클라이언트는 로컬 토큰을 폐기하고 로그인 화면으로 보낸다.
      */
     @DeleteMapping("/me")
     @ResponseStatus(HttpStatus.NO_CONTENT)
-    public void withdraw(@Valid @RequestBody WithdrawRequest request,
-                         @AuthenticationPrincipal AuthenticatedUser user) {
-        authService.withdraw(user, request.password());
+    public void withdraw(@AuthenticationPrincipal AuthenticatedUser user) {
+        authService.withdraw(user);
     }
 }

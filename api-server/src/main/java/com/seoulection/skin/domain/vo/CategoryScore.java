@@ -10,6 +10,10 @@ package com.seoulection.skin.domain.vo;
  * @param key   지표 안정 키(= AILabTools score_info 필드명, 예: "water_score")
  * @param label 사용자 노출 한글 표기(예: "수분")
  * @param score 0.0~1.0 건강도(높을수록 좋음)
+ * @param level 혼합 점수와 항목별 분포 경계로 판정한 good/okay/bad. 사진 원본에는 null이다.
  */
-public record CategoryScore(String key, String label, double score) {
+public record CategoryScore(String key, String label, double score, String level) {
+    public CategoryScore(String key, String label, double score) {
+        this(key, label, score, null);
+    }
 }

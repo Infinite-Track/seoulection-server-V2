@@ -127,17 +127,14 @@ public class UserService {
     }
 
     /**
-     * 회원 탈퇴 — <b>현재 비밀번호를 재확인한 뒤에만</b> soft-delete 한다(changePassword와 같은 이유:
-     * 잠깐 열어둔 화면 탈취 방지). soft-delete는 어댑터의 {@code @SQLDelete}가 처리하며,
-     * 이후 {@code @SQLRestriction}으로 이 유저는 모든 조회에서 사라진다.
+     * Google 전용 회원 탈퇴 — 인증된 현재 사용자를 soft-delete 한다. Google 가입자는 서비스에서
+     * 입력할 비밀번호가 없으므로 액세스 토큰의 사용자 식별만 사용한다. soft-delete는 어댑터의
+     * {@code @SQLDelete}가 처리하며, 이후 {@code @SQLRestriction}으로 이 유저는 모든 조회에서 사라진다.
      *
      * <p><b>기존 세션 무효화는 여기서 하지 않는다.</b> 토큰을 아는 {@link AuthService}가 이 메서드 뒤에 이어서 한다.
      */
-    public void withdraw(Long userId, String password) {
+    public void withdraw(Long userId) {
         User user = require(userId);
-        if (!passwordEncoder.matches(password, user.password())) {
-            throw new AuthException(Reason.INVALID_PASSWORD, "현재 비밀번호 불일치(탈퇴): userId=" + userId);
-        }
         userRepository.delete(user);
     }
 
@@ -147,6 +144,6 @@ public class UserService {
      */
     private User require(Long userId) {
         return userRepository.findById(userId)
-                .orElseThrow(() -> new UnauthenticatedException("로그인이 필요합니다."));
+                .orElseThrow(() -> new UnauthenticatedException("Please sign in to continue."));
     }
 }

@@ -120,6 +120,11 @@ services:
       GOOGLE_CLIENT_ID: ${GOOGLE_CLIENT_ID:-}
       # 추천 결과 스냅샷에 남길 알고리즘 버전. 알고리즘을 바꿔 배포할 때 같이 올린다.
       RECOMMENDATION_ALGORITHM_VERSION: ${RECOMMENDATION_ALGORITHM_VERSION:-v2}
+      # PostHog 브라우저와 같은 프로젝트/flag key를 써야 서버 재평가 결과가 일치한다.
+      POSTHOG_ENABLED: ${POSTHOG_ENABLED:-false}
+      POSTHOG_PROJECT_TOKEN: ${POSTHOG_PROJECT_TOKEN:-}
+      POSTHOG_HOST: ${POSTHOG_HOST:-https://us.i.posthog.com}
+      GUEST_RECOMMEND_EXPERIMENT_FLAG_KEY: ${GUEST_RECOMMEND_EXPERIMENT_FLAG_KEY:-guest-recommendation-access}
       # 🔴 운영에서는 Hibernate가 스키마를 만들지 않는다 — db/migration/V*.sql(Flyway)이 유일한 출처다.
       #    validate 는 "엔티티와 실제 스키마가 맞는가"만 검사하고, 안 맞으면 <b>기동을 거부</b>한다.
       #    update 로 되돌리지 말 것: 추가만 하고 제약·컬럼 제거를 못 해 코드와 DB가 조용히 어긋난다

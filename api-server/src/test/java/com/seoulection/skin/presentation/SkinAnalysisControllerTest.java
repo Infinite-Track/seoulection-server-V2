@@ -7,12 +7,15 @@ import com.seoulection.common.security.AuthenticatedUser;
 import com.seoulection.common.security.JwtAuthenticationFilter;
 import com.seoulection.common.security.SecurityConfig;
 import com.seoulection.common.security.TokenVerifier;
+import com.seoulection.legal.application.ConsentService;
 import com.seoulection.skin.application.SkinAnalysisService;
+import com.seoulection.skin.application.SkinScoreCombiner;
 import com.seoulection.skin.domain.entity.SkinReport;
 import com.seoulection.skin.domain.repository.SkinAnalysisRawRepository;
 import com.seoulection.common.ratelimit.RateLimiter;
 import com.seoulection.skin.domain.repository.SkinReportRepository;
 import com.seoulection.skin.infrastructure.analyzer.MockSkinAnalyzer;
+import com.seoulection.survey.application.SurveyFeatureResolver;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
@@ -67,6 +70,12 @@ class SkinAnalysisControllerTest {
     @MockitoBean
     SkinReportRepository skinReportRepository;
 
+    @MockitoBean
+    SurveyFeatureResolver surveyFeatureResolver;
+
+    @MockitoBean
+    SkinScoreCombiner skinScoreCombiner;
+
     /**
      * Redis에 붙는 구현이라 슬라이스에서는 모킹한다({@code MockSkinAnalyzer}와 달리 외부 의존이 있다).
      * <b>여기서는 항상 통과시킨다</b> — 이 클래스가 검증하는 것은 인증 경계와 입력 검증이고,
@@ -78,8 +87,17 @@ class SkinAnalysisControllerTest {
     @MockitoBean
     RateLimiter rateLimiter;
 
+    @MockitoBean
+    ConsentService consentService;
+
     @BeforeEach
     void setUp() {
+        when(surveyFeatureResolver.resolve(org.mockito.ArgumentMatchers.anyLong()))
+                .thenReturn(com.seoulection.survey.application.dto.result.SurveyDerivedInput.of(
+                        java.util.List.of(), java.util.List.of()));
+        when(skinScoreCombiner.combine(org.mockito.ArgumentMatchers.anyList(),
+                org.mockito.ArgumentMatchers.any()))
+                .thenAnswer(invocation -> invocation.getArgument(0));
         when(rateLimiter.tryConsume(org.mockito.ArgumentMatchers.anyString(),
                 org.mockito.ArgumentMatchers.anyInt(), org.mockito.ArgumentMatchers.any()))
                 .thenReturn(new RateLimiter.Decision(true, java.time.Duration.ZERO));

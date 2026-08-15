@@ -1,6 +1,7 @@
 package com.seoulection.common.security;
 
 import com.seoulection.TestcontainersConfiguration;
+import com.seoulection.experiment.GuestRecommendationExperiment;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -12,8 +13,10 @@ import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.mock.web.MockMultipartFile;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.MvcResult;
+import org.springframework.test.context.bean.override.mockito.MockitoBean;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.mockito.BDDMockito.given;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.multipart;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
@@ -42,6 +45,9 @@ class MemberOnlyAnalysisBoundaryTest {
 
     @Autowired
     JdbcTemplate jdbc;
+
+    @MockitoBean
+    GuestRecommendationExperiment guestRecommendationExperiment;
 
     @Test
     @DisplayName("설문 문항은 토큰 없이 열린다 — 가입 전에 설문 화면이 떠야 유입 흐름이 성립한다")
@@ -95,13 +101,19 @@ class MemberOnlyAnalysisBoundaryTest {
     }
 
     @Test
-    @DisplayName("★ 비회원 설문 추천은 공개다 — 답을 저장하지 않는 대가로 얻은 예외")
-    void guestSurveyRecommend_isPublic_andNeverPersistsAnswers() throws Exception {
+    @DisplayName("★ test 배정의 비회원 설문 추천만 공개되고 답은 저장하지 않는다")
+    void guestSurveyRecommend_testVariantIsPublic_andNeverPersistsAnswers() throws Exception {
         // survey/questions와 달리 이건 POST고 개인 답변(avoidances 포함)을 담는데도 공개다.
         // 되돌린 게스트 구조와 다른 점은 딱 하나 — 이 답이 survey_answer에 절대 안 남는다는 것.
         long answersBefore = countSurveyAnswers();
 
+        given(guestRecommendationExperiment.evaluate("anon-test"))
+                .willReturn(new GuestRecommendationExperiment.Assignment(
+                        GuestRecommendationExperiment.Variant.TEST
+                ));
+
         MvcResult result = mockMvc.perform(post("/api/v1/products/guest-recommend")
+                        .header("X-PostHog-Distinct-Id", "anon-test")
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("""
                                 {"avoidances":["PREGNANT"],"answers":[]}"""))
@@ -113,6 +125,23 @@ class MemberOnlyAnalysisBoundaryTest {
         assertThat(countSurveyAnswers())
                 .as("답을 저장 안 하는 게 이 공개 경로가 안전한 이유다 — 저장됐으면 실패다")
                 .isEqualTo(answersBefore);
+    }
+
+    @Test
+    @DisplayName("control로 배정되면 비회원 추천은 회원 전용으로 닫힌다")
+    void guestSurveyRecommend_controlVariantRequiresLogin() throws Exception {
+        given(guestRecommendationExperiment.evaluate("anon-control"))
+                .willReturn(GuestRecommendationExperiment.Assignment.control());
+
+        mockMvc.perform(post("/api/v1/products/guest-recommend")
+                        .header("X-PostHog-Distinct-Id", "anon-control")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {"avoidances":[],"answers":[]}
+                                """))
+                .andExpect(status().isForbidden())
+                .andExpect(jsonPath("$.error.code")
+                        .value("GUEST_RECOMMENDATION_LOGIN_REQUIRED"));
     }
 
     @Test

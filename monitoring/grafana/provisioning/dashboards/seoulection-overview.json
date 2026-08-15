@@ -1,6 +1,6 @@
 {
   "uid": "seoulection-overview",
-  "title": "Seoulection — 운영 개요",
+  "title": "MySeoulection — 운영 개요",
   "description": "api-server 애플리케이션 지표 + 컨테이너/호스트 자원. 데이터소스 uid 는 datasources/prometheus.yml 과 맞춰야 한다.",
   "tags": ["seoulection", "prod"],
   "timezone": "browser",

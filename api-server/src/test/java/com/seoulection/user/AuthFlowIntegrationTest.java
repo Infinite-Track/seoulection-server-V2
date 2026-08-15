@@ -71,6 +71,14 @@ class AuthFlowIntegrationTest {
         long userId = login.get("user").get("id").asLong();
         assertThat(accessToken).isNotBlank();
 
+        mockMvc.perform(post("/api/v1/users/me/consents")
+                        .header(HttpHeaders.AUTHORIZATION, "Bearer " + accessToken)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {"items":["AGE_OVER_14","TERMS_OF_SERVICE","PRIVACY_COLLECTION_USE",
+                                  "SENSITIVE_INFORMATION_PROCESSING","AI_ANALYSIS_DISCLAIMER"]} """))
+                .andExpect(status().isOk());
+
         MockMultipartFile selfie = new MockMultipartFile(
                 "image", "selfie.jpg", "image/jpeg", "fake-image-bytes".getBytes());
 

@@ -1,29 +1,15 @@
-﻿new_id,brand,name,asin
-1,Dr. Bronner's,"Dr. Bronner's Pure-Castile Liquid Soap, Made with Organic Oils, 18-in-1 Uses: Face, Body, Hair, Laundry, Pets and Dishes, Concentrated, Vegan, Non-GMO, Lavender, 32 Oz",B000HK1ON0
-2,Neutrogena,"Neutrogena Deep Clean Daily Facial Cleanser with Beta Hydroxy Acid for Normal to Oily Skin, Alcohol-Free, Oil-Free & Non-Comedogenic, 6.7 fl. oz",B00UT47WZ8
+new_id,brand,name,asin
 3,Abib,"Abib Heartleaf Spot Pad Calming Touch 80pads 5.07 fl.oz. | Korean Acne Soothing Toner Pads for Face, Cleansing, Disposable, Exfoliant, Skin Care (Non-refillable)",B01CVXU3CI
-4,Paula's Choice,"Paula's Choice BOOST 10% Niacinamide Face Serum Booster, 0.67 Fl Oz",B01GF1EOB8
-5,The Ordinary,"The Ordinary Niacinamide 10% + Zinc 1%, Smoothing Serum for Blemish-Prone Skin, 1 Fl Oz",B01MDTVZTZ
-6,La Roche-Posay,"La Roche-Posay Toleriane Purifying Foaming Facial Cleanser, 13.52oz",B01N34XW93
 7,ZEROID,"ZEROID Soothing Cream, 2.7 fl oz (80ml)",B06XWHLZMD
-8,The Ordinary,"The Ordinary Matrixyl 10% + Hyaluronic Acid, Anti-Aging Serum for Fine Lines and Wrinkles, 1 Fl Oz",B071J1PBQ6
-9,PHYSIOGEL,"PHYSIOGEL Daily Moisture Therapy Hydrating Facial Cream, 5 fl. oz.",B072FPLF7W
 10,Illiyoon,"Illiyoon Ceramide Ato Concentrate Cream | Moisturizer for Dry & Sensitive Skin, 100hr Lasting Hydration, For Face & Body, Gentle for Infants, Moisture Barrier Repair, Vegan Certified, 6.76 fl.oz.",B077RTL1HJ
 11,ZEROID,"ZEROID Foaming Cleanser, 8.1 fl oz (240ml)",B0793KTZS7
 12,LANEIGE,"LANEIGE Lip Sleeping Mask: Hydrating & Nourishing Korean Overnight Lip Treatment Mask with Shea Butter, Vitamin C & Murumuru, Antioxidants For Flaky, Dry Lips | Korean Skin Care, Berry",B07XXPHQZK
-13,SVR,"SVR [C] Radiance Concentrate - Vitamin C Serum, 1 fl oz",B07YL9G2RJ
-14,Naturium,"Naturium Niacinamide Cleansing Gelée 3%, 7.1 fl oz",B0855L2LXL
 15,ANUA,"Anua Heartleaf 77 Soothing Toner, 8.45 fl.oz",B08CMS8P67
 16,ANUA,"Anua Heartleaf 80 Soothing Ampoule, 1.01 fl.oz",B08CMVXQ9W
 17,LAGOM,"LAGOM Cellup Gel To Water Cleanser, Gentle Morning Face Wash with Hydrating Aqualicia, Non-Foaming Jelly Texture for Daily Use, low-irritation,K-Skincare 5.74 Fl Oz",B08DFR5Y57
-18,メラノCC,Melano CC Intensive Spot Prevention Premium Beauty Essence 20ml - Skin Moisturizer Lotion from Japan,B08WMJB5WV
 19,numbuzin,"numbuzin No.3 Skin Softening Serum, Fermented Serum for Skin Texture & Pores, Bifida & Galactomyces, Niacinamide, Adenosine, Panthenol, Fragrance-Free, 1.69 fl oz (50ml)",B0915K6WD3
-20,Bliss,Bliss Block Star Tinted Mineral Face Sunscreen SPF 30 - 1.4 Fl Oz - Radiant,B092LFGWW6
-21,Skinfix,"Skinfix Triple Lipid-Peptide Cream - 1.7 oz - Rich Face Moisturizer with Hyaluronic Acid - Hydrates & Restores Dry, Sensitive Skin - Non-Comedogenic, Fragrance Free, Vegan, Cruelty Free",B0935MHZ1K
 22,ROUND LAB,ROUND LAB Birch Juice Moisturizing Pad 80pcs,B093ZGW6PR
 23,SKIN1004,SKIN1004 Madagascar Centella Tone Brightening Capsule Ampoule 3.38 fl.oz(100ml) | Calming Moisturizing Brightening | Sensitive Skin,B09C29LSCY
-24,Selfless by Hyram,Selfless by Hyram Mandelic Acid & Rice Bran Gentle Exfoliating Serum. Phytic and Salicylic Acid Smooth Texture and Prevent Clogged Pores. For All Skin Types (1 fl oz),B09DYMW7Q2
-25,Embryolisse,"Embryolisse Radiant Eye Stick for Dark Circles & Puffiness, 0.15 Oz",B09L36VGBX
 26,DERMA FACTORY,"DERMA FACTORY Niacinamide 20% Face Serum for Oily Skin, Pore Care",B09MN7P3RC
 27,ZEROID,"ZEROID Dermanewal Cleansing Gel, 15.2 fl oz (450ml)",B09YZRFMLY
 28,BIODANCE,"BIODANCE Bio-Collagen Real Deep Mask, Hydrating Overnight Hydrogel Face Mask, Pore Minimizing, Elasticity, Plumping, Travel Essentials & Self Care Gifts for Women, Korean Skin Care | 1.19oz(34g) x 4ea",B0B2RM68G2
@@ -33,29 +19,22 @@
 32,Marshique,"Marshique Frown Line Patches for Between the Eyes, Anti-Wrinkle Face Tape for Eleven Lines, Crow's Feet, Smile Lines, Day & Night Use, Korean Skincare, 60 Patches",B0BK46789V
 33,numbuzin,"numbuzin No.1 Toner | Pure-Full Calming Herb Toner | Breakouts, Redness, Excess Oil Control | Centella Asiatica, Heartleaf, Licorice Root | Acne-Prone, Sensitive Skin | 10.14 fl. oz.",B0BQTHDZY1
 34,HARUHARU,haruharu Black Rice Moisture Airyfit Daily Sunscreen SPF50+ 1.69 fl.oz.,B0BZ3G9GKL
-35,Bioderma,"Bioderma Sensibio Micellar Cleansing Oil, 1st Ecobiological Micellar Formula Gentle Face Cleanser That Deeply Cleanses, Soothes & Nourishes Skin with Oil-to-Milk Texture, Fragrance-Free, 5 Fl Oz",B0C37XZYZ1
 36,S.NATURE,S Nature Aqua Squalane Moisturizing Cream 60ml+30ml For all skin types - by calli shop,B0C7P7FG3T
 37,BRING GREEN,"BRING GREEN Tea Tree CICA Soothing Toner | Mild Daily Skincare Routine for Cooling and Hydrating Effect (8.5 Fl. Oz., 250ml)",B0C9Q339RT
 38,Dr.Jart+,"Dr.Jart+ Every Sun Day Mineral Korean Sunscreen SPF 50+ for Face with Zinc Oxide | Korean Skin Care | Travel Size, 1.69 Fl Oz",B0CBSZW485
 39,HEVEBLUE,"HEVEBLUE Salmon Caring Centella Bubble Cleanser - Salmon PDRN, pH 5.5, Salmon Egg Extract, Centella, Moisturizing, Balancing, Pore Cleansing, Low Irritation, Hypoallergenic, Sensitive Skin",B0CF58C3J6
-40,SK-II,"SK-II SKINPOWER Face Moisturizer - Wrinkle Face Cream to Target Fine Lines, Improve Firmness & Reduce Early Signs of Aging - Plumps & Hydrates Skin for a Youthful Glow (2.7 oz)",B0CFW488TZ
-41,COLLEEN ROTHSCHILD,Colleen Rothschild Glycolic Acid Peel Pads - Gentle Facial Exfoliator Pad,B0CLF13Z8Y
 42,ANUA,"Anua Niacinamide 10 + TXA 4 Serum, Korean Skincare, 1.01 fl.oz",B0CLLV2T1P
 43,JUNG SAEM MOOL,Essential Mool Micro Fitting Mist (1.86 Fl Oz),B0CQKVC9J4
 44,VT COSMETICS,"VT COSMETICS PDRN 100 Essence, Intensive Glow Serum, 1.01 fl. Oz.",B0CRKPZ9PQ
 45,S.NATURE,"S.NATURE AQUA OASIS MOISTURIZING GEL CREAM 80ml | Cooling & Soothing Facial Moisturizer for Oily & Combination Skin | Lightweight Cream, Vegan | Hyaluronic Acid, Allantoin | 2.7 Fl Oz",B0CZ72JG78
-46,Cetaphil,"Cetaphil SA Gentle Exfoliating Face Wash, Salicylic Acid Cleanser, 8 fl oz",B0CZDDGCQL
 47,ROVECTIN,"ROVECTIN Pore Care No-Sebum Pad for Sebum Clearing and Pore Clearing with Green Fruit Complex, Gentle Exfoliating Pads - 60 Pads",B0D28H1JYD
-48,PanOxyl,"PanOxyl Acne Creamy Wash, 4% Benzoyl Peroxide, Face & Body, 6.0 oz, 2-Pack",B0DB8KJQ4C
 49,COSRX,"COSRX 2% Alpha Arbutin Discoloration Care Serum, Dark Spot Care, 1.7 fl oz",B0DGG3MMJX
 50,ROUND LAB,"ROUND LAB Pine Calming Cica Toner 8.45 Fl Oz, Low-Acidic Hydrating Toner for Face with Pine Cica, BHA + LHA, and Hyaluronic Acid for Soothing, Exfoliating, and Restoring Skin Balance, Korean Skincare",B0DJ4J8661
 51,ROUND LAB,"ROUND LAB Birch Juice Moisturizing UV LOCK SPF 45, 1.69 Fl Oz, Hydrating Lotion-like Lightweight Glow Sunscreen for Sensitive Skin, No White Cast, Fragrance-Free, Protector Solar, Korean Sunscreen",B0DJGWH3TC
-52,Lancôme,"Lancôme Génifique Ultimate Recovery Serum - Anti Aging Face Serum, 1 Fl Oz",B0DM3NBKNH
 53,TIRTIR,"TIRTIR Azelaic Acid 12% Serum for Blemish-Prone Skin - Lightweight Hydrating Formula with Zinc PCA & Hyal-ZIP, Non-Comedogenic, Fragrance-Free, 30ml / 1.01 Fl Oz",B0DZNSTMY9
 54,BRING GREEN,"BRING GREEN Tea Tree CICA Facial Sun Cushion SPF 50+ PA++++ | Korean Mineral Sunscreen for Face | Non-Nano, Reef-Safe, Redness Correcting with Zinc Oxide | Travel Size Sun Protection",B0F1X19H5Y
 55,Dr.Different,"Dr.Different VITALIFT-A Fortessimo Retinal 0.15%, Intensive Anti-Aging Cream for Wrinkle Reduction, Skin Elasticity, Lifting, Firming with Vita A, K-Skincare made by Korean Dermatologist. (1.06oz)",B0F7XCVFX1
 56,Hanyul,HANYUL Artemisia Soothing Toner Pads with Centella Asiatica & Hyaluronic Acid | Hydrating & Soothing Pre-Makeup Korean Toner Pads to Calm Visible Redness | for All Skin Types | 60 Pads,B0F89WR9BW
-57,La Roche-Posay,"La Roche-Posay Effaclar Mat Oil-Free Mattifying Moisturizer,(Pack of 2)",B0FF58XD43
 58,PURITO,"PURITO Azelaic 10% Kojic Serum for Sensitive Skin, 1.01 fl.oz",B0FP1PBQSW
 59,EASYDEW,"Easydew DW-EGF Melatoning Ampoule 1X - Hydrating Dark Spot Serum with Niacinamide & Glutathione for Uneven Skin - Fast Absorbing Day & Night Ampoule Korean Skin Care (Pump 0.27 fl oz, EGF 1X)",B0FPFD1SDP
 60,JUMISO,"JUMISO 10% Niacinamide Dark Spot Serum for Uneven Tone, 1.01 fl oz",B0FPLYCS8D
@@ -65,14 +44,11 @@
 64,FORETDERM,"Dark Spot Brightening Cream with Vitamin C & Niacinamide, 0.7 fl oz",B0FWJPQ24Y
 65,ma:nyo,"MANYO Glutathione 7 Dark Spot Serum, Radiance Booster, 1.01 fl oz",B0GGH9DCKK
 66,AESTURA,"AESTURA A-CICA365 Cooling Relief Toner Pads pH4.5 with Centella Asiatica + Hyaluronic Acid for Redness + Skin Barrier Support | Soothes & Calms | Suitable for Sensitive + Rosacea-Prone Skin, 60 Pads",B0GGTYLBSD
-67,La Roche-Posay,"La Roche-Posay Cicaplast Balm B5+,Madecassoside + Shea Butter + Vitamin B5 Panthenol,Healing Ointment & Therapeutic Multi Purpose Calming Cream for Dry & Irritated Skin,Paraben Free,100ml,(Pack of 2)",B0GHC8FT11
 68,JOODOC,JOODOC Rose Gentle Cleansing Milk 250ml,B0GJCMYMJ4
 69,IsNtree,ISNTREE Onion Newpair Ampoule Plus 50ml 1.69 fl.oz – Uneven Skin Tone Care | Hydrating & Soothing Ampoule | Red Onion Extract & Niacinamide | Lightweight Watery Texture | Korean Skincare,B0GJZ94R1C
 70,DearKlairs,"DearKlairs EGF Serum - Blue Youth Activating Drop, 1.69 Fl Oz",B0GK11JYNC
 71,CENTELLIAN 24,"CENTELLIAN 24 Madeca Derma Shield Vital Dewy Sunscreen - Hydrating, Firming",B0GL86CH4N
 72,IOPE,"IOPE XMD Stem III Clinical Recovery Serum - Professional PDRN Treatment-Level Results - Visibly Firms, Plumps Volume, and Refines Pores - With Hyaluronic Acid - 1.01 fl. oz.",B0GMRSG6YF
-73,Caudalie,Caudalie Beauty Elixir Face Mist - 100 mL Full Size and 30 mL Travel Size,B0GMRXCY3Z
 74,GOODAL,"GOODAL Heartleaf Soothing Moisture Sunscreen, Broad Spectrum SPF 50, Hydrating Korean Face Sunscreen, No White Cast, Lightweight Dewy Finish, Reef-Friendly, Vegan, Korean Skincare, 1.69 Fl Oz",B0GQXRWS4J
 75,SUNGBOON EDITOR,"SUNGBOON EDITOR Glow Intensive Deep Collagen Silk Peptide EGF Ampoule, Copper Peptides Serum for Face with Multi Peptides, Hydrating Korean Skincare Facial Serum for Smooth-Looking Skin, 1.35 fl oz",B0GS1DYZHG
 76,numbuzin,"numbuzin No.3 Bifida Bakuchiol Exfoliating Toner Pads - PHA + LHA Pore Care, Dual-Sided Pads for Blackheads & Whiteheads, Gentle for Sensitive Skin, 6.42 fl oz",B0GYZBPT17
-77,Generic,"Bepanthnn Bepant Nappy Care Ointment for Diaper Rash Protection & Skin Barrier, Ungüento protector para la piel Crema hidratante y protectora, tubo de 100g",B0H9SLPS86

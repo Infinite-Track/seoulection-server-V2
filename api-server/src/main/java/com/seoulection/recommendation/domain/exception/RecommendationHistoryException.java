@@ -7,7 +7,7 @@ public class RecommendationHistoryException extends RuntimeException {
         INVALID_PAGE_SIZE("INVALID_PAGE_SIZE", "Page size must be between 1 and 50."),
         RECOMMENDATION_ITEM_NOT_FOUND(
                 "RECOMMENDATION_ITEM_NOT_FOUND",
-                "추천 내역을 찾을 수 없습니다."
+                "We couldn't find that recommendation."
         );
 
         private final String code;

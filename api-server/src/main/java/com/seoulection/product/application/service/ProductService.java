@@ -30,7 +30,7 @@ import com.seoulection.product.infrastructure.persistence.jpa.YoutuberReviewJpaR
 import com.seoulection.recommendation.application.RecommendationHistoryService;
 import com.seoulection.recommendation.domain.entity.RecommendationItem;
 import com.seoulection.skin.domain.entity.SkinReport;
-import com.seoulection.skin.domain.repository.PhotoQualityPolicyRepository;
+import com.seoulection.skin.application.SkinScoreCombiner;
 import com.seoulection.skin.domain.repository.SkinReportRepository;
 import com.seoulection.survey.application.SurveyFeatureResolver;
 import com.seoulection.survey.application.dto.command.SubmitSurveyCommand;
@@ -70,7 +70,7 @@ public class ProductService {
     private final ProductCatalogCursorCodec productCatalogCursorCodec;
     private final SurveyFeatureResolver surveyFeatureResolver;
     private final RateLimiter rateLimiter;
-    private final PhotoQualityPolicyRepository photoQualityPolicyRepository;
+    private final SkinScoreCombiner skinScoreCombiner;
     private final ProductReviewJpaRepository productReviewJpaRepository;
     private final YoutuberReviewJpaRepository youtuberReviewJpaRepository;
     private final ProductInciAnalysisRepository productInciAnalysisRepository;
@@ -158,23 +158,18 @@ public class ProductService {
 
         SurveyDerivedInput surveyInput = surveyFeatureResolver.resolve(userId);
 
-        // 사진이 이 특징을 얼마나 신뢰할 수 있는지 — 분석 시점에 프론트가 선택으로 보내온 값이 있으면
-        // 그걸 쓰고, 없으면(안 보냄, Mock, 옛 리포트) 어드민이 정한 기본값으로 대신한다.
-        double photoWeight = skinReport.photoSharpness() != null
-                ? skinReport.photoSharpness()
-                : photoQualityPolicyRepository.find().defaultPhotoWeight();
+        List<com.seoulection.skin.domain.vo.CategoryScore> finalCategories =
+                skinScoreCombiner.combine(skinReport.categories(), surveyInput);
 
         RecommendationRequest request = new RecommendationRequest(
                 userId,
                 skinReport.id(),
                 skinReport.skinTypeCode(),
-                skinReport.categories(),
+                finalCategories,
                 limit == null ? 5 : limit,
                 algorithm,
                 productCategory,
-                surveyInput.avoidances(),
-                surveyInput.categoryScores(),
-                photoWeight
+                surveyInput.avoidances()
         );
 
         ProductRecommendResult recommendation = recommendationClient.recommend(request);
@@ -247,13 +242,11 @@ public class ProductService {
                 null,
                 null,
                 surveyInput.skinTypeCode(),
-                List.of(),
+                surveyInput.categoryScores(),
                 limit == null ? 5 : limit,
                 algorithm,
                 productCategory,
-                surveyInput.avoidances(),
-                surveyInput.categoryScores(),
-                null  // 사진이 아예 없는 경로라 병합 가중치 자체가 의미 없다 — recommendation-server가 기본 처리
+                surveyInput.avoidances()
         );
 
         ProductRecommendResult recommendation = recommendationClient.recommend(request);

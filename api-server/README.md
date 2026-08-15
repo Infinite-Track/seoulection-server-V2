@@ -1,11 +1,11 @@
-# 🌿 Seoulection
+# 🌿 MySeoulection
 > 서울에서 고르고, 너에게 맞추다 — AI-powered K-Beauty Personal Curator for Global Consumers
 
 [![License](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
 
 ## Overview
 
-Seoulection is an AI-based K-Beauty curation service that helps overseas consumers find the right skincare products for their skin type. Upload a selfie, get a personalized skin profile, and receive trustworthy product recommendations — filtered from influencer content and verified reviews, free from ad bias.
+MySeoulection is an AI-based K-Beauty curation service that helps overseas consumers find the right skincare products for their skin type. Upload a selfie, get a personalized skin profile, and receive trustworthy product recommendations — filtered from influencer content and verified reviews, free from ad bias.
 
 **핵심 문제:** 해외 소비자는 광고와 협찬이 섞인 K-뷰티 정보 속에서 자신의 피부에 맞는 제품을 찾기 어렵습니다.  
 **해결 방법:** 셀카 기반 피부 분석 + 광고 필터링 + 성분 기반 개인화 추천

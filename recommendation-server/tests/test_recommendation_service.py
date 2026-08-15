@@ -2,51 +2,7 @@ import unittest
 from types import SimpleNamespace
 from unittest.mock import MagicMock, patch
 
-from app.services.recommendation_service import (
-    RecommendationService,
-    merge_user_features,
-)
-
-
-class MergeUserFeaturesTest(unittest.TestCase):
-    def test_photo_wins_when_weight_not_given(self):
-        # photo_weight를 안 주면 None → 내부 기본값 1.0 → 기존 동작(사진 전적 신뢰)과 같다.
-        photo = [SimpleNamespace(key="water_score", score=0.9)]
-        survey = [SimpleNamespace(key="water_score", score=0.1)]
-
-        self.assertEqual({"water_score": 0.9}, merge_user_features(photo, survey))
-
-    def test_blends_photo_and_survey_by_weight_when_same_key_present_in_both(self):
-        photo = [SimpleNamespace(key="water_score", score=0.9)]
-        survey = [SimpleNamespace(key="water_score", score=0.1)]
-
-        self.assertAlmostEqual(
-            0.5,
-            merge_user_features(photo, survey, photo_weight=0.5)["water_score"],
-        )
-
-    def test_survey_wins_when_photo_weight_is_zero(self):
-        photo = [SimpleNamespace(key="water_score", score=0.9)]
-        survey = [SimpleNamespace(key="water_score", score=0.1)]
-
-        self.assertEqual(
-            {"water_score": 0.1},
-            merge_user_features(photo, survey, photo_weight=0.0),
-        )
-
-    def test_survey_fills_gaps_photo_does_not_cover_regardless_of_weight(self):
-        photo = [SimpleNamespace(key="acne_score", score=0.8)]
-        survey = [SimpleNamespace(key="water_score", score=0.5)]
-
-        self.assertEqual(
-            {"acne_score": 0.8, "water_score": 0.5},
-            merge_user_features(photo, survey, photo_weight=0.3),
-        )
-
-    def test_empty_survey_leaves_photo_untouched(self):
-        photo = [SimpleNamespace(key="acne_score", score=0.8)]
-
-        self.assertEqual({"acne_score": 0.8}, merge_user_features(photo, []))
+from app.services.recommendation_service import RecommendationService
 
 
 class RecommendationServiceTest(unittest.TestCase):
@@ -307,7 +263,7 @@ class RecommendationServiceTest(unittest.TestCase):
         self.assertFalse(by_id["gentle-toner"]["filtered"])
 
     @patch("app.services.recommendation_service.score_product")
-    def test_survey_categories_fill_user_features_gaps_not_covered_by_photo(
+    def test_uses_categories_as_final_user_features(
             self,
             score_product,
     ):
@@ -335,10 +291,9 @@ class RecommendationServiceTest(unittest.TestCase):
         service.recommend(
             user_id=7,
             skin_type_code="dry",
-            categories=[SimpleNamespace(key="water_score", score=0.9)],
-            survey_categories=[
-                SimpleNamespace(key="water_score", score=0.1),  # 사진과 겹침 — 버려짐
-                SimpleNamespace(key="rough_score", score=0.4),  # 사진에 없음 — 채워짐
+            categories=[
+                SimpleNamespace(key="water_score", score=0.9),
+                SimpleNamespace(key="rough_score", score=0.4),
             ],
         )
 
@@ -375,8 +330,7 @@ class RecommendationServiceTest(unittest.TestCase):
         results = service.recommend(
             user_id=None,
             skin_type_code="",
-            categories=[],
-            survey_categories=[SimpleNamespace(key="water_score", score=0.4)],
+            categories=[SimpleNamespace(key="water_score", score=0.4)],
         )
 
         self.assertEqual(["serum-1"], [product["product_id"] for product in results])

@@ -51,8 +51,6 @@ def recommend(request: RecommendRequest):
                 match_algorithm=match_algorithm,
                 category=request.product_category,
                 avoidances=request.avoidances,
-                survey_categories=request.survey_categories,
-                photo_weight=request.photo_weight,
             )
         except ValueError as error:
             raise HTTPException(status_code=404, detail=str(error))

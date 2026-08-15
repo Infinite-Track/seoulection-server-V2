@@ -25,9 +25,8 @@ import java.util.List;
  * @param topConcerns    점수 낮은 순 Top3 카테고리 key
  * @param analyzedAt     분석 시각
  * @param photoSharpness 프론트가 촬영 시점에 계산해 <b>선택으로</b> 함께 보낸 사진 선명도(0.0~1.0).
- *                       안 보내면 {@code null} — 추천 계산이 사진·설문 병합 가중치를 정할 때 쓴다
- *                       (없으면 {@code PhotoQualityPolicy} 기본값으로 대신한다). 서버가 계산하지 않고
- *                       클라이언트가 준 값을 그대로 신뢰한다 — 분석 시점에 확정해서 저장한다.
+ *                       안 보내면 {@code null}. 서버는 품질 원자료로만 보관하며, 이 값을 사진 비중으로
+ *                       직접 사용하지 않는다.
  */
 public record SkinReport(
         Long id,

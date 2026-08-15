@@ -112,6 +112,16 @@ services:
       # ⚠️ 실 API는 호출당 과금이므로 기본값을 ailabtools로 바꾸지 말 것.
       SKIN_ANALYZER: ${SKIN_ANALYZER:-mock}
       AILABTOOLS_API_KEY: ${AILABTOOLS_API_KEY:-}
+      # 구글 ID 토큰의 audience 검증에 쓴다 — 서버도 클라이언트 ID를 알아야 한다.
+      # ⚠️ 프론트의 NEXT_PUBLIC_GOOGLE_CLIENT_ID와 <b>같은 값이지만 다른 변수</b>다.
+      #    NEXT_PUBLIC_* 은 브라우저 번들용이라 서버는 읽지 않는다.
+      # 비워 두면 앱은 정상 기동하고 구글 로그인만 500으로 죽는다 — 버튼을 눌러야 드러난다.
+      # 로컬은 개발 편의를 위해 기본값을 준다(공개 클라이언트 ID라 비밀값이 아니다).
+      GOOGLE_CLIENT_ID: ${GOOGLE_CLIENT_ID:-}
+      POSTHOG_ENABLED: ${POSTHOG_ENABLED:-false}
+      POSTHOG_PROJECT_TOKEN: ${POSTHOG_PROJECT_TOKEN:-}
+      POSTHOG_HOST: ${POSTHOG_HOST:-https://us.i.posthog.com}
+      GUEST_RECOMMEND_EXPERIMENT_FLAG_KEY: ${GUEST_RECOMMEND_EXPERIMENT_FLAG_KEY:-guest-recommendation-access}
     ports:
       - "8082:8080"
     depends_on:

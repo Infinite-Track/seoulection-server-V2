@@ -3,6 +3,7 @@ package com.seoulection.skin.application;
 import com.seoulection.skin.application.dto.result.SkinAnalysisReportResult;
 import com.seoulection.skin.application.dto.result.SkinProfileResult;
 import com.seoulection.skin.domain.repository.SkinReportRepository;
+import com.seoulection.survey.application.SurveyFeatureResolver;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 
@@ -18,6 +19,8 @@ import org.springframework.stereotype.Service;
 public class SkinProfileService {
 
     private final SkinReportRepository skinReportRepository;
+    private final SurveyFeatureResolver surveyFeatureResolver;
+    private final SkinScoreCombiner skinScoreCombiner;
 
     /**
      * 이 사용자의 가장 최근 리포트. <b>다른 사용자의 것을 볼 수 없다</b> — 조회 자체가 userId로 시작하므로
@@ -26,8 +29,10 @@ public class SkinProfileService {
      * <p>아직 분석하지 않았으면 빈 프로필. 오류가 아니다.
      */
     public SkinProfileResult findMyProfile(Long userId) {
+        var surveyInput = surveyFeatureResolver.resolve(userId);
         return skinReportRepository.findLatestByUserId(userId)
-                .map(SkinAnalysisReportResult::from)
+                .map(report -> SkinAnalysisReportResult.from(report,
+                        skinScoreCombiner.combine(report.categories(), surveyInput)))
                 .map(SkinProfileResult::new)
                 .orElseGet(SkinProfileResult::empty);
     }

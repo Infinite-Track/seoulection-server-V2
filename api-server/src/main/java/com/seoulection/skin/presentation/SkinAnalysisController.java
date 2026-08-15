@@ -2,6 +2,7 @@ package com.seoulection.skin.presentation;
 
 import com.seoulection.common.ApiResponse;
 import com.seoulection.common.security.AuthenticatedUser;
+import com.seoulection.legal.application.ConsentService;
 import com.seoulection.skin.application.SkinAnalysisService;
 import com.seoulection.skin.application.dto.result.SkinAnalysisReportResult;
 import lombok.RequiredArgsConstructor;
@@ -29,6 +30,7 @@ import java.io.UncheckedIOException;
 public class SkinAnalysisController {
 
     private final SkinAnalysisService skinAnalysisService;
+    private final ConsentService consentService;
 
     /**
      * 인증은 이미 Security 필터에서 끝났다 — 여기 도달했다는 것 자체가 유효한 토큰을 가졌다는 뜻이다.
@@ -42,6 +44,9 @@ public class SkinAnalysisController {
     public SkinAnalysisReportResult analyze(@RequestParam("image") MultipartFile image,
                                             @RequestParam(value = "sharpness", required = false) Double sharpness,
                                             @AuthenticationPrincipal AuthenticatedUser user) {
+        // 사진·피부 상태를 외부 분석기에 보내기 전에 서버가 현재 버전의 동의를 확인한다.
+        // 화면 체크만 믿으면 API 직접 호출로 우회할 수 있다.
+        consentService.requireSkinAnalysisConsents(user.userId());
         validateImage(image);
 
         byte[] imageData = readBytes(image);

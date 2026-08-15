@@ -1,4 +1,4 @@
-# Seoulection 개발 컨벤션
+# MySeoulection 개발 컨벤션
 
 ## 최초 설정 (clone 후 1회)
 

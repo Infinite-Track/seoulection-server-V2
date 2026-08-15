@@ -125,19 +125,21 @@ class SurveyFeatureResolverTest {
                 answer("PORES_DIRECT", "PORES_BARELY_VISIBLE")
         ));
         given(surveyOptionRepository.findCatalog("PORES_DIRECT")).willReturn(
-                SurveyOptionCatalog.of("PORES_DIRECT", List.of(option("PORES_DIRECT", "PORES_BARELY_VISIBLE", 100)))
+                SurveyOptionCatalog.of("PORES_DIRECT", List.of(
+                        option("PORES_DIRECT", "PORES_BARELY_VISIBLE", 100)))
         );
 
         SurveyDerivedInput result = resolver.resolve(7L);
 
-        // WATER/ROUGH는 아예 답이 없으니 findCatalog을 부르지도 않고, 결과에도 없다.
+        // 나머지 특징은 아예 답이 없으니 findCatalog을 부르지도 않고, 결과에도 없다.
         assertThat(result.categoryScores()).containsExactly(
                 new CategoryScore("pores_score", "Pores", 1.0)
         );
+        assertThat(result.isConsistent("pores_score")).isTrue();
     }
 
     @Test
-    @DisplayName("PHOTO_SUBSTITUTE 문항(Q8~Q14)은 직접형 하나뿐이라 평균 없이 그 값을 그대로 쓴다")
+    @DisplayName("PHOTO_SUBSTITUTE 문항은 직접형 하나뿐이라 평균 없이 그 값을 그대로 쓴다")
     void resolve_photoSubstituteQuestion_usesSingleAnswerDirectly() {
         given(surveyAnswerRepository.findByUserId(7L)).willReturn(List.of(
                 answer("ACNE_DIRECT", "ACNE_MODERATE")
@@ -151,6 +153,54 @@ class SurveyFeatureResolverTest {
         assertThat(result.categoryScores()).containsExactly(
                 new CategoryScore("acne_score", "Acne", 0.25)
         );
+    }
+
+    @Test
+    @DisplayName("유분 직접형·상황형 답변은 유효한 선택지 점수의 평균으로 계산한다")
+    void resolve_averagesOilDirectAndSituationalAnswers() {
+        given(surveyAnswerRepository.findByUserId(7L)).willReturn(List.of(
+                answer("OILY_INTENSITY_DIRECT", "OILY_T_ZONE"),
+                answer("OILY_INTENSITY_SITUATIONAL", "OILY_SIT_END_OF_DAY")
+        ));
+        given(surveyOptionRepository.findCatalog("OILY_INTENSITY_DIRECT")).willReturn(
+                SurveyOptionCatalog.of("OILY_INTENSITY_DIRECT", List.of(
+                        option("OILY_INTENSITY_DIRECT", "OILY_T_ZONE", 33)))
+        );
+        given(surveyOptionRepository.findCatalog("OILY_INTENSITY_SITUATIONAL")).willReturn(
+                SurveyOptionCatalog.of("OILY_INTENSITY_SITUATIONAL", List.of(
+                        option("OILY_INTENSITY_SITUATIONAL", "OILY_SIT_END_OF_DAY", 66)))
+        );
+
+        SurveyDerivedInput result = resolver.resolve(7L);
+
+        assertThat(result.categoryScores()).containsExactly(
+                new CategoryScore("oily_intensity_score", "Oiliness", 49.5 / 100.0)
+        );
+        assertThat(result.isConsistent("oily_intensity_score")).isTrue();
+    }
+
+    @Test
+    @DisplayName("민감도 직접형·상황형 답변은 두 선택지 점수의 평균으로 계산한다")
+    void resolve_averagesSensitivityDirectAndSituationalAnswers() {
+        given(surveyAnswerRepository.findByUserId(7L)).willReturn(List.of(
+                answer("SENSITIVITY_DIRECT", "SENSITIVITY_SENSITIVE"),
+                answer("SENSITIVITY_SITUATIONAL", "SENSITIVITY_SIT_MILD_BRIEF")
+        ));
+        given(surveyOptionRepository.findCatalog("SENSITIVITY_DIRECT")).willReturn(
+                SurveyOptionCatalog.of("SENSITIVITY_DIRECT", List.of(
+                        option("SENSITIVITY_DIRECT", "SENSITIVITY_SENSITIVE", 33)))
+        );
+        given(surveyOptionRepository.findCatalog("SENSITIVITY_SITUATIONAL")).willReturn(
+                SurveyOptionCatalog.of("SENSITIVITY_SITUATIONAL", List.of(
+                        option("SENSITIVITY_SITUATIONAL", "SENSITIVITY_SIT_MILD_BRIEF", 66)))
+        );
+
+        SurveyDerivedInput result = resolver.resolve(7L);
+
+        assertThat(result.categoryScores()).containsExactly(
+                new CategoryScore("sensitivity_score", "Sensitivity", 0.495)
+        );
+        assertThat(result.isConsistent("sensitivity_score")).isTrue();
     }
 
     @Test

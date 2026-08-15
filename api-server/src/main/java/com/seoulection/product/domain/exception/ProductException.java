@@ -8,6 +8,10 @@ public class ProductException extends RuntimeException {
         PRODUCT_NOT_FOUND("PRODUCT_NOT_FOUND", "We couldn't find that product."),
         SKIN_REPORT_NOT_FOUND("SKIN_REPORT_NOT_FOUND", "We couldn't find that skin analysis."),
         SKIN_REPORT_FORBIDDEN("SKIN_REPORT_FORBIDDEN", "You don't have access to that skin analysis."),
+        GUEST_RECOMMENDATION_LOGIN_REQUIRED(
+                "GUEST_RECOMMENDATION_LOGIN_REQUIRED",
+                "Please log in to get product recommendations."
+        ),
         RECOMMENDATION_UNAVAILABLE("RECOMMENDATION_UNAVAILABLE", "Recommendations are temporarily unavailable.");
 
         private final String code;

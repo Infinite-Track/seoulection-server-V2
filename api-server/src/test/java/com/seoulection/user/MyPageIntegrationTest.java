@@ -61,6 +61,13 @@ class MyPageIntegrationTest {
         JsonNode tokens = login();
         accessToken = tokens.get("accessToken").asString();
         refreshToken = tokens.get("refreshToken").asString();
+        mockMvc.perform(post("/api/v1/users/me/consents")
+                        .header(HttpHeaders.AUTHORIZATION, "Bearer " + accessToken)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {"items":["AGE_OVER_14","TERMS_OF_SERVICE","PRIVACY_COLLECTION_USE",
+                                  "SENSITIVE_INFORMATION_PROCESSING","AI_ANALYSIS_DISCLAIMER"]} """))
+                .andExpect(status().isOk());
     }
 
     // ── 내 정보 조회·수정 ────────────────────────────────────────────────
@@ -255,7 +262,7 @@ class MyPageIntegrationTest {
         String otherDeviceAccess = login().get("accessToken").asString();
         assertThat(meStatus(otherDeviceAccess)).isEqualTo(200);
 
-        withdraw(PASSWORD).andExpect(status().isNoContent());
+        withdraw().andExpect(status().isNoContent());
 
         // 다른 기기 토큰도 만료를 기다리지 않고 즉시 죽는다(세대 무효화).
         assertThat(meStatus(otherDeviceAccess))
@@ -266,31 +273,16 @@ class MyPageIntegrationTest {
     }
 
     @Test
-    @DisplayName("★ 현재 비밀번호가 틀리면 400이고 계정은 지워지지 않는다")
-    void withdraw_wrongPassword_isRejectedAndKeepsAccount() throws Exception {
-        withdraw("wrong-password")
-                .andExpect(status().isBadRequest())
-                .andExpect(jsonPath("$.error.code").value("INVALID_PASSWORD"));
-
-        // 안 지워졌으니 여전히 로그인·조회가 된다.
-        loginWith(PASSWORD).andExpect(status().isOk());
-        assertThat(meStatus(accessToken)).isEqualTo(200);
-    }
-
-    @Test
     @DisplayName("토큰 없이 탈퇴하려 하면 401")
     void withdraw_withoutToken_isRejected() throws Exception {
-        mockMvc.perform(delete("/api/v1/users/me")
-                        .contentType(MediaType.APPLICATION_JSON)
-                        .content("""
-                                {"password":"%s"}""".formatted(PASSWORD)))
+        mockMvc.perform(delete("/api/v1/users/me"))
                 .andExpect(status().isUnauthorized());
     }
 
     @Test
     @DisplayName("탈퇴한 이메일로 재가입하면 409 중복 (이메일 점유는 유지된다)")
     void withdraw_thenSameEmailSignup_isDuplicate() throws Exception {
-        withdraw(PASSWORD).andExpect(status().isNoContent());
+        withdraw().andExpect(status().isNoContent());
 
         // @SQLRestriction으로 사전검사(existsByEmail)는 통과하지만, unique 제약을 든 죽은 행이 남아
         // 저장 단계에서 걸린다 → 500이 아니라 깔끔한 409 DUPLICATE_EMAIL.
@@ -304,12 +296,9 @@ class MyPageIntegrationTest {
 
     // ── 헬퍼 ───────────────────────────────────────────────────────────
 
-    private ResultActions withdraw(String password) throws Exception {
+    private ResultActions withdraw() throws Exception {
         return mockMvc.perform(delete("/api/v1/users/me")
-                .header(HttpHeaders.AUTHORIZATION, "Bearer " + accessToken)
-                .contentType(MediaType.APPLICATION_JSON)
-                .content("""
-                        {"password":"%s"}""".formatted(password)));
+                .header(HttpHeaders.AUTHORIZATION, "Bearer " + accessToken));
     }
 
     private JsonNode login() throws Exception {

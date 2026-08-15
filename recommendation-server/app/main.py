@@ -3,7 +3,7 @@ from fastapi import FastAPI
 from app.api.recommend import router as recommend_router
 
 
-app = FastAPI(title="Seoulection Recommendation Server")
+app = FastAPI(title="MySeoulection Recommendation Server")
 
 app.include_router(recommend_router)
 
