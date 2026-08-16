@@ -106,6 +106,12 @@ screen category, feature used, error status, retailer-link click event, broad
 age band, and estimated skin-type code. A link click does not necessarily mean
 that a purchase occurred.
 
+For Members, MySeoulection may also store account-linked product interaction
+signals in its own systems—such as product views, ingredient or creator-video
+views, retailer-link clicks, and like or unlike actions—to improve future
+recommendations. These account-linked signals are not sent to Google Analytics
+4 or PostHog with our internal Member user ID.
+
 We do not send our internal Member user ID, email address, nickname, facial
 photograph, questionnaire answers, exact birth year, total or category-level
 skin scores, allergy, pregnancy, or other health-related information, or raw
@@ -332,7 +338,8 @@ You may request deletion through:
 
 Account deletion is intended to delete account information, skin-analysis
 data, surveys and preferences, saved products, recommendation history,
-feedback, likes, account-linked retailer-link click records, and other data
+feedback, likes, account-linked product interaction and retailer-link click
+records, and other data
 linked to the account, subject to the limited exceptions below. Before or as
 part of deletion, selected measurements may be irreversibly transformed into
 the de-identified aggregate statistics described in Section 6.

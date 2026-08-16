@@ -11,6 +11,7 @@ import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PutMapping;
 import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.ResponseStatus;
 import org.springframework.web.bind.annotation.RestController;
 
@@ -25,18 +26,28 @@ public class ProductLikeController {
     @ResponseStatus(HttpStatus.NO_CONTENT)
     public void add(
             @PathVariable String productId,
+            @RequestBody(required = false) ProductLikeActionRequest request,
             @AuthenticationPrincipal AuthenticatedUser user
     ) {
-        productLikeService.add(user.userId(), productId);
+        if (request == null) {
+            productLikeService.add(user.userId(), productId);
+        } else {
+            productLikeService.add(user.userId(), productId, request);
+        }
     }
 
     @DeleteMapping
     @ResponseStatus(HttpStatus.NO_CONTENT)
     public void remove(
             @PathVariable String productId,
+            @RequestBody(required = false) ProductLikeActionRequest request,
             @AuthenticationPrincipal AuthenticatedUser user
     ) {
-        productLikeService.remove(user.userId(), productId);
+        if (request == null) {
+            productLikeService.remove(user.userId(), productId);
+        } else {
+            productLikeService.remove(user.userId(), productId, request);
+        }
     }
 
     @GetMapping
