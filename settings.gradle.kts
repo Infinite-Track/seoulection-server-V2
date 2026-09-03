@@ -20,4 +20,6 @@ include("services:identity-service:identity-auth")
 include("services:identity-service:identity-legal")
 include("services:identity-service:identity-app")
 
+include("services:notification-service")
+
 include("api-server")
