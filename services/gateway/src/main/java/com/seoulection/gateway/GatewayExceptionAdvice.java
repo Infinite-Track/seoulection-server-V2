@@ -9,9 +9,8 @@ import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.RestControllerAdvice;
+import org.springframework.web.client.ResourceAccessException;
 import org.springframework.web.servlet.resource.NoResourceFoundException;
-
-import java.io.IOException;
 
 /**
  * 게이트웨이가 <b>스스로</b> 만드는 오류를 {@code ApiResponse} 형식으로 바꾼다(FR-003, T021).
@@ -49,9 +48,14 @@ public class GatewayExceptionAdvice {
      *
      * <p>🔴 이걸 500 으로 내리지 말 것 — 게이트웨이가 고장난 것이 아니라 <b>하류가 없는 것</b>이고,
      * 503 이어야 클라이언트가 "잠시 후 다시"를 판단할 수 있다.
+     *
+     * <p>⚠️ <b>{@code IOException} 을 잡으면 안 잡힌다.</b> 프록시가 던지는 것은
+     * {@code ResourceAccessException} 이고, 그것은 {@code IOException} 을 <b>감싼</b>
+     * {@code RuntimeException} 이라 상속 관계가 없다. 실제로 그렇게 써서 연결 거부가
+     * catch-all 로 새어 500 이 나갔다(2026-09-03, 스택을 띄워서야 드러났다).
      */
-    @ExceptionHandler(IOException.class)
-    public ResponseEntity<ApiResponse<Void>> handleDownstreamUnreachable(IOException e) {
+    @ExceptionHandler(ResourceAccessException.class)
+    public ResponseEntity<ApiResponse<Void>> handleDownstreamUnreachable(ResourceAccessException e) {
         log.error("하류 서비스 도달 실패", e);
         return ResponseEntity.status(HttpStatus.SERVICE_UNAVAILABLE)
                 .body(ApiResponse.fail("SERVICE_UNAVAILABLE",

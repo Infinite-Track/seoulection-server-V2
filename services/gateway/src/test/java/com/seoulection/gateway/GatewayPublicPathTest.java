@@ -86,8 +86,25 @@ class GatewayPublicPathTest {
                 .andExpect(header().string(HttpHeaders.WWW_AUTHENTICATE, "Bearer"));
     }
 
-    /** 401 만 아니면 인증을 통과한 것이다(하류가 없어 502/503 이 나는 것은 정상). */
+    @Test
+    @DisplayName("🔴 하류에 닿지 못하면 503 이다 — 500 이면 게이트웨이가 고장난 것으로 읽힌다")
+    void unreachableDownstreamIs503() throws Exception {
+        // ⚠️ 이 테스트가 없으면 아래 not503() 판정이 무의미해진다. 실제로 이 경로가
+        //    500 으로 새고 있었고, 스택을 띄워서야 드러났다(2026-09-03).
+        //    원인: 프록시는 IOException 이 아니라 그것을 감싼 ResourceAccessException 을 던진다.
+        mockMvc.perform(get("/api/v1/home"))
+                .andExpect(status().isServiceUnavailable())
+                .andExpect(jsonPath("$.success").value(false))
+                .andExpect(jsonPath("$.error.code").value("SERVICE_UNAVAILABLE"));
+    }
+
+    /**
+     * 인증을 통과했다는 판정 기준.
+     *
+     * <p>⚠️ 하류(127.0.0.1:1)가 없으므로 통과한 요청은 <b>503</b> 이 된다. "401 이 아님"으로만
+     * 판정하면 404(라우트 미등록)·500(오류 형식 깨짐)까지 통과시켜 아무것도 지키지 못한다.
+     */
     private static org.hamcrest.Matcher<Integer> not401() {
-        return org.hamcrest.Matchers.not(401);
+        return org.hamcrest.Matchers.is(503);
     }
 }
