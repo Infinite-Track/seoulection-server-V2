@@ -1,0 +1,33 @@
+package com.seoulection.common.security;
+
+/**
+ * 게이트웨이가 하류 서비스에 신원을 넘길 때 쓰는 <b>헤더 이름 계약</b>.
+ *
+ * <p>양쪽(게이트웨이·서비스)이 같은 이름을 써야 하므로 <b>한 곳에서만</b> 정의한다.
+ * 문자열을 각자 적으면 오타 하나가 "인증이 통째로 안 걸리는" 결과를 낳는데,
+ * 그 상태에서도 공개 엔드포인트는 멀쩡히 동작해서 눈치채기 어렵다.
+ *
+ * <p>🔴 <b>게이트웨이는 클라이언트가 보낸 이 헤더들을 먼저 제거한 뒤 자기 값을 붙여야 한다</b>(FR-010a).
+ * 덮어쓰기에 의존하면 안 된다 — 클라이언트가 보낸 값이 살아남는 경로가 하나라도 있으면
+ * <b>게이트웨이를 정상 통과하면서도 아무나 아무 사용자로 가장</b>할 수 있다.
+ */
+public final class AuthenticationHeaders {
+
+    /** 요청 주체의 사용자 PK. */
+    public static final String USER_ID = "X-Seoulection-User-Id";
+
+    /**
+     * 이 요청에 쓰인 액세스 토큰의 {@code jti}.
+     * ⚠️ 없으면 <b>로그아웃이 어느 토큰을 취소할지 지목할 수 없다.</b>
+     */
+    public static final String TOKEN_ID = "X-Seoulection-Token-Id";
+
+    /**
+     * 그 토큰의 만료 시각(epoch seconds).
+     * ⚠️ 없으면 취소 기록의 TTL 을 남은 수명만큼만 잡을 수 없어 저장소에 기록이 영구히 쌓인다.
+     */
+    public static final String TOKEN_EXPIRES_AT = "X-Seoulection-Token-Expires-At";
+
+    private AuthenticationHeaders() {
+    }
+}

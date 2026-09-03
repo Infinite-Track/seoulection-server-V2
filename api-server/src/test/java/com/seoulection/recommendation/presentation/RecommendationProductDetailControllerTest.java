@@ -1,11 +1,11 @@
 package com.seoulection.recommendation.presentation;
 
-import com.seoulection.common.UnauthenticatedException;
+import com.seoulection.common.security.UnauthenticatedException;
 import com.seoulection.common.security.ApiResponseAuthenticationEntryPoint;
 import com.seoulection.common.security.ApiResponseErrorWriter;
 import com.seoulection.common.security.AuthenticatedUser;
 import com.seoulection.common.security.JwtAuthenticationFilter;
-import com.seoulection.common.security.SecurityConfig;
+import com.seoulection.config.SecurityConfig;
 import com.seoulection.common.security.TokenVerifier;
 import com.seoulection.recommendation.application.RecommendationProductDetailService;
 import com.seoulection.recommendation.application.dto.RecommendationProductDetailResult;

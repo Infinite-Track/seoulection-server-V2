@@ -1,13 +1,13 @@
 package com.seoulection.skin.presentation;
 
-import com.seoulection.common.UnauthenticatedException;
+import com.seoulection.common.security.UnauthenticatedException;
 import com.seoulection.common.security.ApiResponseAuthenticationEntryPoint;
 import com.seoulection.common.security.ApiResponseErrorWriter;
 import com.seoulection.common.security.AuthenticatedUser;
 import com.seoulection.common.security.JwtAuthenticationFilter;
-import com.seoulection.common.security.SecurityConfig;
+import com.seoulection.config.SecurityConfig;
 import com.seoulection.common.security.TokenVerifier;
-import com.seoulection.legal.application.ConsentService;
+import com.seoulection.skin.application.ConsentGate;
 import com.seoulection.skin.application.SkinAnalysisService;
 import com.seoulection.skin.application.SkinScoreCombiner;
 import com.seoulection.skin.domain.entity.SkinReport;
@@ -88,7 +88,7 @@ class SkinAnalysisControllerTest {
     RateLimiter rateLimiter;
 
     @MockitoBean
-    ConsentService consentService;
+    ConsentGate consentGate;
 
     @BeforeEach
     void setUp() {

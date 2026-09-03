@@ -1,5 +1,7 @@
 package com.seoulection.common.security;
 
+import com.seoulection.config.SecurityConfig;
+
 import com.seoulection.TestcontainersConfiguration;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
@@ -46,21 +48,18 @@ class SecurityBoundaryTest {
     @Test
     @DisplayName("공개 엔드포인트는 토큰 없이 도달한다 — 401이 아니어야 한다")
     void publicEndpoints_reachableWithoutToken() throws Exception {
-        // 로그인: 자격증명이 틀려도 '인증 필요(401 UNAUTHENTICATED)'가 아니라 '자격증명 오류'여야 한다.
-        // 즉 필터가 막은 게 아니라 컨트롤러까지 도달했다는 뜻.
-        mockMvc.perform(post("/api/v1/auth/login")
-                        .contentType(MediaType.APPLICATION_JSON)
-                        .content("""
-                                {"email":"nobody@b.com","password":"whatever12"}"""))
-                .andExpect(jsonPath("$.error.code").value("INVALID_CREDENTIALS"));
+        // ⚠️ 2026-09-01 이전에는 여기서 로그인·가입(공개)이 컨트롤러까지 도달하는지 봤다.
+        //    두 경로가 identity 서비스로 갔으므로 **이 서비스에 남아 있는 공개 경로**로 바꿨다.
+        //    (로그인·가입의 공개 여부는 identity 쪽 SecurityConfig 와 그 테스트가 지킨다 —
+        //     공개 경로 목록은 서비스마다 다르다, research.md R13.)
 
-        // 회원가입: 입력 검증까지 도달(400)하면 공개라는 증거.
-        mockMvc.perform(post("/api/v1/auth/signup")
-                        .contentType(MediaType.APPLICATION_JSON)
-                        .content("""
-                                {"email":"","password":"pw123456","nickname":"x","ageOver14":true,"birthYear":1998}"""))
-                .andExpect(status().isBadRequest())
-                .andExpect(jsonPath("$.error.code").value("INVALID_INPUT"));
+        // 설문 문항: 가입 전 방문자가 설문 화면을 볼 수 있어야 유입 흐름이 성립한다.
+        mockMvc.perform(get("/api/v1/survey/questions"))
+                .andExpect(status().isOk());
+
+        // 홈: 토큰 없이 200.
+        mockMvc.perform(get("/api/v1/home"))
+                .andExpect(status().isOk());
 
         // 상품 단건 조회: 401이 아니기만 하면 된다(존재하지 않는 ID라 4xx는 정상).
         MvcResult result = mockMvc.perform(get("/api/v1/products/nonexistent")).andReturn();

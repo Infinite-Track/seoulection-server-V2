@@ -1,7 +1,7 @@
 plugins {
 	java
-	id("org.springframework.boot") version "4.1.0"
-	id("io.spring.dependency-management") version "1.1.7"
+	id("org.springframework.boot")
+	id("io.spring.dependency-management")
 }
 
 group = "com.seoulection"
@@ -18,6 +18,10 @@ repositories {
 }
 
 dependencies {
+	// 공통 라이브러리(소스 의존). platform:web 은 platform:security 가 api 로 노출하므로 따로 안 적는다.
+	implementation(project(":platform:web"))
+	implementation(project(":platform:security"))
+	implementation(project(":platform:persistence"))
 	implementation("org.springdoc:springdoc-openapi-starter-webmvc-ui:2.8.6")
 	implementation("org.springframework.boot:spring-boot-starter-actuator")
 	// Prometheus 스크레이프 형식(/actuator/prometheus). runtimeOnly인 이유는 코드에서 import할 일이
@@ -45,8 +49,6 @@ dependencies {
 	// 이 프로젝트(Jackson 3, tools.jackson.*)의 클래스패스를 오염시킨다. 근거: specs/002-jwt-auth/research.md R1.
 	implementation("org.springframework.security:spring-security-oauth2-jose")
 	runtimeOnly("org.postgresql:postgresql")
-	compileOnly("org.projectlombok:lombok")
-	annotationProcessor("org.projectlombok:lombok")
 	testImplementation("org.springframework.boot:spring-boot-starter-validation-test")
 	testImplementation("org.springframework.boot:spring-boot-starter-webmvc-test")
 	testImplementation("org.springframework.boot:spring-boot-testcontainers")
@@ -56,9 +58,6 @@ dependencies {
 	testImplementation("org.testcontainers:testcontainers-mongodb")
 	// ⚠️ Redis용 Testcontainers 모듈은 없다(TC 2.0 BOM에 testcontainers-redis 부재).
 	// GenericContainer("redis:8") + @ServiceConnection으로 붙인다 — research.md R3.
-	testCompileOnly("org.projectlombok:lombok")
-	testRuntimeOnly("org.junit.platform:junit-platform-launcher")
-	testAnnotationProcessor("org.projectlombok:lombok")
 }
 
 // Docker 빌드에서 "의존성 내려받기"를 소스 복사보다 먼저 끝내기 위한 태스크(Dockerfile 2단계).
@@ -66,17 +65,4 @@ dependencies {
 // ⚠️ `gradlew dependencies`를 쓰면 안 된다 — 그건 의존성 "그래프"만 렌더링해서 POM 메타데이터만 받고,
 //    정작 덩치 큰 jar는 안 받는다. 파일을 실제로 받으려면 configuration을 resolve해야 한다.
 // bootJar에 필요한 것만 담는다(test 계열 제외) — Testcontainers·JUnit은 런타임 이미지에 불필요하다.
-tasks.register("resolveDependencies") {
-	doLast {
-		listOf("compileClasspath", "runtimeClasspath", "annotationProcessor")
-			.forEach { configurations.getByName(it).resolve() }
-	}
-}
 
-tasks.withType<Test> {
-	useJUnitPlatform()
-	// 테스트 전용 JWT 시크릿(운영 키 아님). 운영과 동일한 주입 경로(${JWT_SECRET})를 그대로 태운다 —
-	// application.properties의 jwt.secret엔 기본값이 없어야 하므로(FR-019: 미주입 시 기동 실패),
-	// 테스트도 환경변수로 준다. HS256이라 32바이트 이상이어야 한다.
-	environment("JWT_SECRET", "test-only-secret-key-not-for-production-32b+")
-}

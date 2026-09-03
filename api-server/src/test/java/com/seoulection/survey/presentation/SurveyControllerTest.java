@@ -1,6 +1,7 @@
 package com.seoulection.survey.presentation;
 
 import com.seoulection.TestcontainersConfiguration;
+import com.seoulection.support.IdentityFixture;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
@@ -16,6 +17,7 @@ import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.ObjectMapper;
 
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
+import static com.seoulection.support.IdentityFixture.asUser;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
@@ -29,7 +31,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
  * 겸하는 단일 빈이라 mock으로 덮으면 {@code AuthService} 주입이 깨져 컨텍스트가 안 뜬다.
  * 그래서 {@code MyPageIntegrationTest}처럼 실제 signup→login으로 진짜 액세스 토큰을 발급받아 태운다.
  */
-@SpringBootTest
+@SpringBootTest(properties = "app.auth.mode=header")
 @AutoConfigureMockMvc
 @Import(TestcontainersConfiguration.class)
 class SurveyControllerTest {
@@ -45,11 +47,12 @@ class SurveyControllerTest {
     @Autowired
     JdbcTemplate jdbcTemplate;
 
-    private String accessToken;
+    private long userId;
 
     @BeforeEach
-    void signUpAndLogin() throws Exception {
-        accessToken = signUpAndLoginFreshUser();
+    void prepareUser() {
+        // 가입 API 는 identity 로 갔다 — 사용자 행을 직접 넣고 신원은 헤더로 준다(IdentityFixture javadoc).
+        userId = IdentityFixture.createUser(jdbcTemplate, "survey");
     }
 
     // ── 제출 (POST /api/v1/survey) — bare 반환이라 봉투 없음: $.* (not $.data.*) ──
@@ -59,7 +62,7 @@ class SurveyControllerTest {
     void submit_authenticated_returnsBareResult() throws Exception {
         // 뒤섞어 넣어도 응답은 선언 순서(PREGNANT → FRAGRANCE_ALLERGY)
         mockMvc.perform(post("/api/v1/survey")
-                        .header(HttpHeaders.AUTHORIZATION, "Bearer " + accessToken)
+                        .with(asUser(userId))
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("""
                                 {"avoidances":["FRAGRANCE_ALLERGY","PREGNANT"],
@@ -87,7 +90,7 @@ class SurveyControllerTest {
     @DisplayName("NONE + 다른 항목 동시 선택은 단독 선택(exclusive) 위반 → 400 INVALID_INPUT")
     void submit_noneWithOthers_returns400() throws Exception {
         mockMvc.perform(post("/api/v1/survey")
-                        .header(HttpHeaders.AUTHORIZATION, "Bearer " + accessToken)
+                        .with(asUser(userId))
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("""
                                 {"avoidances":["NONE","PREGNANT"],"answers":[]}"""))
@@ -101,7 +104,7 @@ class SurveyControllerTest {
         // 선택지가 enum이던 시절엔 Jackson 역직렬화가 막던 자리다. 지금은 카탈로그 검증이 막는다 —
         // 방어선이 옮겨갔을 뿐 응답 계약(400 INVALID_INPUT)은 같아야 한다.
         mockMvc.perform(post("/api/v1/survey")
-                        .header(HttpHeaders.AUTHORIZATION, "Bearer " + accessToken)
+                        .with(asUser(userId))
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("""
                                 {"avoidances":["FOO"],"answers":[]}"""))
@@ -113,7 +116,7 @@ class SurveyControllerTest {
     @DisplayName("★ AVOIDANCE는 answers가 아니라 avoidances로만 받는다 — 섞으면 400")
     void submit_avoidanceInsideAnswers_returns400() throws Exception {
         mockMvc.perform(post("/api/v1/survey")
-                        .header(HttpHeaders.AUTHORIZATION, "Bearer " + accessToken)
+                        .with(asUser(userId))
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("""
                                 {"avoidances":[],"answers":[{"questionKey":"AVOIDANCE","codes":["NONE"]}]}"""))
@@ -125,7 +128,7 @@ class SurveyControllerTest {
     @DisplayName("answers 빈 배열 제출은 허용 → 200 (@NotEmpty가 아니라 @NotNull)")
     void submit_emptyAnswers_returns200() throws Exception {
         mockMvc.perform(post("/api/v1/survey")
-                        .header(HttpHeaders.AUTHORIZATION, "Bearer " + accessToken)
+                        .with(asUser(userId))
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("""
                                 {"avoidances":["NONE"],"answers":[]}"""))
@@ -139,7 +142,7 @@ class SurveyControllerTest {
     @DisplayName("제출 후 조회하면 200 + $.response 에 넣은 값이 재현된다 (bare — 봉투 없음)")
     void mySurvey_afterSubmit_reproducesResponse() throws Exception {
         mockMvc.perform(post("/api/v1/survey")
-                        .header(HttpHeaders.AUTHORIZATION, "Bearer " + accessToken)
+                        .with(asUser(userId))
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("""
                                 {"avoidances":["PREGNANT"],
@@ -147,7 +150,7 @@ class SurveyControllerTest {
                                             {"questionKey":"OILY_INTENSITY_DIRECT","codes":["OILY_T_ZONE"]}]}"""))
                 .andExpect(status().isOk());
 
-        mockMvc.perform(get("/api/v1/survey/me").header(HttpHeaders.AUTHORIZATION, "Bearer " + accessToken))
+        mockMvc.perform(get("/api/v1/survey/me").with(asUser(userId)))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.response.avoidances[0]").value("PREGNANT"))
                 // answers 배열 순서는 문항 노출 순서(WATER_DIRECT sortOrder 2 < OILY_INTENSITY_DIRECT sortOrder 4)
@@ -161,10 +164,10 @@ class SurveyControllerTest {
     @Test
     @DisplayName("제출한 적 없는 사용자 조회는 200 + $.response 필드 생략 (오류 아님, skin/me 패턴)")
     void mySurvey_neverSubmitted_returnsNullResponse() throws Exception {
-        // 방금 새로 가입한 사용자(=설문 낸 적 없음)의 토큰으로 조회.
-        String freshUser = signUpAndLoginFreshUser();
+        // 방금 만든 사용자(=설문 낸 적 없음)로 조회.
+        long freshUser = IdentityFixture.createUser(jdbcTemplate, "survey-fresh");
 
-        mockMvc.perform(get("/api/v1/survey/me").header(HttpHeaders.AUTHORIZATION, "Bearer " + freshUser))
+        mockMvc.perform(get("/api/v1/survey/me").with(asUser(freshUser)))
                 .andExpect(status().isOk())
                 // null 필드는 직렬화에서 생략된다(MySurveyResult(null) → $.response 키 자체가 없음). skin/me의 $.report 선례와 동일.
                 .andExpect(jsonPath("$.response").doesNotExist());
@@ -184,7 +187,7 @@ class SurveyControllerTest {
     @DisplayName("문항 조회는 시드된 15개 문항과 활성 선택지를 sortOrder 순으로 내려준다")
     void questions_returnsSeededQuestionsInOrder() throws Exception {
         mockMvc.perform(get("/api/v1/survey/questions")
-                        .header(HttpHeaders.AUTHORIZATION, "Bearer " + accessToken))
+                        .with(asUser(userId)))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.questions.length()").value(16))
                 .andExpect(jsonPath("$.questions[0].key").value("AVOIDANCE"))
@@ -246,12 +249,12 @@ class SurveyControllerTest {
                 on conflict (question_key, code) do nothing""");
 
         mockMvc.perform(get("/api/v1/survey/questions")
-                        .header(HttpHeaders.AUTHORIZATION, "Bearer " + accessToken))
+                        .with(asUser(userId)))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.questions[0].options[?(@.code == 'RETIRED_FOR_TEST')]").isEmpty());
 
         mockMvc.perform(post("/api/v1/survey")
-                        .header(HttpHeaders.AUTHORIZATION, "Bearer " + accessToken)
+                        .with(asUser(userId))
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("""
                                 {"avoidances":["RETIRED_FOR_TEST"],"answers":[]}"""))
@@ -277,20 +280,4 @@ class SurveyControllerTest {
     // ── 헬퍼 ───────────────────────────────────────────────────────────
 
     /** 유니크 이메일로 signup → login 하고 액세스 토큰을 돌려준다. nanoTime 이메일이라 서로 오염되지 않는다. */
-    private String signUpAndLoginFreshUser() throws Exception {
-        String email = "survey-%s@b.com".formatted(System.nanoTime());
-        mockMvc.perform(post("/api/v1/auth/signup")
-                        .contentType(MediaType.APPLICATION_JSON)
-                        .content("""
-                                {"email":"%s","password":"%s","nickname":"설문","ageOver14":true,"birthYear":1998}""".formatted(email, PASSWORD)))
-                .andExpect(status().isOk());
-
-        JsonNode tokens = objectMapper.readTree(mockMvc.perform(post("/api/v1/auth/login")
-                        .contentType(MediaType.APPLICATION_JSON)
-                        .content("""
-                                {"email":"%s","password":"%s"}""".formatted(email, PASSWORD)))
-                .andExpect(status().isOk())
-                .andReturn().getResponse().getContentAsString());
-        return tokens.get("accessToken").asString();
-    }
 }
