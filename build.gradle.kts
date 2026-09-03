@@ -59,6 +59,17 @@ subprojects {
         }
     }
 
+    // 🔴 파라미터 이름을 클래스 파일에 남긴다.
+    //    Spring Boot 플러그인은 이 옵션을 자동으로 붙여 주지만 `java-library` 모듈은 못 받는다.
+    //    그 상태로 컨트롤러가 라이브러리 모듈에 들어가면 @PathVariable·@RequestParam 이
+    //    이름을 못 찾아 **엔드포인트가 통째로 깨진다**(400 INVALID_INPUT,
+    //    "Name for argument of type [java.lang.String] not specified").
+    //    ⚠️ 컴파일도 되고 기동도 되고 슬라이스 테스트도 통과한다 — 실제로 호출해야 드러난다
+    //       (2026-09-03, identity 분리 후 GET /api/v1/legal/{document} 가 그렇게 깨져 있었다).
+    tasks.withType<JavaCompile> {
+        options.compilerArgs.add("-parameters")
+    }
+
     // Java 17 고정. ⚠️ 21로 올리지 말 것 — List.getFirst() 같은 21 API가 조용히 섞인다(likely-mistakes #16b).
     extensions.configure<JavaPluginExtension> {
         toolchain {
