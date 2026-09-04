@@ -27,7 +27,7 @@ dependencies {
     // 토큰의 서명·만료 검사용(Nimbus). 🔴 jjwt 를 쓰지 말 것 — Jackson 2 를 끌고 온다(#14).
     implementation("org.springframework.security:spring-security-oauth2-jose")
     // 게이트웨이가 **직접 만드는** 오류 응답도 ApiResponse 형식이어야 한다(FR-003, T021).
-    implementation(project(":platform:web"))
+    implementation(project(":common:web"))
 
     testImplementation("org.springframework.boot:spring-boot-starter-webmvc-test")
     testImplementation("org.springframework.security:spring-security-test")

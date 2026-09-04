@@ -6,7 +6,7 @@ plugins { `java-library` }
 dependencies {
     api(project(":services:identity-service:identity-user"))
     // 동의 조회는 요청 주체를 알아야 한다(@AuthenticationPrincipal AuthenticatedUser)
-    api(project(":platform:security"))
+    api(project(":common:security"))
 
     compileOnly("org.springframework.boot:spring-boot-starter-webmvc")
     compileOnly("org.springframework.boot:spring-boot-starter-validation")
