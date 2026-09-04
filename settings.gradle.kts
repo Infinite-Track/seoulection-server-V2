@@ -15,6 +15,9 @@ include("platform:experiment")
 
 // ── 배포 단위(실행 가능한 앱). 의존을 하기만 한다.
 //    🔴 platform → services 방향 의존이 생기면 그건 잘못된 것이다.
+// 🔴 유일한 외부 진입점. 다른 서비스는 게이트웨이를 몰라도 된다(의존 없음).
+include("services:gateway")
+
 include("services:identity-service:identity-user")
 include("services:identity-service:identity-auth")
 include("services:identity-service:identity-legal")
