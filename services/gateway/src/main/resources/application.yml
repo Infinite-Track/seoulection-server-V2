@@ -1,0 +1,78 @@
+spring:
+  application:
+    name: gateway
+  cloud:
+    gateway:
+      server:
+        webmvc:
+          routes:
+            # ⚠️ 순서가 중요하다 — 위에서부터 처음 맞는 것이 이긴다.
+            #    더 좁은 경로(/api/v1/product-likes/**)를 더 넓은 것보다 위에 둘 것.
+            #
+            # 🔴 tasks.md T019 는 "이 단계에서는 모든 경로가 모놀리스 하나를 가리킨다"고 적혀 있으나
+            #    그 전제는 이미 깨졌다 — identity 가 2026-09-01 에 분리되어 api-server 에
+            #    /auth·/users·/legal 이 **없다**. 모놀리스로 보내면 전부 404 다.
+            #    → 처음부터 두 대상으로 라우팅한다(T047 을 앞당긴 셈).
+
+            # ── identity-service
+            - id: identity-auth
+              uri: ${GATEWAY_IDENTITY_URI:http://localhost:8083}
+              predicates:
+                - Path=/api/v1/auth/**
+            - id: identity-users
+              uri: ${GATEWAY_IDENTITY_URI:http://localhost:8083}
+              # ⚠️ ConsentController 는 legal 도메인인데 경로가 /api/v1/users/me/consents 다.
+              #    도메인과 접두사가 어긋나 보이지만 **같은 서비스로 가므로** 예외 규칙이 필요 없다.
+              predicates:
+                - Path=/api/v1/users/**
+            - id: identity-legal
+              uri: ${GATEWAY_IDENTITY_URI:http://localhost:8083}
+              predicates:
+                - Path=/api/v1/legal/**
+
+            # ── api-server (아직 skin·survey·product·like·recommendation 이 한 덩어리)
+            #    US3·US4 에서 쪼개질 때 이 아래만 대상 주소가 갈린다.
+            - id: monolith-skin
+              uri: ${GATEWAY_MONOLITH_URI:http://localhost:8082}
+              predicates:
+                - Path=/api/v1/skin/**
+            - id: monolith-survey
+              uri: ${GATEWAY_MONOLITH_URI:http://localhost:8082}
+              predicates:
+                - Path=/api/v1/survey/**
+            - id: monolith-product-likes
+              uri: ${GATEWAY_MONOLITH_URI:http://localhost:8082}
+              # ⚠️ /products/** 보다 위에 둔다. 접두사가 다르지만 실수하기 쉬운 짝이다.
+              predicates:
+                - Path=/api/v1/product-likes/**
+            - id: monolith-products
+              uri: ${GATEWAY_MONOLITH_URI:http://localhost:8082}
+              # ⚠️ ProductLikeController 는 like 도메인인데 경로가 /api/v1/products/{id}/like 다.
+              #    둘 다 product 서비스이므로 문제가 아니다.
+              predicates:
+                - Path=/api/v1/products/**
+            - id: monolith-recommendations
+              uri: ${GATEWAY_MONOLITH_URI:http://localhost:8082}
+              predicates:
+                - Path=/api/v1/recommendations/**
+            - id: monolith-home
+              uri: ${GATEWAY_MONOLITH_URI:http://localhost:8082}
+              predicates:
+                - Path=/api/v1/home
+
+server:
+  # ⚠️ 임시 포트다. 프론트 기본값은 8082(현재 api-server)이고, T023 에서 게이트웨이가 그 자리를
+  #    승계한다 — 그래야 프론트를 한 줄도 안 고치고 전환된다(SC-001).
+  #    검증 기간에는 두 문을 나란히 열어 두고 대조한다(T029).
+  port: ${SERVER_PORT:8084}
+
+# 🔴 기본값을 두지 않는다 — 미주입 시 기동을 실패시킨다.
+#    ⚠️ 이 값은 identity(발급자)와 **반드시 같아야** 한다. 갈리면 로그인은 되는데
+#       게이트웨이가 모든 요청을 401 로 막는다.
+jwt:
+  secret: ${JWT_SECRET}
+
+logging:
+  level:
+    # 추적 식별자가 실제로 붙는지 확인할 때 켠다.
+    org.springframework.cloud.gateway: ${GATEWAY_LOG_LEVEL:INFO}

@@ -6,7 +6,7 @@
 //    그래서 auth 와 user 를 별도 *서비스*로 나누지 않는 것이기도 하다.
 plugins { `java-library` }
 dependencies {
-    api(project(":platform:web"))
-    api(project(":platform:persistence"))
+    api(project(":common:web"))
+    api(project(":common:persistence"))
     compileOnly("org.springframework.boot:spring-boot-starter-data-jpa")
 }

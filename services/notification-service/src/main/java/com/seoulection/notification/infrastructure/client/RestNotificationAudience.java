@@ -1,0 +1,41 @@
+package com.seoulection.notification.infrastructure.client;
+
+import com.seoulection.notification.application.port.NotificationAudience;
+import org.springframework.beans.factory.annotation.Value;
+import org.springframework.core.ParameterizedTypeReference;
+import org.springframework.http.client.SimpleClientHttpRequestFactory;
+import org.springframework.stereotype.Component;
+import org.springframework.web.client.RestClient;
+
+import java.time.Duration;
+import java.util.List;
+
+/**
+ * identity 에 <b>알림 수신에 동의한 사용자</b>를 물어본다.
+ *
+ * <p>🔴 동의는 identity 가 소유한다(명세 A-15). 여기에 복제하면 기록이 두 곳에 생겨 어느 쪽이 진실인지 갈린다.
+ */
+@Component
+public class RestNotificationAudience implements NotificationAudience {
+
+    private final RestClient restClient;
+
+    public RestNotificationAudience(@Value("${app.identity.base-url}") String baseUrl,
+                                    @Value("${app.identity.timeout:3s}") Duration timeout) {
+        var factory = new SimpleClientHttpRequestFactory();
+        factory.setConnectTimeout((int) timeout.toMillis());
+        factory.setReadTimeout((int) timeout.toMillis());
+        this.restClient = RestClient.builder().baseUrl(baseUrl).requestFactory(factory).build();
+    }
+
+    @Override
+    public List<Long> notifiableUserIds() {
+        // ⚠️ 실패를 빈 목록으로 뭉개지 말 것 — "아무도 동의 안 함"과 "물어보지 못함"은 다르다.
+        List<Long> ids = restClient.get()
+                .uri("/internal/v1/users/notifiable")
+                .retrieve()
+                .body(new ParameterizedTypeReference<List<Long>>() {
+                });
+        return ids == null ? List.of() : ids;
+    }
+}

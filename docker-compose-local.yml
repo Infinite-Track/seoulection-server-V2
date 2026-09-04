@@ -95,7 +95,7 @@ services:
   #       동의 확인을 identity 에 HTTP 로 묻고, 확인 실패 시 fail-closed 이기 때문이다(FR-017).
   identity-service:
     build:
-      # ⚠️ 컨텍스트는 저장소 루트다. identity 가 platform/* 를 project(":...") 로 참조한다.
+      # ⚠️ 컨텍스트는 저장소 루트다. identity 가 common/* 를 project(":...") 로 참조한다.
       context: .
       dockerfile: services/identity-service/Dockerfile
     container_name: seoulection-local-identity
@@ -131,7 +131,7 @@ services:
   api-server:
     build:
       # ⚠️ 컨텍스트는 저장소 루트다(2026-09-01). Gradle 빌드 루트가 루트로 올라갔고
-      #    api-server 가 platform/* 를 참조하므로 그 소스도 컨텍스트 안에 있어야 한다.
+      #    api-server 가 common/* 를 참조하므로 그 소스도 컨텍스트 안에 있어야 한다.
       context: .
       dockerfile: api-server/Dockerfile
     container_name: seoulection-local-api-server
@@ -185,6 +185,33 @@ services:
       redis:
         condition: service_healthy
       recommendation-server:
+        condition: service_started
+
+  # ── gateway (2026-09-03 추가, T017~T027)
+  #    외부 트래픽의 유일한 진입점이 **될 예정**이다. 지금은 아직 아니다 —
+  #    api-server(8082)·identity(8083)의 문이 그대로 열려 있고, 그건 의도된 것이다:
+  #    두 경로를 나란히 두고 기준 응답과 대조해야(T029) 차이의 원인을 가릴 수 있다.
+  #
+  #    🔴 T023 에서 이 서비스가 8082 를 승계하고 api-server·identity 의 ports 를 지운다.
+  #       그때까지는 프론트가 여전히 api-server 를 직접 본다(프론트 무수정 — SC-001).
+  gateway:
+    build:
+      context: .
+      dockerfile: services/gateway/Dockerfile
+    container_name: seoulection-local-gateway
+    environment:
+      # ⚠️ 컨테이너끼리는 퍼블리시 포트가 아니라 **컨테이너 포트**로 통신한다.
+      GATEWAY_IDENTITY_URI: http://identity-service:8083
+      GATEWAY_MONOLITH_URI: http://api-server:8080
+      # 🔴 identity·api-server 와 **같은 값**이어야 한다. 갈리면 게이트웨이가 멀쩡한 토큰을
+      #    전부 401 로 막는다 — 로그인은 되는데 그 다음이 안 되는 형태로 나타난다.
+      JWT_SECRET: "${JWT_SECRET:?JWT_SECRET 환경변수를 설정하세요 — export JWT_SECRET=$(openssl rand -base64 48)}"
+    ports:
+      - "8084:8084"
+    depends_on:
+      api-server:
+        condition: service_started
+      identity-service:
         condition: service_started
 
 volumes:
