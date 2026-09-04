@@ -19,7 +19,7 @@ RUN find . -type d -name src -prune -exec rm -rf {} + \
 # ─────────────────────────────────────────────────────────────────────────────
 # 2단계: 의존성을 레이어에 굽는다
 #
-# ⚠️ 빌드 컨텍스트는 이 디렉터리가 아니라 **저장소 루트**다 — 게이트웨이가 platform:web 을
+# ⚠️ 빌드 컨텍스트는 이 디렉터리가 아니라 **저장소 루트**다 — 게이트웨이가 common:web 을
 #    project(":...") 로 참조한다. compose·CI 는 context: "." · dockerfile: "services/gateway/Dockerfile".
 FROM eclipse-temurin:17-jdk AS builder
 WORKDIR /workspace
@@ -32,9 +32,9 @@ RUN ./gradlew :services:gateway:resolveDependencies --no-daemon
 # ─────────────────────────────────────────────────────────────────────────────
 # 3단계: 소스는 자기 의존 그래프에 있는 것만, 마지막에
 #
-# ⚠️ 게이트웨이가 쓰는 platform 은 **web 하나**다(ApiResponse). security/persistence/experiment 는
+# ⚠️ 게이트웨이가 쓰는 common 은 **web 하나**다(ApiResponse). security/persistence/experiment 는
 #    1단계가 남긴 빈 디렉터리로 충분하다. 의존을 추가하면 build.gradle.kts 와 같은 커밋에서 이 줄도 늘린다.
-COPY platform/web ./platform/web
+COPY common/web ./common/web
 COPY services/gateway/src ./services/gateway/src
 
 # 🔴 `build`/`assemble` 을 돌리지 말 것 — *-plain.jar 가 하나 더 생겨 아래 *.jar 글로브가 깨진다.

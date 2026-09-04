@@ -8,13 +8,13 @@
 rootProject.name = "seoulection"
 
 // ── 배포되지 않는 공통 라이브러리. 의존을 받기만 한다.
-include("platform:web")
-include("platform:security")
-include("platform:persistence")
-include("platform:experiment")
+include("common:web")
+include("common:security")
+include("common:persistence")
+include("common:experiment")
 
 // ── 배포 단위(실행 가능한 앱). 의존을 하기만 한다.
-//    🔴 platform → services 방향 의존이 생기면 그건 잘못된 것이다.
+//    🔴 common → services 방향 의존이 생기면 그건 잘못된 것이다.
 // 🔴 유일한 외부 진입점. 다른 서비스는 게이트웨이를 몰라도 된다(의존 없음).
 include("services:gateway")
 

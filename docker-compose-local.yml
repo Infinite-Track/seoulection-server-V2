@@ -95,7 +95,7 @@ services:
   #       동의 확인을 identity 에 HTTP 로 묻고, 확인 실패 시 fail-closed 이기 때문이다(FR-017).
   identity-service:
     build:
-      # ⚠️ 컨텍스트는 저장소 루트다. identity 가 platform/* 를 project(":...") 로 참조한다.
+      # ⚠️ 컨텍스트는 저장소 루트다. identity 가 common/* 를 project(":...") 로 참조한다.
       context: .
       dockerfile: services/identity-service/Dockerfile
     container_name: seoulection-local-identity
@@ -131,7 +131,7 @@ services:
   api-server:
     build:
       # ⚠️ 컨텍스트는 저장소 루트다(2026-09-01). Gradle 빌드 루트가 루트로 올라갔고
-      #    api-server 가 platform/* 를 참조하므로 그 소스도 컨텍스트 안에 있어야 한다.
+      #    api-server 가 common/* 를 참조하므로 그 소스도 컨텍스트 안에 있어야 한다.
       context: .
       dockerfile: api-server/Dockerfile
     container_name: seoulection-local-api-server

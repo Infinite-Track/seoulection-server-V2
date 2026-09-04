@@ -4,7 +4,7 @@
 # 이 스테이지의 산출물은 최종 이미지에 들어가지 않는다. 목적은 오직 하나 —
 # **아래 의존성 레이어가 언제 깨질지를 통제**하는 것이다.
 #
-# 🔴 이 스테이지 없이 `COPY platform`·`COPY services` 를 바로 하면, 남의 모듈 소스나
+# 🔴 이 스테이지 없이 `COPY common`·`COPY services` 를 바로 하면, 남의 모듈 소스나
 #    CLAUDE.md 한 줄만 바뀌어도 **의존성 전체가 재다운로드**된다(~49초). 004 Phase 0 에서
 #    60s→11s 로 줄여놓은 것이 그대로 되돌아간다.
 # 🔴 "COPY 한 뒤 RUN rm 으로 지우면 되지 않나"는 **안 통한다.** COPY 레이어 자체가 캐시 키라,
@@ -33,7 +33,7 @@ RUN find . -type d -name src -prune -exec rm -rf {} + \
 # 2단계: 의존성을 레이어에 굽는다
 #
 # ⚠️ 빌드 컨텍스트는 api-server/ 가 아니라 **저장소 루트**다(2026-09-01 변경).
-#    Gradle 빌드 루트가 루트로 올라갔고 api-server 는 platform/* 를 project(":...") 로 참조한다.
+#    Gradle 빌드 루트가 루트로 올라갔고 api-server 는 common/* 를 project(":...") 로 참조한다.
 #    → compose·CI 의 context 를 "." 로, dockerfile 을 "api-server/Dockerfile" 로 지정한다.
 FROM eclipse-temurin:17-jdk AS builder
 WORKDIR /workspace
@@ -49,12 +49,12 @@ RUN ./gradlew :api-server:resolveDependencies --no-daemon
 # ─────────────────────────────────────────────────────────────────────────────
 # 3단계: 소스는 **자기 의존 그래프에 있는 것만**, 마지막에
 #
-# ⚠️ platform/experiment 는 여기 없다 — api-server 가 의존하지 않는다. 의존을 추가하면
+# ⚠️ common/experiment 는 여기 없다 — api-server 가 의존하지 않는다. 의존을 추가하면
 #    build.gradle.kts 를 고치는 그 커밋에서 이 줄도 같이 추가한다(빠뜨리면 "cannot find symbol").
 # ⚠️ services/* 는 **한 줄도 복사하지 않는다.** 1단계가 남긴 빈 디렉터리로 충분하다.
-COPY platform/web ./platform/web
-COPY platform/security ./platform/security
-COPY platform/persistence ./platform/persistence
+COPY common/web ./common/web
+COPY common/security ./common/security
+COPY common/persistence ./common/persistence
 COPY api-server/src ./api-server/src
 
 # 🔴 여기서 `build`/`assemble` 을 돌리지 말 것 — `jar` 태스크가 *-plain.jar 를 하나 더 만들어

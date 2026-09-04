@@ -5,7 +5,7 @@ import io.spring.gradle.dependencymanagement.dsl.DependencyManagementExtension
 // 🔴 **여기 둘 것과 두지 말 것의 기준:**
 //    ✅ 버전 관리(BOM)와 도구(Lombok·JUnit) — 아무 "능력"도 주지 않는다.
 //    ❌ 능력을 주는 의존(security·jpa·redis·webmvc) — 여기 두면 **그걸 쓰면 안 되는 모듈도 쓸 수 있게 된다.**
-//       예: platform/persistence 는 인증을 몰라야 하는데(명세 A-18), Security 가 클래스패스에 없어서
+//       예: common/persistence 는 인증을 몰라야 하는데(명세 A-18), Security 가 클래스패스에 없어서
 //       지금은 **컴파일이 그걸 강제**한다. 루트로 올리면 그 강제가 사라진다.
 plugins {
     id("org.springframework.boot") version "4.1.0" apply false
