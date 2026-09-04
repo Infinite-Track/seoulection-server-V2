@@ -12,7 +12,7 @@ on:
       # ⚠️ 이 필터에 안 걸리면 워크플로가 "스킵"되는 게 아니라 **아예 생성되지 않는다.**
       #    새 디렉터리를 만들 때 여기 추가를 빠뜨리면 테스트가 안 도는 채로 초록불처럼 보인다.
       - 'api-server/**'
-      - 'platform/**'
+      - 'common/**'
       - 'services/**'
       - 'recommendation-server/**'
       # Gradle 빌드 루트가 저장소 루트로 올라왔다(2026-09-01). 루트 빌드 파일도 감시 대상이다.
@@ -27,7 +27,7 @@ on:
       # ⚠️ 이 필터에 안 걸리면 워크플로가 "스킵"되는 게 아니라 **아예 생성되지 않는다.**
       #    새 디렉터리를 만들 때 여기 추가를 빠뜨리면 테스트가 안 도는 채로 초록불처럼 보인다.
       - 'api-server/**'
-      - 'platform/**'
+      - 'common/**'
       - 'services/**'
       - 'recommendation-server/**'
       # Gradle 빌드 루트가 저장소 루트로 올라왔다(2026-09-01). 루트 빌드 파일도 감시 대상이다.
@@ -67,7 +67,7 @@ jobs:
           filters: |
             api:
               - 'api-server/**'
-              - 'platform/**'
+              - 'common/**'
               - 'services/**'
               - 'settings.gradle.kts'
               - 'build.gradle.kts'
@@ -183,7 +183,7 @@ jobs:
         if: needs.changes.outputs.api == 'true'
         uses: docker/build-push-action@v7
         with:
-          # ⚠️ 컨텍스트는 저장소 루트다(2026-09-01). api-server 가 platform/* 를 참조하므로
+          # ⚠️ 컨텍스트는 저장소 루트다(2026-09-01). api-server 가 common/* 를 참조하므로
           #    그 소스가 컨텍스트 안에 있어야 한다. Dockerfile 위치는 file 로 지정한다.
           context: .
           file: api-server/Dockerfile

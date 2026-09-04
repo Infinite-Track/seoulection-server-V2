@@ -18,10 +18,10 @@ repositories {
 }
 
 dependencies {
-	// 공통 라이브러리(소스 의존). platform:web 은 platform:security 가 api 로 노출하므로 따로 안 적는다.
-	implementation(project(":platform:web"))
-	implementation(project(":platform:security"))
-	implementation(project(":platform:persistence"))
+	// 공통 라이브러리(소스 의존). common:web 은 common:security 가 api 로 노출하므로 따로 안 적는다.
+	implementation(project(":common:web"))
+	implementation(project(":common:security"))
+	implementation(project(":common:persistence"))
 	implementation("org.springdoc:springdoc-openapi-starter-webmvc-ui:2.8.6")
 	implementation("org.springframework.boot:spring-boot-starter-actuator")
 	// Prometheus 스크레이프 형식(/actuator/prometheus). runtimeOnly인 이유는 코드에서 import할 일이

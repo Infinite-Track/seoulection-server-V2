@@ -18,7 +18,7 @@ RUN find . -type d -name src -prune -exec rm -rf {} + \
 # ─────────────────────────────────────────────────────────────────────────────
 # 2단계: 의존성을 레이어에 굽는다
 #
-# ⚠️ 빌드 컨텍스트는 이 디렉터리가 아니라 **저장소 루트**다 — identity 가 platform/* 를
+# ⚠️ 빌드 컨텍스트는 이 디렉터리가 아니라 **저장소 루트**다 — identity 가 common/* 를
 #    project(":...") 로 참조한다.
 #    compose·CI 는 context: "." · dockerfile: "services/identity-service/Dockerfile".
 FROM eclipse-temurin:17-jdk AS builder
@@ -32,13 +32,13 @@ RUN ./gradlew :services:identity-service:identity-app:resolveDependencies --no-d
 # ─────────────────────────────────────────────────────────────────────────────
 # 3단계: 소스는 자기 의존 그래프에 있는 것만, 마지막에
 #
-# ⚠️ identity 는 platform 셋을 다 쓴다: web(ApiResponse) · persistence(BaseEntity) ·
+# ⚠️ identity 는 common 셋을 다 쓴다: web(ApiResponse) · persistence(BaseEntity) ·
 #    security(토큰 검증·인증 필터). experiment 만 쓰지 않는다.
 # ⚠️ identity-service 는 4모듈이 서로 물려 있어 디렉터리째 가져온다 — 자기 서비스 안이므로
 #    남의 모듈 오염이 아니다(다른 서비스의 소스는 여전히 들어오지 않는다).
-COPY platform/web ./platform/web
-COPY platform/security ./platform/security
-COPY platform/persistence ./platform/persistence
+COPY common/web ./common/web
+COPY common/security ./common/security
+COPY common/persistence ./common/persistence
 COPY services/identity-service ./services/identity-service
 
 # 🔴 `build`/`assemble` 을 돌리지 말 것 — *-plain.jar 가 하나 더 생겨 아래 *.jar 글로브가 깨진다.
