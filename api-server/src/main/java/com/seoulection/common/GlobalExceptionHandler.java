@@ -1,13 +1,13 @@
 package com.seoulection.common;
 
+import com.seoulection.common.security.UnauthenticatedException;
 import com.seoulection.common.ratelimit.RateLimitExceededException;
 import com.seoulection.like.domain.exception.ProductLikeException;
-import com.seoulection.legal.application.ConsentRequiredException;
 import com.seoulection.product.domain.exception.ProductException;
 import com.seoulection.recommendation.domain.exception.RecommendationHistoryException;
+import com.seoulection.skin.domain.exception.ConsentNotSatisfiedException;
 import com.seoulection.skin.domain.exception.SkinAnalysisException;
 import com.seoulection.skin.domain.exception.SkinAnalysisException.Reason;
-import com.seoulection.user.domain.exception.AuthException;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.dao.QueryTimeoutException;
@@ -27,23 +27,40 @@ import org.springframework.web.multipart.support.MissingServletRequestPartExcept
 /**
  * 컨트롤러 전역 예외 처리. 모든 에러를 {@link ApiResponse} 실패 포맷으로 통일한다.
  */
+// ⚠️ ConsentRequiredException·AuthException 핸들러는 여기 없다 — 그 예외들이 identity-service 로 떠났다(2026-09-01).
+//    identity 는 자기 advice 로 같은 상태코드·같은 error.code 를 낸다. MSA 에서는 예외 타입이 사는 서비스가
+//    그 처리도 갖는다 — @RestControllerAdvice 는 한 컨텍스트 안에서만 동작하기 때문이다.
 @RestControllerAdvice
 public class GlobalExceptionHandler {
 
     private static final Logger log = LoggerFactory.getLogger(GlobalExceptionHandler.class);
 
-    /** 현재 법률 문서 버전의 필수 동의가 없어 피부 분석을 처리할 수 없음 → 403. */
-    @ExceptionHandler(ConsentRequiredException.class)
-    public ResponseEntity<ApiResponse<Void>> handleConsentRequired(ConsentRequiredException e) {
-        log.info("필수 동의 없음: {}", e.missing());
-        return ResponseEntity.status(HttpStatus.FORBIDDEN)
-                .body(ApiResponse.fail("CONSENT_REQUIRED", "Please accept the required items to continue with skin analysis."));
-    }
 
     /**
      * 피부 분석 실패 → 원인({@link Reason})별로 상태코드를 가른다.
      * 사용자에겐 {@link Reason#userMessage()}만 노출하고, 내부 상세는 로그로만 남긴다.
      */
+    /**
+     * 동의가 확인되지 않아 분석을 진행하지 않았다.
+     *
+     * <p>🔴 <b>"동의 안 함"과 "확인 불가"를 다른 응답으로 가른다.</b> 사용자가 할 수 있는 일이 다르다 —
+     * 앞은 동의하면 해결되고, 뒤는 기다리는 것 말고 없다. 뭉개면 이미 한 동의를 계속 다시 하려 든다.
+     *
+     * <p>403/CONSENT_REQUIRED 는 identity 분리 이전과 <b>같은 응답</b>이다(계약 불변, INV-3·INV-4).
+     */
+    @ExceptionHandler(ConsentNotSatisfiedException.class)
+    public ResponseEntity<ApiResponse<Void>> handleConsentNotSatisfied(ConsentNotSatisfiedException e) {
+        if (e.isUnavailable()) {
+            log.error("동의 확인 불가 — 분석을 진행하지 않았다", e);
+            return ResponseEntity.status(HttpStatus.SERVICE_UNAVAILABLE)
+                    .body(ApiResponse.fail("CONSENT_CHECK_UNAVAILABLE",
+                            "We couldn't verify your consent right now. Please try again shortly."));
+        }
+        return ResponseEntity.status(HttpStatus.FORBIDDEN)
+                .body(ApiResponse.fail("CONSENT_REQUIRED",
+                        "Please accept the required items to continue with skin analysis."));
+    }
+
     @ExceptionHandler(SkinAnalysisException.class)
     public ResponseEntity<ApiResponse<Void>> handleSkinAnalysis(SkinAnalysisException e) {
         Reason reason = e.reason();
@@ -61,12 +78,6 @@ public class GlobalExceptionHandler {
                 .body(ApiResponse.fail(reason.code(), reason.userMessage()));
     }
 
-    /** 로그인(세션) 필요한데 인증 정보 없음 → 401 */
-    @ExceptionHandler(UnauthenticatedException.class)
-    public ResponseEntity<ApiResponse<Void>> handleUnauthenticated(UnauthenticatedException e) {
-        return ResponseEntity.status(HttpStatus.UNAUTHORIZED)
-                .body(ApiResponse.fail("UNAUTHENTICATED", e.getMessage()));
-    }
 
     /**
      * 호출 횟수 제한 초과 → 429.
@@ -82,25 +93,6 @@ public class GlobalExceptionHandler {
                 .body(ApiResponse.fail("RATE_LIMITED", e.userMessage()));
     }
 
-    /**
-     * 인증·계정 실패 → 원인({@link AuthException.Reason})별 상태코드.
-     * 내부 상세(어떤 이메일/무엇이 틀렸는지)는 로그로만 남기고, 사용자에겐 userMessage만 노출.
-     */
-    @ExceptionHandler(AuthException.class)
-    public ResponseEntity<ApiResponse<Void>> handleAuth(AuthException e) {
-        AuthException.Reason reason = e.reason();
-        HttpStatus status = switch (reason) {
-            case INVALID_CREDENTIALS -> HttpStatus.UNAUTHORIZED;   // 401 자격증명 오류
-            case DUPLICATE_EMAIL -> HttpStatus.CONFLICT;           // 409 리소스 충돌
-            case INVALID_PASSWORD -> HttpStatus.BAD_REQUEST;       // 400 토큰은 멀쩡, 본문 값이 틀림
-            // 400 — 실패가 아니라 "한 단계 더": 클라이언트가 가입 정보를 받아 같은 토큰으로 재요청한다.
-            // ⚠️ 401을 주지 말 것. 프론트가 "로그인 만료"로 오해해 토큰 갱신을 시도한다(INVALID_PASSWORD와 같은 이유).
-            case SIGNUP_INFO_REQUIRED -> HttpStatus.BAD_REQUEST;
-        };
-        log.info("인증 실패 reason={}: {}", reason, e.getMessage());
-        return ResponseEntity.status(status)
-                .body(ApiResponse.fail(reason.code(), reason.userMessage()));
-    }
 
     /** 상품/추천 실패 → 원인별 상태코드. */
     @ExceptionHandler(ProductException.class)
@@ -157,77 +149,11 @@ public class GlobalExceptionHandler {
                 .body(ApiResponse.fail(reason.code(), reason.userMessage()));
     }
 
-    /** 요청 바디 검증 실패(@Valid) → 400. 첫 필드 오류 메시지를 사용자에게 노출. */
-    @ExceptionHandler(MethodArgumentNotValidException.class)
-    public ResponseEntity<ApiResponse<Void>> handleValidation(MethodArgumentNotValidException e) {
-        String msg = e.getBindingResult().getFieldErrors().stream()
-                .findFirst().map(fe -> fe.getDefaultMessage()).orElse("That input isn't valid.");
-        return ResponseEntity.badRequest().body(ApiResponse.fail("INVALID_INPUT", msg));
-    }
 
-    /**
-     * 요청 본문을 읽지 못함 → 400. 목록 밖 enum 값(예: {@code "FOO"})처럼 JSON 역직렬화가 실패하는 경우가 여기 온다.
-     * 이 핸들러가 없으면 catch-all {@code Exception}이 삼켜 <b>500으로 새므로</b>(잘못된 입력을 500으로 주는 건 계약 위반),
-     * 400 {@code INVALID_INPUT}로 떨군다. 내부 상세(어느 필드·어떤 값)는 노출하지 않는다.
-     */
-    @ExceptionHandler(HttpMessageNotReadableException.class)
-    public ResponseEntity<ApiResponse<Void>> handleNotReadable(HttpMessageNotReadableException e) {
-        return ResponseEntity.badRequest()
-                .body(ApiResponse.fail("INVALID_INPUT", "We couldn't read the request body. Check that the values are allowed."));
-    }
 
-    /** 경로 변수·쿼리 파라미터 형식 오류(UUID 등) → 400 */
-    @ExceptionHandler(MethodArgumentTypeMismatchException.class)
-    public ResponseEntity<ApiResponse<Void>> handleTypeMismatch(
-            MethodArgumentTypeMismatchException e
-    ) {
-        return ResponseEntity.badRequest()
-                .body(ApiResponse.fail("INVALID_INPUT", "A value in the request has the wrong format."));
-    }
 
-    /** 잘못된 입력(이미지 누락, 형식 오류 등) → 400 */
-    @ExceptionHandler(IllegalArgumentException.class)
-    public ResponseEntity<ApiResponse<Void>> handleIllegalArgument(IllegalArgumentException e) {
-        return ResponseEntity.badRequest()
-                .body(ApiResponse.fail("INVALID_INPUT", e.getMessage()));
-    }
 
-    /** 이미지 파트 자체가 누락된 요청 → 400 */
-    @ExceptionHandler(MissingServletRequestPartException.class)
-    public ResponseEntity<ApiResponse<Void>> handleMissingPart(MissingServletRequestPartException e) {
-        return ResponseEntity.badRequest()
-                .body(ApiResponse.fail("INVALID_INPUT", "Please attach a selfie image."));
-    }
 
-    /** 업로드 용량 초과 → 413 */
-    @ExceptionHandler(MaxUploadSizeExceededException.class)
-    public ResponseEntity<ApiResponse<Void>> handleMaxSize(MaxUploadSizeExceededException e) {
-        return ResponseEntity.status(HttpStatus.CONTENT_TOO_LARGE) // 구 PAYLOAD_TOO_LARGE (Boot 4/Spring 7에서 개명·deprecated)
-                .body(ApiResponse.fail("FILE_TOO_LARGE", "That image is too large (5MB max)."));
-    }
 
-    /**
-     * 토큰 저장소(Redis) 접근 실패 → 503. <b>401이 아니다.</b>
-     *
-     * <p>401을 주면 클라이언트가 "로그인이 만료됐다"고 오해해 갱신을 시도하고, 그것도 실패해
-     * 결국 사용자를 로그아웃시켜 버린다. Redis가 잠깐 죽은 것뿐인데 전 사용자가 튕겨나가는 건 과잉 피해다.
-     * 503은 "서버 문제이니 잠시 후 재시도하라"는 정직한 신호다.
-     *
-     * <p>이건 컨트롤러 구역(로그인·갱신)용이다. 보호 엔드포인트는 저장소 조회가 <b>필터 안</b>에서
-     * 일어나 여기 닿지 못하므로, {@code JwtAuthenticationFilter}가 같은 응답을 직접 쓴다.
-     */
-    @ExceptionHandler({RedisConnectionFailureException.class, RedisSystemException.class, QueryTimeoutException.class})
-    public ResponseEntity<ApiResponse<Void>> handleStoreUnavailable(RuntimeException e) {
-        log.error("토큰 저장소 접근 실패", e); // 내부 상세(주소·스택)는 로그로만
-        return ResponseEntity.status(HttpStatus.SERVICE_UNAVAILABLE)
-                .body(ApiResponse.fail("SERVICE_UNAVAILABLE", "Something went wrong. Please try again shortly."));
-    }
 
-    /** 예상치 못한 서버 오류 → 500 */
-    @ExceptionHandler(Exception.class)
-    public ResponseEntity<ApiResponse<Void>> handleUnexpected(Exception e) {
-        log.error("처리되지 않은 예외", e); // 사용자에겐 상세를 숨기되, 서버 로그엔 남긴다
-        return ResponseEntity.status(HttpStatus.INTERNAL_SERVER_ERROR)
-                .body(ApiResponse.fail("INTERNAL_ERROR", "Something went wrong. Please try again shortly."));
-    }
 }

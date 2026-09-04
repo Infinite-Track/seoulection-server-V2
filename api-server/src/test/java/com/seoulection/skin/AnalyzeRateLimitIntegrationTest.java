@@ -2,6 +2,12 @@ package com.seoulection.skin;
 
 import com.jayway.jsonpath.JsonPath;
 import com.seoulection.TestcontainersConfiguration;
+import com.seoulection.skin.application.ConsentGate;
+import com.seoulection.support.IdentityFixture;
+import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.test.context.bean.override.mockito.MockitoBean;
+
+import static com.seoulection.support.IdentityFixture.asUser;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -31,7 +37,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
  * 신원 없이 부를 수 있는 경로가 아예 없으므로 우회 수단이 없다.
  * (경계 자체는 {@code MemberOnlyAnalysisBoundaryTest}가 지킨다.)
  */
-@SpringBootTest
+@SpringBootTest(properties = "app.auth.mode=header")
 @AutoConfigureMockMvc
 @Import(TestcontainersConfiguration.class)
 class AnalyzeRateLimitIntegrationTest {
@@ -39,15 +45,25 @@ class AnalyzeRateLimitIntegrationTest {
     @Autowired
     MockMvc mockMvc;
 
+    @Autowired
+    JdbcTemplate jdbcTemplate;
+
+    /**
+     * 동의 확인은 identity 의 책임이라 여기서는 통과시킨다(기본 mock = 아무것도 안 함).
+     * 그 계약 자체는 {@code contracts/internal-consent.md} 와 identity 쪽 테스트가 지킨다.
+     */
+    @MockitoBean
+    ConsentGate consentGate;
+
     @Test
     @DisplayName("★ 7일에 2회 — 3회째는 429이고 Retry-After가 붙는다")
     void analysis_isLimitedPerUser() throws Exception {
-        String token = signUpAndLogin();
+        long userId = newUser();
 
-        analyze(token).andExpect(status().isOk());
-        analyze(token).andExpect(status().isOk());
+        analyze(userId).andExpect(status().isOk());
+        analyze(userId).andExpect(status().isOk());
 
-        var blocked = analyze(token)
+        var blocked = analyze(userId)
                 .andExpect(status().isTooManyRequests())
                 .andExpect(jsonPath("$.error.code").value("RATE_LIMITED"))
                 .andReturn();
@@ -61,45 +77,24 @@ class AnalyzeRateLimitIntegrationTest {
     @Test
     @DisplayName("★ 한도는 사용자별이다 — 다른 계정이 앞사람의 소진에 막히면 안 된다")
     void quota_isPerUserNotGlobal() throws Exception {
-        String exhausted = signUpAndLogin();
+        long exhausted = newUser();
         analyze(exhausted).andExpect(status().isOk());
         analyze(exhausted).andExpect(status().isOk());
         analyze(exhausted).andExpect(status().isTooManyRequests());
 
         // 키를 userId가 아니라 고정 문자열로 잡는 실수를 하면 여기서 걸린다.
-        analyze(signUpAndLogin()).andExpect(status().isOk());
+        analyze(newUser()).andExpect(status().isOk());
     }
 
-    private ResultActions analyze(String token) throws Exception {
+    private ResultActions analyze(long userId) throws Exception {
         MockMultipartFile image = new MockMultipartFile(
                 "image", "selfie.jpg", MediaType.IMAGE_JPEG_VALUE, "fake-jpeg-bytes".getBytes());
         return mockMvc.perform(multipart("/api/v1/skin/analyze").file(image)
-                .header(HttpHeaders.AUTHORIZATION, "Bearer " + token));
+                .with(asUser(userId)));
     }
 
-    private String signUpAndLogin() throws Exception {
-        String email = "ratelimit-" + System.nanoTime() + "@b.com";
-        mockMvc.perform(post("/api/v1/auth/signup")
-                        .contentType(MediaType.APPLICATION_JSON)
-                        .content("""
-                                {"email":"%s","password":"secret1234","nickname":"n","ageOver14":true,"birthYear":1998}"""
-                                .formatted(email)))
-                .andExpect(status().isOk());
-
-        String body = mockMvc.perform(post("/api/v1/auth/login")
-                        .contentType(MediaType.APPLICATION_JSON)
-                        .content("""
-                                {"email":"%s","password":"secret1234"}""".formatted(email)))
-                .andExpect(status().isOk())
-                .andReturn().getResponse().getContentAsString();
-        String token = JsonPath.read(body, "$.accessToken");
-        mockMvc.perform(post("/api/v1/users/me/consents")
-                        .header(HttpHeaders.AUTHORIZATION, "Bearer " + token)
-                        .contentType(MediaType.APPLICATION_JSON)
-                        .content("""
-                                {"items":["AGE_OVER_14","TERMS_OF_SERVICE","PRIVACY_COLLECTION_USE",
-                                  "SENSITIVE_INFORMATION_PROCESSING","AI_ANALYSIS_DISCLAIMER"]} """))
-                .andExpect(status().isOk());
-        return token;
+    /** 가입 API 는 identity 로 갔다 — 사용자 행을 직접 넣는다(IdentityFixture javadoc). */
+    private long newUser() {
+        return IdentityFixture.createUser(jdbcTemplate, "ratelimit");
     }
 }

@@ -1,0 +1,29 @@
+# 빌드 컨텍스트는 저장소 루트다(api-server/Dockerfile 주석 참조).
+# 여기 없는 것은 전부 daemon 으로 전송되므로, 빌드에 불필요한 큰 디렉터리를 반드시 제외한다.
+#
+# 🔴 **여기서 `build/` 를 빼지 말 것.** 세 Dockerfile 의 1단계가 `COPY . .` 로 컨텍스트 전체를
+#    받는다. 지금은 그 덕에 전송량이 1.01MB 이고 그 스테이지가 ~1.2초에 끝나는데,
+#    `build/` 가 들어오면 api-server/build 만 82MB 라 매 빌드가 수십 배로 비싸진다.
+#    (2026-09-03 실측. 1단계가 무엇이고 왜 있는지는 api-server/Dockerfile 주석 참조.)
+.git/
+.gradle/
+**/.gradle/
+build/
+**/build/
+out/
+**/out/
+.idea/
+**/*.iml
+.DS_Store
+**/.DS_Store
+
+# 빌드와 무관한 것들
+.dev/
+specs/
+_workspace/
+_workspace_prev/
+monitoring/
+deploy/
+postgres-init/
+recommendation-server/
+.github/

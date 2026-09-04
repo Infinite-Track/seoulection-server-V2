@@ -9,14 +9,32 @@ name: CI
 on:
   pull_request:
     paths:
+      # ⚠️ 이 필터에 안 걸리면 워크플로가 "스킵"되는 게 아니라 **아예 생성되지 않는다.**
+      #    새 디렉터리를 만들 때 여기 추가를 빠뜨리면 테스트가 안 도는 채로 초록불처럼 보인다.
       - 'api-server/**'
+      - 'platform/**'
+      - 'services/**'
       - 'recommendation-server/**'
+      # Gradle 빌드 루트가 저장소 루트로 올라왔다(2026-09-01). 루트 빌드 파일도 감시 대상이다.
+      - 'settings.gradle.kts'
+      - 'build.gradle.kts'
+      - 'gradle/**'
+      - 'gradlew'
       - '.github/workflows/ci.yml'
   push:
     branches: [main]
     paths:
+      # ⚠️ 이 필터에 안 걸리면 워크플로가 "스킵"되는 게 아니라 **아예 생성되지 않는다.**
+      #    새 디렉터리를 만들 때 여기 추가를 빠뜨리면 테스트가 안 도는 채로 초록불처럼 보인다.
       - 'api-server/**'
+      - 'platform/**'
+      - 'services/**'
       - 'recommendation-server/**'
+      # Gradle 빌드 루트가 저장소 루트로 올라왔다(2026-09-01). 루트 빌드 파일도 감시 대상이다.
+      - 'settings.gradle.kts'
+      - 'build.gradle.kts'
+      - 'gradle/**'
+      - 'gradlew'
       - '.github/workflows/ci.yml'
 
 # 같은 브랜치에 연달아 push하면 앞선 실행을 취소한다.
@@ -49,6 +67,12 @@ jobs:
           filters: |
             api:
               - 'api-server/**'
+              - 'platform/**'
+              - 'services/**'
+              - 'settings.gradle.kts'
+              - 'build.gradle.kts'
+              - 'gradle/**'
+              - 'gradlew'
             recommendation:
               - 'recommendation-server/**'
 
@@ -58,11 +82,6 @@ jobs:
     runs-on: ubuntu-latest
     # Testcontainers가 컨테이너를 못 받고 매달리면 러너가 6시간까지 돈다. 상한을 둔다.
     timeout-minutes: 20
-    defaults:
-      run:
-        # ⚠️ gradlew는 저장소 루트가 아니라 api-server/ 에 있다(모노레포).
-        working-directory: api-server
-
     steps:
       - name: 체크아웃
         uses: actions/checkout@v7
@@ -85,13 +104,13 @@ jobs:
         run: ./gradlew test --no-daemon
 
       # 실패했을 때 로그만 보고 원인을 찾기 어려우므로 HTML 리포트를 남긴다.
-      # ⚠️ 이 step은 run이 아니라 uses라서 위의 working-directory가 적용되지 않는다 → 저장소 루트 기준 경로.
+      # 프로젝트가 여럿이라 와일드카드로 모든 서브프로젝트의 리포트를 모은다.
       - name: 실패 시 테스트 리포트 업로드
         if: failure()
         uses: actions/upload-artifact@v7
         with:
           name: test-report
-          path: api-server/build/reports/tests/test
+          path: '**/build/reports/tests/test'
           retention-days: 7
 
       - name: Python 설치
@@ -164,7 +183,10 @@ jobs:
         if: needs.changes.outputs.api == 'true'
         uses: docker/build-push-action@v7
         with:
-          context: ./api-server
+          # ⚠️ 컨텍스트는 저장소 루트다(2026-09-01). api-server 가 platform/* 를 참조하므로
+          #    그 소스가 컨텍스트 안에 있어야 한다. Dockerfile 위치는 file 로 지정한다.
+          context: .
+          file: api-server/Dockerfile
           push: ${{ github.event_name == 'push' }}
           tags: ${{ steps.meta.outputs.tags }}
           labels: ${{ steps.meta.outputs.labels }}
