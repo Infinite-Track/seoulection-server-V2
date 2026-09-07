@@ -1,7 +1,7 @@
 from fastapi import APIRouter, HTTPException
 
 from app.core.config import settings
-from app.db.postgres import get_connection
+from app.db.postgres import get_legacy_connection as get_connection
 from app.db.redis import get_redis
 from app.repository.product_repository import ProductRepository
 from app.repository.recommendation_exclusion_repository import (

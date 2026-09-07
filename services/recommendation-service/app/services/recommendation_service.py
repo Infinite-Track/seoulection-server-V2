@@ -103,6 +103,7 @@ class RecommendationService:
             match_algorithm: MatchAlgorithm = DEFAULT_MATCH_ALGORITHM,
             category: str | None = None,
             avoidances: list[str] = (),
+            persist_exclusions: bool = True,
     ):
         # user_id가 없으면 비회원 요청이다 — 신원이 없으니 남길 이력도, 뺄 이력도 없다.
         # (제외 목록 조회·기록을 아예 건드리지 않는다. 대충 지어낸 id로 흉내 내지 않는다 —
@@ -159,7 +160,7 @@ class RecommendationService:
         # (그 카테고리 상품 풀 안에서) 다시 top-limit을 요청한다.
         results = scored_products[:limit]
 
-        if user_id is not None:
+        if user_id is not None and persist_exclusions:
             self.recommendation_exclusion_repository.add(
                 user_id=user_id,
                 product_ids=[product.get("product_id") for product in results],

@@ -3,3 +3,6 @@ uvicorn
 pydantic-settings
 psycopg[binary]
 redis
+
+httpx
+PyJWT>=2.10,<3
