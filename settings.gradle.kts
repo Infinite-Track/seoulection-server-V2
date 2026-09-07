@@ -29,3 +29,4 @@ include("services:notification-service")
 include("api-server")
 
 include("services:product-service")
+include("services:skin-service")
