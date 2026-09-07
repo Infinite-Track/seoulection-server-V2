@@ -58,8 +58,8 @@ if [ -z "$TAG" ]; then
   log "태그 자동 계산: $TAG"
 fi
 if [ -z "$REC_TAG" ]; then
-  REC_SHORT=$(git log -1 --abbrev=7 --format=%h -- recommendation-server/) || fail "추천 서버 커밋을 찾을 수 없다."
-  [ -n "$REC_SHORT" ] || fail "recommendation-server/ 를 건드린 커밋이 없다."
+  REC_SHORT=$(git log -1 --abbrev=7 --format=%h -- services/recommendation-service/) || fail "추천 서버 커밋을 찾을 수 없다."
+  [ -n "$REC_SHORT" ] || fail "services/recommendation-service/ 를 건드린 커밋이 없다."
   REC_TAG="sha-${REC_SHORT}"
   log "추천 서버 태그 자동 계산: $REC_TAG"
 fi
