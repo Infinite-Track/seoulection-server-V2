@@ -1,5 +1,7 @@
-// A/B 실험 플래그 평가. 여러 서비스가 같은 실험 대상을 같은 방식으로 판정해야 한다.
+// 범용 플래그 평가만 제공한다. 실험별 variant와 실패 정책은 서비스가 소유한다.
 plugins { `java-library` }
 dependencies {
-    compileOnly("org.springframework.boot:spring-boot-starter")
+    implementation("com.posthog:posthog-server:2.10.0")
+    implementation("org.slf4j:slf4j-api")
+    testImplementation("org.springframework.boot:spring-boot-starter-test")
 }
