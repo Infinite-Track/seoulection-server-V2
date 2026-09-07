@@ -139,6 +139,7 @@ services:
       SPRING_DATASOURCE_URL: jdbc:postgresql://postgres:5432/seoulection
       SPRING_DATASOURCE_USERNAME: postgres
       SPRING_DATASOURCE_PASSWORD: ""
+      ADMIN_INGREDIENT_SEED_ENABLED: "true"
       SERVER_PORT: 8081
     ports:
       - "8081:8081"
