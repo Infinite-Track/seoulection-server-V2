@@ -77,6 +77,25 @@ services:
       redis:
         condition: service_healthy
 
+  # Flyway가 product-db 스키마를 만든 뒤, 비어 있는 로컬 DB에만 기준 상품 CSV를 넣는다.
+  # 반복해서 compose up을 해도 기존 좋아요·행동 이벤트와 상품 데이터는 지우지 않는다.
+  product-db-seed:
+    image: postgres:17
+    environment:
+      PGHOST: postgres
+      PGPORT: 5432
+      POSTGRES_USER: postgres
+      POSTGRES_DB: product-db
+      PRODUCT_IMPORT_DIR: /import
+    volumes:
+      - ./postgres-init:/import:ro
+      - ./local-db-init/seed-product-db.sh:/bootstrap/seed-product-db.sh:ro
+    entrypoint: ["/bin/bash", "/bootstrap/seed-product-db.sh"]
+    restart: "no"
+    depends_on:
+      product-service:
+        condition: service_started
+
   mongo:
     image: mongo:8
     container_name: seoulection-local-mongo
