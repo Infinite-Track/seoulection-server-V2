@@ -27,3 +27,5 @@ include("services:identity-service:identity-app")
 include("services:notification-service")
 
 include("api-server")
+
+include("services:product-service")
