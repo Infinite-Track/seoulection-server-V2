@@ -121,6 +121,8 @@ public class SecurityConfig {
                 .httpBasic(basic -> basic.disable())
                 .authorizeHttpRequests(auth -> auth
                         .requestMatchers("/api/v1/products/recommendation-candidates").permitAll()
+                        // Docker 내부 관리자 호출은 Controller가 X-Service-Key를 상수 시간 비교로 검증한다.
+                        .requestMatchers("/internal/admin/**").permitAll()
                         .requestMatchers(HttpMethod.GET,
                                 "/api/v1/home", "/api/v1/products", "/api/v1/products/*").permitAll()
                         // ── API 문서(springdoc). 토큰을 받기 전에 스펙을 읽을 수 있어야 Postman·Swagger UI가 쓸모 있다.
