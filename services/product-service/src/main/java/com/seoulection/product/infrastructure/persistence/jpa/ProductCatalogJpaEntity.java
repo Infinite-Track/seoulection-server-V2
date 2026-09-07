@@ -4,18 +4,18 @@ import com.seoulection.product.domain.entity.ProductCatalog;
 import com.seoulection.product.domain.entity.ProductCatalogSummary;
 import com.seoulection.product.domain.vo.ProductUrl;
 import jakarta.persistence.Column;
-import jakarta.persistence.ConstraintMode;
+import jakarta.persistence.CascadeType;
 import jakarta.persistence.Entity;
 import jakarta.persistence.FetchType;
-import jakarta.persistence.ForeignKey;
 import jakarta.persistence.Id;
-import jakarta.persistence.JoinColumn;
-import jakarta.persistence.ManyToOne;
+import jakarta.persistence.OneToMany;
 import jakarta.persistence.Table;
 import lombok.AccessLevel;
 import lombok.NoArgsConstructor;
 
 import java.math.BigDecimal;
+import java.util.ArrayList;
+import java.util.List;
 
 @Entity
 @Table(name = "products_catalog")
@@ -49,18 +49,8 @@ public class ProductCatalogJpaEntity {
     @Column(columnDefinition = "text")
     private String content;
 
-    @Column(name = "products_url_id")
-    private Long productsUrlId;
-
-    @ManyToOne(fetch = FetchType.LAZY)
-    @JoinColumn(
-            name = "products_url_id",
-            referencedColumnName = "id",
-            insertable = false,
-            updatable = false,
-            foreignKey = @ForeignKey(value = ConstraintMode.NO_CONSTRAINT)
-    )
-    private ProductUrlJpaEntity productUrl;
+    @OneToMany(mappedBy = "product", fetch = FetchType.LAZY, cascade = CascadeType.ALL)
+    private List<ProductUrlJpaEntity> productUrls = new ArrayList<>();
 
     private ProductCatalogJpaEntity(
             String id,
@@ -71,8 +61,7 @@ public class ProductCatalogJpaEntity {
             Long mentionCount,
             BigDecimal adRatio,
             BigDecimal price,
-            String content,
-            Long productsUrlId
+            String content
     ) {
         this.id = id;
         this.name = name;
@@ -83,7 +72,6 @@ public class ProductCatalogJpaEntity {
         this.adRatio = adRatio;
         this.price = price;
         this.content = content;
-        this.productsUrlId = productsUrlId;
     }
 
     public static ProductCatalogJpaEntity create(
@@ -95,12 +83,11 @@ public class ProductCatalogJpaEntity {
             Long mentionCount,
             BigDecimal adRatio,
             BigDecimal price,
-            String content,
-            Long productsUrlId
+            String content
     ) {
         return new ProductCatalogJpaEntity(
                 id, name, category, brand, thumbnailUrl,
-                mentionCount, adRatio, price, content, productsUrlId
+                mentionCount, adRatio, price, content
         );
     }
 
@@ -128,9 +115,10 @@ public class ProductCatalogJpaEntity {
                 adRatio,
                 price,
                 content,
-                productUrl == null
-                        ? null
-                        : new ProductUrl(productUrl.url(), productUrl.domain())
+                productUrls.stream()
+                        .filter(ProductUrlJpaEntity::active)
+                        .map(link -> new ProductUrl(link.url(), link.domain(), link.region()))
+                        .toList()
         );
     }
 }

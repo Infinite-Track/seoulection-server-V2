@@ -6,6 +6,7 @@ import com.seoulection.product.application.dto.ProductReviewResult;
 import com.seoulection.product.application.dto.YoutuberReviewResult;
 import com.seoulection.product.application.dto.ProductDetailAnalysisResult;
 import com.seoulection.product.application.dto.ProductReviewSummaryResult;
+import com.seoulection.product.application.dto.PurchaseLinkResult;
 
 import java.math.BigDecimal;
 import java.util.List;
@@ -25,8 +26,7 @@ public record ProductDetailResponse(
         BigDecimal adRatio,
         BigDecimal price,
         String content,
-        String url,
-        String domain,
+        @JsonProperty("purchase_links") List<PurchaseLinkResult> purchaseLinks,
         List<String> images,
         @JsonProperty("product_reviews") List<ProductReviewResult> productReviews,
         @JsonProperty("youtuber_reviews") List<YoutuberReviewResult> youtuberReviews,
@@ -44,8 +44,7 @@ public record ProductDetailResponse(
                 product.adRatio(),
                 product.price(),
                 product.content(),
-                product.url(),
-                product.domain(),
+                product.purchaseLinks(),
                 product.images(),
                 product.productReviews(),
                 product.youtuberReviews(),

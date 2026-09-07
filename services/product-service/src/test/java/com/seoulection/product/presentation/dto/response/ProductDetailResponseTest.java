@@ -5,6 +5,8 @@ import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 
 import java.math.BigDecimal;
+import java.util.List;
+import com.seoulection.product.application.dto.PurchaseLinkResult;
 
 import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.ObjectMapper;
@@ -29,8 +31,7 @@ class ProductDetailResponseTest {
                 new BigDecimal("0.24000"),
                 new BigDecimal("19.99"),
                 "상품 상세 설명",
-                "https://shop.example/products/1",
-                "shop.example"
+                List.of(new PurchaseLinkResult("https://shop.example/products/1", "shop.example", "US"))
         );
 
         JsonNode json = objectMapper.valueToTree(ProductDetailResponse.from(result));
@@ -40,8 +41,8 @@ class ProductDetailResponseTest {
         assertThat(json.get("ad_ratio").decimalValue()).isEqualByComparingTo("0.24000");
         assertThat(json.get("price").decimalValue()).isEqualByComparingTo("19.99");
         assertThat(json.get("content").stringValue()).isEqualTo("상품 상세 설명");
-        assertThat(json.get("url").stringValue())
+        assertThat(json.get("purchase_links").get(0).get("url").stringValue())
                 .isEqualTo("https://shop.example/products/1");
-        assertThat(json.get("domain").stringValue()).isEqualTo("shop.example");
+        assertThat(json.get("purchase_links").get(0).get("domain").stringValue()).isEqualTo("shop.example");
     }
 }

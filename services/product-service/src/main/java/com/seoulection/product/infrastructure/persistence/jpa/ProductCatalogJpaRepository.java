@@ -13,9 +13,9 @@ public interface ProductCatalogJpaRepository
         extends JpaRepository<ProductCatalogJpaEntity, String> {
 
     @Query("""
-            select c
+            select distinct c
             from ProductCatalogJpaEntity c
-            left join fetch c.productUrl
+            left join fetch c.productUrls
             where c.id = :productId
             """)
     Optional<ProductCatalogJpaEntity> findDetailById(

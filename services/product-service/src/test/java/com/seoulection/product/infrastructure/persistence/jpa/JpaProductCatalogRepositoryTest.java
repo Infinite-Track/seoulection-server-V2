@@ -8,6 +8,7 @@ import com.seoulection.product.domain.vo.ProductCatalogCursor;
 import com.seoulection.product.domain.vo.ProductCatalogSearchCondition;
 import com.seoulection.product.domain.vo.ProductCatalogSort;
 import com.seoulection.product.domain.vo.ProductId;
+import com.seoulection.product.domain.vo.ProductUrl;
 import jakarta.persistence.EntityManager;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
@@ -182,13 +183,7 @@ class JpaProductCatalogRepositoryTest {
     @Test
     @DisplayName("상품 카탈로그와 URL을 한 상세 객체로 결합한다")
     void findById_withUrl() {
-        ProductUrlJpaEntity url = ProductUrlJpaEntity.create(
-                "https://shop.example/products/1",
-                "shop.example"
-        );
-        entityManager.persist(url);
-        entityManager.flush();
-        catalogJpaRepository.saveAndFlush(ProductCatalogJpaEntity.create(
+        ProductCatalogJpaEntity catalog = catalogJpaRepository.saveAndFlush(ProductCatalogJpaEntity.create(
                 "product-1",
                 "calming serum",
                 "Serum",
@@ -197,9 +192,11 @@ class JpaProductCatalogRepositoryTest {
                 25L,
                 new BigDecimal("0.24000"),
                 new BigDecimal("19.99"),
-                "상품 상세 설명",
-                url.id()
+                "상품 상세 설명"
         ));
+        entityManager.persist(ProductUrlJpaEntity.create(
+                "https://shop.example/products/1", "shop.example", "US", catalog));
+        entityManager.flush();
         entityManager.clear();
 
         ProductCatalog product = productCatalogRepository.findById(new ProductId("product-1"))
@@ -210,9 +207,8 @@ class JpaProductCatalogRepositoryTest {
         assertThat(product.adRatio()).isEqualByComparingTo("0.24000");
         assertThat(product.price()).isEqualByComparingTo("19.99");
         assertThat(product.content()).isEqualTo("상품 상세 설명");
-        assertThat(product.productUrl().url())
-                .isEqualTo("https://shop.example/products/1");
-        assertThat(product.productUrl().domain()).isEqualTo("shop.example");
+        assertThat(product.productUrls()).containsExactly(
+                new ProductUrl("https://shop.example/products/1", "shop.example", "US"));
     }
 
     @Test
@@ -227,8 +223,7 @@ class JpaProductCatalogRepositoryTest {
                 3L,
                 BigDecimal.ZERO,
                 null,
-                "상세 설명",
-                null
+                "상세 설명"
         ));
         entityManager.clear();
 
@@ -236,7 +231,7 @@ class JpaProductCatalogRepositoryTest {
                 new ProductId("product-without-url")
         ).orElseThrow();
 
-        assertThat(product.productUrl()).isNull();
+        assertThat(product.productUrls()).isEmpty();
     }
 
     private void saveCatalog(String id, String name, String brand, String category) {
@@ -253,7 +248,6 @@ class JpaProductCatalogRepositoryTest {
                 0L,
                 BigDecimal.ZERO,
                 price == null ? null : new BigDecimal(price),
-                null,
                 null
         ));
     }

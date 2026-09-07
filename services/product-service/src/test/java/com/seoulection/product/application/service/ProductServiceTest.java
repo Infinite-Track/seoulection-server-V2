@@ -113,7 +113,7 @@ class ProductServiceTest {
                 new BigDecimal("0.24000"),
                 new BigDecimal("19.99"),
                 "상품 상세 설명",
-                new ProductUrl("https://shop.example/products/1", "shop.example")
+                List.of(new ProductUrl("https://shop.example/products/1", "shop.example", "US"))
         );
         given(productCatalogRepository.findById(new ProductId("product-1")))
                 .willReturn(Optional.of(product));
@@ -130,8 +130,9 @@ class ProductServiceTest {
         assertThat(result.mentionCount()).isEqualTo(25L);
         assertThat(result.adRatio()).isEqualByComparingTo("0.24000");
         assertThat(result.content()).isEqualTo("상품 상세 설명");
-        assertThat(result.url()).isEqualTo("https://shop.example/products/1");
-        assertThat(result.domain()).isEqualTo("shop.example");
+        assertThat(result.purchaseLinks()).containsExactly(
+                new com.seoulection.product.application.dto.PurchaseLinkResult(
+                        "https://shop.example/products/1", "shop.example", "US"));
     }
 
     @Test

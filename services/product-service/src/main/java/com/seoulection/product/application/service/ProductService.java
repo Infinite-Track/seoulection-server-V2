@@ -115,7 +115,7 @@ public class ProductService {
         return new ProductDetailResult(
                 base.productId(), base.productName(), base.brand(), base.category(),
                 base.thumbnailUrl(), base.mentionCount(), base.adRatio(), base.price(), base.content(),
-                base.url(), base.domain(), base.images(), productReviews, youtuberReviews, reviewSummary, analysis
+                base.purchaseLinks(), base.images(), productReviews, youtuberReviews, reviewSummary, analysis
         );
     }
 
