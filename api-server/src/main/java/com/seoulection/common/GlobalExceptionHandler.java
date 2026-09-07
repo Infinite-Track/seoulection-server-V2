@@ -1,5 +1,8 @@
 package com.seoulection.common;
 
+import com.seoulection.common.response.ApiResponse;
+import com.seoulection.common.exception.CommonWebExceptionHandler;
+
 import com.seoulection.common.security.UnauthenticatedException;
 import com.seoulection.common.ratelimit.RateLimitExceededException;
 import com.seoulection.like.domain.exception.ProductLikeException;
@@ -10,19 +13,12 @@ import com.seoulection.skin.domain.exception.SkinAnalysisException;
 import com.seoulection.skin.domain.exception.SkinAnalysisException.Reason;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
-import org.springframework.dao.QueryTimeoutException;
-import org.springframework.data.redis.RedisConnectionFailureException;
-import org.springframework.data.redis.RedisSystemException;
 import org.springframework.http.HttpHeaders;
+import org.springframework.core.annotation.Order;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
-import org.springframework.http.converter.HttpMessageNotReadableException;
-import org.springframework.web.bind.MethodArgumentNotValidException;
 import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.RestControllerAdvice;
-import org.springframework.web.method.annotation.MethodArgumentTypeMismatchException;
-import org.springframework.web.multipart.MaxUploadSizeExceededException;
-import org.springframework.web.multipart.support.MissingServletRequestPartException;
 
 /**
  * 컨트롤러 전역 예외 처리. 모든 에러를 {@link ApiResponse} 실패 포맷으로 통일한다.
@@ -30,8 +26,9 @@ import org.springframework.web.multipart.support.MissingServletRequestPartExcept
 // ⚠️ ConsentRequiredException·AuthException 핸들러는 여기 없다 — 그 예외들이 identity-service 로 떠났다(2026-09-01).
 //    identity 는 자기 advice 로 같은 상태코드·같은 error.code 를 낸다. MSA 에서는 예외 타입이 사는 서비스가
 //    그 처리도 갖는다 — @RestControllerAdvice 는 한 컨텍스트 안에서만 동작하기 때문이다.
+@Order(0) // 공통 catch-all보다 서비스의 구체적인 예외 처리를 우선한다.
 @RestControllerAdvice
-public class GlobalExceptionHandler {
+public class GlobalExceptionHandler extends CommonWebExceptionHandler {
 
     private static final Logger log = LoggerFactory.getLogger(GlobalExceptionHandler.class);
 

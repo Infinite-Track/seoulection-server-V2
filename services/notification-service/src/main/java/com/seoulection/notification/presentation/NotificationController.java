@@ -1,6 +1,6 @@
 package com.seoulection.notification.presentation;
 
-import com.seoulection.common.ApiResponse;
+import com.seoulection.common.response.ApiResponse;
 import com.seoulection.common.security.AuthenticatedUser;
 import com.seoulection.notification.application.NotificationService;
 import com.seoulection.notification.domain.entity.Notification;

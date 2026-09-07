@@ -1,6 +1,6 @@
 package com.seoulection.common.security;
 
-import com.seoulection.common.ApiResponse;
+import com.seoulection.common.response.ApiResponse;
 import jakarta.servlet.http.HttpServletResponse;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.HttpStatus;

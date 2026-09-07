@@ -1,6 +1,6 @@
 package com.seoulection.identity.auth.presentation;
 
-import com.seoulection.common.ApiResponse;
+import com.seoulection.common.response.ApiResponse;
 import com.seoulection.common.security.AuthenticatedUser;
 import com.seoulection.identity.auth.application.AuthService;
 import com.seoulection.identity.auth.application.UserService;

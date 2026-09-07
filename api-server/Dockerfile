@@ -52,6 +52,7 @@ RUN ./gradlew :api-server:resolveDependencies --no-daemon
 # ⚠️ common/experiment 는 여기 없다 — api-server 가 의존하지 않는다. 의존을 추가하면
 #    build.gradle.kts 를 고치는 그 커밋에서 이 줄도 같이 추가한다(빠뜨리면 "cannot find symbol").
 # ⚠️ services/* 는 **한 줄도 복사하지 않는다.** 1단계가 남긴 빈 디렉터리로 충분하다.
+COPY common/contract ./common/contract
 COPY common/web ./common/web
 COPY common/security ./common/security
 COPY common/persistence ./common/persistence

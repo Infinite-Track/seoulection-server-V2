@@ -1,10 +1,12 @@
 package com.seoulection.identity.config;
 
-import com.seoulection.common.ApiResponse;
+import com.seoulection.common.response.ApiResponse;
+import com.seoulection.common.exception.CommonWebExceptionHandler;
 import com.seoulection.identity.auth.domain.exception.AuthException;
 import com.seoulection.identity.legal.application.ConsentRequiredException;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+import org.springframework.core.annotation.Order;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.ExceptionHandler;
@@ -20,8 +22,9 @@ import org.springframework.web.bind.annotation.RestControllerAdvice;
  * <p>🔴 <b>상태코드와 {@code error.code} 는 분리 이전과 같아야 한다</b>(계약 불변 INV-3·INV-4).
  * 여기서 값을 "개선"하면 프론트의 오류 분기가 조용히 어긋난다.
  */
+@Order(0) // 공통 catch-all보다 서비스의 구체적인 예외 처리를 우선한다.
 @RestControllerAdvice
-public class IdentityExceptionAdvice {
+public class IdentityExceptionAdvice extends CommonWebExceptionHandler {
 
     private static final Logger log = LoggerFactory.getLogger(IdentityExceptionAdvice.class);
 

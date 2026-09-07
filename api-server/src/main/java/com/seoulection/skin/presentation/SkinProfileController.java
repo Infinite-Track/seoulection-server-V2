@@ -1,6 +1,6 @@
 package com.seoulection.skin.presentation;
 
-import com.seoulection.common.ApiResponse;
+import com.seoulection.common.response.ApiResponse;
 import com.seoulection.common.security.AuthenticatedUser;
 import com.seoulection.skin.application.SkinProfileService;
 import com.seoulection.skin.application.dto.result.SkinProfileResult;

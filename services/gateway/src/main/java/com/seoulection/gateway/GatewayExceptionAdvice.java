@@ -1,6 +1,6 @@
 package com.seoulection.gateway;
 
-import com.seoulection.common.ApiResponse;
+import com.seoulection.common.response.ApiResponse;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.core.Ordered;
@@ -15,7 +15,7 @@ import org.springframework.web.servlet.resource.NoResourceFoundException;
 /**
  * 게이트웨이가 <b>스스로</b> 만드는 오류를 {@code ApiResponse} 형식으로 바꾼다(FR-003, T021).
  *
- * <p>⚠️ {@code platform/web} 의 {@code CommonExceptionHandler} 를 여기서 쓰지 않는다 —
+ * <p>⚠️ {@code common/web} 의 {@code GlobalExceptionHandler} 를 여기서 쓰지 않는다 —
  * 그쪽은 검증 실패·파트 누락처럼 <b>본문을 받는 API</b> 를 전제하는데 게이트웨이는 그런 API 가 없다.
  * 공유되는 것은 핸들러가 아니라 <b>응답 형식 계약</b>이다(likely-mistakes #34).
  *

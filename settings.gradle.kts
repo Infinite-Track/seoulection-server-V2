@@ -9,6 +9,7 @@ rootProject.name = "seoulection"
 
 // ── 배포되지 않는 공통 라이브러리. 의존을 받기만 한다.
 include("common:web")
+include("common:contract")
 include("common:security")
 include("common:persistence")
 include("common:experiment")

@@ -1,40 +1,59 @@
-package com.seoulection.common.web;
+package com.seoulection.common.exception;
 
-import com.seoulection.common.ApiResponse;
+import com.seoulection.common.response.ApiResponse;
+
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
-import org.springframework.core.Ordered;
-import org.springframework.core.annotation.Order;
+import org.springframework.dao.QueryTimeoutException;
+import org.springframework.web.multipart.MaxUploadSizeExceededException;
+import org.springframework.web.multipart.support.MissingServletRequestPartException;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.http.converter.HttpMessageNotReadableException;
 import org.springframework.web.bind.MethodArgumentNotValidException;
-import org.springframework.web.multipart.support.MissingServletRequestPartException;
 import org.springframework.web.bind.annotation.ExceptionHandler;
-import org.springframework.web.bind.annotation.RestControllerAdvice;
 import org.springframework.web.method.annotation.MethodArgumentTypeMismatchException;
-import org.springframework.web.multipart.MaxUploadSizeExceededException;
 
 /**
- * <b>도메인을 모르는</b> 예외 처리 — 모든 서비스가 공유한다.
- *
- * <p><b>왜 공통인가:</b> 검증 실패·본문 파싱 오류·용량 초과의 응답 형식이 서비스마다 다르면
- * 프론트가 서비스별로 분기해야 한다. 복제하면 반드시 갈린다.
- *
- * <p><b>도메인 예외는 여기 두지 않는다.</b> {@code @RestControllerAdvice} 는 한 컨텍스트 안에서만
- * 동작하므로, 예외 타입이 사는 서비스가 그 처리도 갖는다. 각 서비스는 자기 advice 를 따로 둔다.
- *
- * <p>🔴 {@code @Order(LOWEST_PRECEDENCE)} 를 빼지 말 것. 여기 catch-all({@code Exception})이 있어서,
- * 우선순위를 낮추지 않으면 <b>도메인 advice 보다 먼저 잡아 전부 500 으로 바꾼다.</b>
- *
- * <p>⚠️ 이 catch-all 은 {@code ResponseStatusException} 처럼 <b>스스로 상태코드를 들고 있는 예외</b>도
- * 삼킨다(likely-mistakes #32). 알려진 문제이며, 고치면 기존 응답이 바뀌므로 별도 결정 사항이다.
+ * 컨트롤러 전역 예외 처리. 모든 에러를 {@link ApiResponse} 실패 포맷으로 통일한다.
  */
-@Order(Ordered.LOWEST_PRECEDENCE)
-@RestControllerAdvice
-public class CommonExceptionHandler {
+// 서비스별 예외 처리를 우선하고, API 서버의 동명 핸들러와 빈 이름을 구분한다.
+public abstract class CommonWebExceptionHandler {
 
-    private static final Logger log = LoggerFactory.getLogger(CommonExceptionHandler.class);
+    private static final Logger log = LoggerFactory.getLogger(CommonWebExceptionHandler.class);
+
+    /**
+     * 도메인 실패 → 사유가 정한 상태코드.
+     *
+     * <p>예외 타입마다 핸들러를 두지 않는다. 그러면 이 파일이 모든 도메인을 import하게 되고,
+     * 모든 도메인이 common을 참조하는 상황에서 그건 순환이다. {@link DomainException} 하나만
+     * 알면 도메인이 늘어도 여기는 그대로다.
+     *
+     * <p>사용자에게는 userMessage()만 나가고 내부 상세는 로그로만 남는다. 5xx는 우리 쪽 문제라
+     * 스택까지, 4xx는 사용자가 고칠 수 있는 것이라 정보성으로 기록한다.
+     */
+    @ExceptionHandler(DomainException.class)
+    public ResponseEntity<ApiResponse<Void>> handleDomain(DomainException e) {
+        HttpStatus status = toHttpStatus(e.errorStatus());
+        if (status.is5xxServerError()) {
+            log.error("도메인 실패 code={}: {}", e.code(), e.getMessage(), e);
+        } else {
+            log.info("도메인 요청 거절 code={}: {}", e.code(), e.getMessage());
+        }
+        return ResponseEntity.status(status).body(ApiResponse.fail(e.code(), e.userMessage()));
+    }
+
+    private HttpStatus toHttpStatus(ErrorStatus status) {
+        return switch (status) {
+            case BAD_REQUEST -> HttpStatus.BAD_REQUEST;
+            case UNAUTHORIZED -> HttpStatus.UNAUTHORIZED;
+            case FORBIDDEN -> HttpStatus.FORBIDDEN;
+            case NOT_FOUND -> HttpStatus.NOT_FOUND;
+            case CONFLICT -> HttpStatus.CONFLICT;
+            case UNAVAILABLE -> HttpStatus.SERVICE_UNAVAILABLE;
+            case INTERNAL -> HttpStatus.INTERNAL_SERVER_ERROR;
+        };
+    }
 
     /** 요청 바디 검증 실패(@Valid) → 400. 첫 필드 오류 메시지를 사용자에게 노출. */
     @ExceptionHandler(MethodArgumentNotValidException.class)
@@ -69,6 +88,14 @@ public class CommonExceptionHandler {
     public ResponseEntity<ApiResponse<Void>> handleIllegalArgument(IllegalArgumentException e) {
         return ResponseEntity.badRequest()
                 .body(ApiResponse.fail("INVALID_INPUT", e.getMessage()));
+    }
+
+    /** DB·외부 저장소의 일시적 timeout은 503으로 통일한다. */
+    @ExceptionHandler(QueryTimeoutException.class)
+    public ResponseEntity<ApiResponse<Void>> handleStoreUnavailable(RuntimeException e) {
+        log.error("토큰 저장소 접근 실패", e); // 내부 상세(주소·스택)는 로그로만
+        return ResponseEntity.status(HttpStatus.SERVICE_UNAVAILABLE)
+                .body(ApiResponse.fail("SERVICE_UNAVAILABLE", "Something went wrong. Please try again shortly."));
     }
 
     /** 이미지 파트 자체가 누락된 요청 → 400 */
