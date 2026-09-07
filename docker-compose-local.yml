@@ -11,12 +11,40 @@ services:
     volumes:
       - local-pgdata:/var/lib/postgresql/data
       - ./postgres-init:/docker-entrypoint-initdb.d:ro
+      - ./local-db-init/create-service-databases.sh:/docker-entrypoint-initdb.d/99-create-service-databases.sh:ro
     healthcheck:
-      test: ["CMD-SHELL", "pg_isready -U postgres -d seoulection"]
+      # 로컬 개발용 준비 검사: 기존 볼륨에도 누락된 DB를 생성한 뒤 healthy로 표시한다.
+      # 이미 존재하는 DB는 조회만 하므로 반복 실행해도 데이터를 변경하지 않는다.
+      test:
+        - CMD-SHELL
+        - pg_isready -h 127.0.0.1 -U postgres -d seoulection && PGHOST=127.0.0.1 sh /docker-entrypoint-initdb.d/99-create-service-databases.sh
       interval: 5s
-      timeout: 3s
+      timeout: 20s
       retries: 10
       start_period: 10s
+
+  product-service:
+    build:
+      context: .
+      dockerfile: services/product-service/Dockerfile
+    container_name: seoulection-local-product-service
+    environment:
+      SPRING_DATASOURCE_URL: ${PRODUCT_DATASOURCE_URL:-jdbc:postgresql://postgres:5432/product-db}
+      SPRING_DATASOURCE_USERNAME: ${PRODUCT_DB_USERNAME:-postgres}
+      SPRING_DATASOURCE_PASSWORD: ${PRODUCT_DB_PASSWORD:-}
+      REDIS_HOST: redis
+      REDIS_PORT: 6379
+      APP_AUTH_MODE: token
+      JWT_SECRET: "${JWT_SECRET:?JWT_SECRET 환경변수를 설정하세요}"
+      SERVER_PORT: 8080
+      MANAGEMENT_PORT: 9091
+    ports:
+      - "${PRODUCT_HTTP_PORT:-8085}:8080"
+    depends_on:
+      postgres:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
 
   mongo:
     image: mongo:8
