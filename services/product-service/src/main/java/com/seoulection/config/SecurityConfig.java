@@ -88,7 +88,8 @@ public class SecurityConfig {
                 // 브라우저가 붙지 않으니 CSRF가 성립하지 않는다.
                 .csrf(csrf -> csrf.disable())
                 .sessionManagement(session -> session.sessionCreationPolicy(SessionCreationPolicy.STATELESS))
-                .authorizeHttpRequests(auth -> auth.anyRequest().permitAll())
+                .authorizeHttpRequests(auth -> auth
+                        .requestMatchers("/api/v1/products/recommendation-candidates").permitAll().anyRequest().permitAll())
                 .build();
     }
 
@@ -119,6 +120,7 @@ public class SecurityConfig {
                 .formLogin(form -> form.disable())
                 .httpBasic(basic -> basic.disable())
                 .authorizeHttpRequests(auth -> auth
+                        .requestMatchers("/api/v1/products/recommendation-candidates").permitAll()
                         .requestMatchers(HttpMethod.GET,
                                 "/api/v1/home", "/api/v1/products", "/api/v1/products/*").permitAll()
                         // ── API 문서(springdoc). 토큰을 받기 전에 스펙을 읽을 수 있어야 Postman·Swagger UI가 쓸모 있다.
