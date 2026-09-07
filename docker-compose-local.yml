@@ -23,6 +23,37 @@ services:
       retries: 10
       start_period: 10s
 
+  skin-service:
+    build:
+      context: .
+      dockerfile: services/skin-service/Dockerfile
+    environment:
+      SPRING_DATASOURCE_URL: ${SKIN_DATASOURCE_URL:-jdbc:postgresql://postgres:5432/skin-db}
+      SPRING_DATASOURCE_USERNAME: ${SKIN_DB_USERNAME:-postgres}
+      SPRING_DATASOURCE_PASSWORD: ${SKIN_DB_PASSWORD:-}
+      MONGODB_URI: mongodb://mongo:27017/skin-db
+      REDIS_HOST: redis
+      REDIS_PORT: 6379
+      APP_AUTH_MODE: token
+      JWT_SECRET: "${JWT_SECRET:?JWT_SECRET 환경변수를 설정하세요}"
+      SERVICE_API_KEY: "${SERVICE_API_KEY:?루트 .env에 SERVICE_API_KEY를 설정하세요}"
+      IDENTITY_BASE_URL: http://identity-service:8083
+      SKIN_ANALYZER: ${SKIN_ANALYZER:-mock}
+      AILABTOOLS_API_KEY: ${AILABTOOLS_API_KEY:-}
+      SERVER_PORT: 8080
+      MANAGEMENT_PORT: 9091
+    ports:
+      - "${SKIN_HTTP_PORT:-8086}:8080"
+    depends_on:
+      postgres:
+        condition: service_healthy
+      mongo:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+      identity-service:
+        condition: service_started
+
   product-service:
     build:
       context: .
@@ -36,6 +67,7 @@ services:
       REDIS_PORT: 6379
       APP_AUTH_MODE: token
       JWT_SECRET: "${JWT_SECRET:?JWT_SECRET 환경변수를 설정하세요}"
+      SERVICE_API_KEY: "${SERVICE_API_KEY:?루트 .env에 SERVICE_API_KEY를 설정하세요}"
       SERVER_PORT: 8080
       MANAGEMENT_PORT: 9091
     ports:
@@ -103,11 +135,22 @@ services:
 
   recommendation-server:
     build:
-      context: ./recommendation-server
+      context: ./services/recommendation-service
       dockerfile: Dockerfile
     container_name: seoulection-local-recommendation-server
+    command: ["sh", "-c", "python -m app.migrate && exec uvicorn app.main:app --host 0.0.0.0 --port 8000"]
     environment:
-      DATABASE_URL: postgresql://postgres@postgres:5432/seoulection
+      DATABASE_URL: postgresql://postgres@postgres:5432/recommendation-db
+      LEGACY_DATABASE_URL: postgresql://postgres@postgres:5432/seoulection
+      ENABLE_LEGACY_ENGINE_API: "true"
+      JWT_SECRET: "${JWT_SECRET:?JWT_SECRET 환경변수를 설정하세요}"
+      SERVICE_API_KEY: "${SERVICE_API_KEY:?루트 .env에 SERVICE_API_KEY를 설정하세요}"
+      SKIN_BASE_URL: http://skin-service:8080
+      PRODUCT_BASE_URL: http://product-service:8080
+      POSTHOG_ENABLED: ${POSTHOG_ENABLED:-false}
+      POSTHOG_PROJECT_TOKEN: ${POSTHOG_PROJECT_TOKEN:-}
+      POSTHOG_HOST: ${POSTHOG_HOST:-https://us.i.posthog.com}
+      GUEST_RECOMMEND_EXPERIMENT_FLAG_KEY: ${GUEST_RECOMMEND_EXPERIMENT_FLAG_KEY:-guest-recommendation-access}
       REDIS_URL: redis://redis:6379/0
       RECOMMENDATION_EXCLUSION_TTL_DAYS: 30
     ports:
@@ -231,6 +274,9 @@ services:
       # ⚠️ 컨테이너끼리는 퍼블리시 포트가 아니라 **컨테이너 포트**로 통신한다.
       GATEWAY_IDENTITY_URI: http://identity-service:8083
       GATEWAY_MONOLITH_URI: http://api-server:8080
+      GATEWAY_SKIN_URI: http://skin-service:8080
+      GATEWAY_PRODUCT_URI: http://product-service:8080
+      GATEWAY_RECOMMENDATION_URI: http://recommendation-server:8000
       # 🔴 identity·api-server 와 **같은 값**이어야 한다. 갈리면 게이트웨이가 멀쩡한 토큰을
       #    전부 401 로 막는다 — 로그인은 되는데 그 다음이 안 되는 형태로 나타난다.
       JWT_SECRET: "${JWT_SECRET:?JWT_SECRET 환경변수를 설정하세요 — export JWT_SECRET=$(openssl rand -base64 48)}"
