@@ -102,11 +102,21 @@ public class AdminProductController {
                                     rs.getBigDecimal("value_max"), rs.getString("value_unit"), rs.getString("notes")));
                 }, id);
 
-        return jdbc.query("select id,ingredient_id,raw_name,inci_order,concentration_min,concentration_max,concentration_unit,notes,source from product_ingredient where product_id=? order by inci_order",
+        // 사전 이름을 함께 준다 — 이게 없으면 호출자가 매칭 여부만 알고 "무엇에 연결됐는지" 를
+        // 보여주려고 성분마다 사전을 다시 조회해야 한다.
+        return jdbc.query("""
+                select pi.id, pi.ingredient_id, pi.raw_name, pi.inci_order,
+                       pi.concentration_min, pi.concentration_max, pi.concentration_unit,
+                       pi.notes, pi.source, i.inci_name, i.display_name_ko
+                from product_ingredient pi
+                left join ingredient i on i.id = pi.ingredient_id
+                where pi.product_id = ? order by pi.inci_order
+                """,
                 (rs,n)->new IngredientResponse(rs.getLong("id"),rs.getString("ingredient_id"),rs.getString("raw_name"),
                         rs.getObject("inci_order", Integer.class),rs.getBigDecimal("concentration_min"),
                         rs.getBigDecimal("concentration_max"),rs.getString("concentration_unit"),rs.getString("notes"),
-                        rs.getString("source"), properties.getOrDefault(rs.getLong("id"), List.of())), id);
+                        rs.getString("source"), rs.getString("inci_name"), rs.getString("display_name_ko"),
+                        properties.getOrDefault(rs.getLong("id"), List.of())), id);
     }
 
     /**
@@ -174,8 +184,10 @@ public class AdminProductController {
     public record PipelineIngredientsRequest(@NotEmpty List<@NotBlank String> ingredients, String source) {}
     public record IngredientReviewRequest(String ingredientId, BigDecimal concentrationMin, BigDecimal concentrationMax,
                                          String unit, String notes, List<PropertyValue> properties) {}
+    /** {@code inciName}/{@code displayNameKo} 는 사전에 연결됐을 때만 채워진다(연결 없으면 null). */
     public record IngredientResponse(long id,String ingredientId,String rawName,Integer order,BigDecimal concentrationMin,
                                      BigDecimal concentrationMax,String unit,String notes,String source,
+                                     String inciName,String displayNameKo,
                                      List<PropertyValue> properties) {}
     /** 제품 안에서의 성분 특성 한 줄. 수치는 min/max, 범주형은 valueText 를 쓴다(예: 분자량=저분자). */
     public record PropertyValue(String propertyKey, String displayNameKo, String valueText,
