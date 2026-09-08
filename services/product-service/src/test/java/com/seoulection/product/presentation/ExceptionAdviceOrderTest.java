@@ -1,7 +1,7 @@
 package com.seoulection.product.presentation;
 
 import com.seoulection.common.security.SecurityExceptionAdvice;
-import com.seoulection.product.config.ProductExceptionAdvice;
+import com.seoulection.config.ProductExceptionAdvice;
 import org.junit.jupiter.api.Test;
 import org.springframework.core.annotation.Order;
 import org.springframework.data.redis.RedisConnectionFailureException;

@@ -3,6 +3,8 @@ package com.seoulection.product.admin.presentation;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.NotEmpty;
+import com.seoulection.product.admin.infrastructure.AdminProductDocument;
+import com.seoulection.product.admin.infrastructure.AdminProductMongoRepository;
 import lombok.RequiredArgsConstructor;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.http.HttpStatus;
@@ -25,27 +27,47 @@ import java.util.UUID;
 @RequestMapping("/internal/admin/v1/products")
 public class AdminProductController {
     private final JdbcTemplate jdbc;
+    /**
+     * 제품 문서는 Mongo, 성분·특성은 Postgres 다.
+     *
+     * <p>성분 사전과 제품 성분 특성까지 Mongo 로 옮기지 않는 이유: 그건 읽기 모델이 아니라
+     * 어드민과 사용자가 함께 쓰는 <b>참조 데이터</b>다. CQRS 로 가르는 대상은 "제품"이지
+     * 제품에 딸린 모든 데이터가 아니다.
+     */
+    private final AdminProductMongoRepository products;
     private final ObjectMapper objectMapper;
 
     @Value("${app.service-api-key:}")
     private String serviceKey;
 
+    /**
+     * 제품 등록 — <b>MongoDB</b> 에 쓴다.
+     *
+     * <p>🔴 사용자가 읽는 products_catalog(Postgres)에 쓰지 않는다. 그러면 검수도 끝나지 않은
+     * 제품이 등록하는 순간 사용자에게 보인다. 이 시스템에서는 저장소가 곧 단계다 —
+     * Mongo 에 있으면 검수 중, products_catalog 에 있으면 공개.
+     */
     @PostMapping
     @ResponseStatus(HttpStatus.CREATED)
     public ProductResponse create(@Valid @RequestBody ProductRequest request, @RequestHeader(value="X-Service-Key", defaultValue="") String key) {
         authorize(key);
-        String id = UUID.randomUUID().toString();
-        jdbc.update("insert into products_catalog(id,name,name_ko,brand,category,mention_count,ad_ratio) values (?,?,?,?,?,0,0)",
-                id, request.name(), request.nameKo(), request.brand(), request.category());
-        return find(id);
+        var saved = products.save(new AdminProductDocument(UUID.randomUUID().toString(),
+                request.name(), request.nameKo(), request.brand(), request.category()));
+        return toResponse(saved);
     }
 
     @PatchMapping("/{id}")
     public ProductResponse update(@PathVariable String id, @Valid @RequestBody ProductRequest request, @RequestHeader(value="X-Service-Key", defaultValue="") String key) {
         authorize(key);
-        requireUpdated(jdbc.update("update products_catalog set name=?, name_ko=?, brand=?, category=? where id=?",
-                request.name(), request.nameKo(), request.brand(), request.category(), id));
-        return find(id);
+        var document = products.findById(id)
+                .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND));
+        document.update(request.name(), request.nameKo(), request.brand(), request.category());
+        return toResponse(products.save(document));
+    }
+
+    private ProductResponse toResponse(AdminProductDocument document) {
+        return new ProductResponse(document.getId(), document.getName(), document.getNameKo(),
+                document.getBrand(), document.getCategory());
     }
 
     /**
@@ -166,11 +188,9 @@ public class AdminProductController {
     //    products_catalog 에 올라온다는 것 자체가 공개이므로 별도 플래그가 중복이 된다.
     //    어드민 워크플로 상태도 MongoDB 의 ProductStatus 가 이미 소유한다.
 
-    private ProductResponse find(String id) {
-        return jdbc.query("select id,name,name_ko,brand,category from products_catalog where id=?",
-                (rs,n)->new ProductResponse(rs.getString("id"),rs.getString("name"),rs.getString("name_ko"),rs.getString("brand"),rs.getString("category")), id)
-                .stream().findFirst().orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND));
-    }
+    // 🔴 products_catalog 를 읽어 응답을 만들던 find(id) 를 지웠다. 어드민의 제품 쓰기는
+    //    Mongo 로 갔으므로 Postgres 를 되읽으면 방금 쓴 값이 없다(또는 옛 값이 나온다).
+    //    "저장 후 조회" 가 필요하면 products 저장소에서 읽을 것.
     private void requireUpdated(int count) { if (count == 0) throw new ResponseStatusException(HttpStatus.NOT_FOUND); }
     private void authorize(String actual) {
         if (serviceKey.isBlank() || !MessageDigest.isEqual(serviceKey.getBytes(StandardCharsets.UTF_8), actual.getBytes(StandardCharsets.UTF_8))) throw new ResponseStatusException(HttpStatus.FORBIDDEN);

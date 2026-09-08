@@ -19,6 +19,10 @@ repositories {
 
 dependencies {
 	// 공통 라이브러리(소스 의존). common:web 은 common:security 가 api 로 노출하므로 따로 안 적는다.
+	// 제품 도메인은 CQRS 로 갈렸다. 여기는 조립 지점이라 둘 다 의존한다.
+	implementation(project(":services:product-service:product-catalog"))
+	implementation(project(":services:product-service:product-admin"))
+	implementation("org.springframework.boot:spring-boot-starter-data-mongodb")
 	implementation(project(":common:web"))
 	implementation(project(":common:security"))
 	implementation(project(":common:persistence"))

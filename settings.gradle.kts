@@ -28,5 +28,11 @@ include("services:notification-service")
 
 include("api-server")
 
+// 제품만 CQRS 로 가른다(피부·알림 등 나머지는 그대로).
+//   product-catalog  읽기 — 사용자 조회. PostgreSQL
+//   product-admin    쓰기 — 어드민 검수. MongoDB
+// 🔴 방향은 product-admin → product-catalog 한쪽뿐이다.
 include("services:product-service")
+include("services:product-service:product-catalog")
+include("services:product-service:product-admin")
 include("services:skin-service")

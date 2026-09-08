@@ -1,4 +1,4 @@
-package com.seoulection.product.config;
+package com.seoulection.config;
 
 import com.seoulection.common.response.ApiResponse;
 import com.seoulection.common.exception.CommonWebExceptionHandler;
