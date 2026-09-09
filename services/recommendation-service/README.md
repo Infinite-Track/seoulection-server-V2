@@ -27,6 +27,9 @@ Docker: 저장소 루트에서 docker compose -f docker-compose-local.yml up --b
 JWT는 Java와 같은 HS256 시크릿, blacklist:{jti}, user:{id}:tokenGen 규칙으로 검증한다.
 실패 응답은 common/contract의 error-response.schema.json 구조를 따른다(Java JAR 의존 없음).
 PostHog control/false는 비회원 요청을 거부하며, 비활성·평가 장애 시 허용하는 기존 QA 정책을 유지한다.
+Docker Compose에서는 저장소 루트 `.env`에 `POSTHOG_ENABLED=false`를 설정한다.
+`run-local.sh`로 직접 실행할 때는 이 서비스의 `.env.local`에 설정한다.
+활성화하려면 `POSTHOG_ENABLED=true`와 `POSTHOG_PROJECT_TOKEN`을 함께 설정한다.
 API 근거: https://posthog.com/tutorials/api-feature-flags
 
 ## 데이터·배포 전환

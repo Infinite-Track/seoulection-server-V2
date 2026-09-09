@@ -27,9 +27,10 @@ class HistoryRepository:
         with self.connection.cursor() as cursor:
             for rank, result in enumerate(results, 1):
                 cursor.execute("""INSERT INTO recommendation_item
-                    (user_id, skin_report_id, algorithm_version, recommended_at, product_id, rank, snapshot)
-                    VALUES (%s,%s,%s,%s,%s,%s,%s) RETURNING id""",
-                    (user_id, report_id, algorithm, now, result["product_id"], rank, Jsonb(result)))
+                    (user_id, skin_report_id, algorithm_version, recommended_at, product_id, rank, final_score, risk_score, snapshot)
+                    VALUES (%s,%s,%s,%s,%s,%s,%s,%s,%s) RETURNING id""",
+                    (user_id, report_id, algorithm, now, result["product_id"], rank,
+                     result["final_score"], result["risk_penalty"], Jsonb(dict(result))))
                 result["recommendation_item_id"] = cursor.fetchone()[0]
         return results
 
@@ -65,6 +66,6 @@ class HistoryRepository:
         snapshot = row["snapshot"]
         return {**snapshot, "recommendation_item_id":row["id"], "skin_report_id":row["skin_report_id"],
             "algorithm_version":row["algorithm_version"], "recommended_at":row["recommended_at"],
-            "rank":row["rank"], "risk_score":snapshot.get("risk_penalty",0),
+            "rank":row["rank"], "final_score":row["final_score"], "risk_score":row["risk_score"],
             "mention_count":snapshot.get("mention_count"), "ad_ratio":snapshot.get("ad_ratio"),
             "score_detail":snapshot}

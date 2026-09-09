@@ -6,6 +6,8 @@ from app.services.service_clients import fetch
 
 def detail(snapshot, categories, token="", item_id=None):
     product=fetch(f"{settings.product_base_url}/api/v1/products/{quote(snapshot['product_id'], safe='')}",token)
+    purchase_links = product.get("purchase_links") or []
+    primary_purchase_link = purchase_links[0] if purchase_links else {}
     analysis=product.get("analysis") or {}
     effects={e["target"]:e for e in analysis.get("effects",[])}
     contributions={c["feature"]:c for c in snapshot.get("feature_contributions",[])}
@@ -25,7 +27,10 @@ def detail(snapshot, categories, token="", item_id=None):
                  "contributing_ingredients":effects[t].get("contributingIngredients",[])}
                 for t in (contribution.get("targets") or CONCERN_TARGETS.get(feature,[])) if t in effects]})
     return {**{k:product.get(k) for k in ["product_id","product_name","brand","category","thumbnail_url",
-            "price","content","url","domain","product_reviews","youtuber_reviews","review_summary"]},
+            "price","content","url","domain","purchase_links","product_reviews","youtuber_reviews","review_summary"]},
+        "url": primary_purchase_link.get("url"),
+        "domain": primary_purchase_link.get("domain"),
+        "purchase_links": purchase_links,
         "item_id":item_id,"final_score":snapshot.get("final_score",0),"risk_score":snapshot.get("risk_penalty",0),
         "overall_safety_score":analysis.get("overallSafetyScore"),"inci_coverage":analysis.get("inciCoverage"),
         "top_features":features,"ingredients":{"declared":analysis.get("declaredIngredients",[]),
