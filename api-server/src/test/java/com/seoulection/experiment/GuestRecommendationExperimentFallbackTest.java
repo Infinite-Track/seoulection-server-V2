@@ -1,7 +1,7 @@
 package com.seoulection.experiment;
 
-import com.seoulection.common.experiment.FeatureFlagEvaluator;
-import com.seoulection.common.experiment.FlagEvaluation;
+import com.seoulection.experiment.FeatureFlagEvaluator;
+import com.seoulection.experiment.FlagEvaluation;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.EnumSource;

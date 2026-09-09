@@ -1,4 +1,4 @@
-package com.seoulection.common.experiment;
+package com.seoulection.experiment;
 
 import com.posthog.server.PostHogInterface;
 import com.posthog.server.PostHogFeatureFlagEvaluations;

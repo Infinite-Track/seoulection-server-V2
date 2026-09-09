@@ -42,7 +42,7 @@ dependencies {
 	implementation("org.springframework.boot:spring-boot-starter-security")
 	implementation("org.springframework.boot:spring-boot-starter-validation")
 	implementation("org.springframework.boot:spring-boot-starter-webmvc")
-	implementation(project(":common:experiment"))
+	implementation("com.posthog:posthog-server:2.10.0")
 	// JWT 발급·검증. ⚠️ io.jsonwebtoken(jjwt)를 쓰지 말 것 — jjwt-jackson이 Jackson 2를 끌고 와
 	// 이 프로젝트(Jackson 3, tools.jackson.*)의 클래스패스를 오염시킨다. 근거: specs/002-jwt-auth/research.md R1.
 	implementation("org.springframework.security:spring-security-oauth2-jose")

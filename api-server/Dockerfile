@@ -49,7 +49,6 @@ RUN ./gradlew :api-server:resolveDependencies --no-daemon
 # ─────────────────────────────────────────────────────────────────────────────
 # 3단계: 소스는 **자기 의존 그래프에 있는 것만**, 마지막에
 #
-COPY common/experiment ./common/experiment
 COPY common/contract ./common/contract
 COPY common/web ./common/web
 COPY common/security ./common/security

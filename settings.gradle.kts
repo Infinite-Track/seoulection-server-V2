@@ -12,7 +12,6 @@ include("common:web")
 include("common:contract")
 include("common:security")
 include("common:persistence")
-include("common:experiment")
 
 // ── 배포 단위(실행 가능한 앱). 의존을 하기만 한다.
 //    🔴 common → services 방향 의존이 생기면 그건 잘못된 것이다.

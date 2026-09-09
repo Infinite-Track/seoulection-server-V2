@@ -1,4 +1,4 @@
-package com.seoulection.common.experiment;
+package com.seoulection.experiment;
 
 /** 평가 실패를 실제 false 값과 구분한다. 허용 여부는 소비 서비스가 결정한다. */
 public record FlagEvaluation(Status status, Object value) {

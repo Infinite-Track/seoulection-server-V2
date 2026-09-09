@@ -1,7 +1,7 @@
 package com.seoulection.experiment;
 
-import com.seoulection.common.experiment.FeatureFlagEvaluator;
-import com.seoulection.common.experiment.PostHogFeatureFlagEvaluator;
+import com.seoulection.experiment.FeatureFlagEvaluator;
+import com.seoulection.experiment.PostHogFeatureFlagEvaluator;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
