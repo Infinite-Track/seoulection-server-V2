@@ -24,7 +24,7 @@ public class AdminProductDocument {
 
     private String name;
 
-    @Field("name_ko")
+    @Field("name_kr")
     private String nameKo;
 
     private String brand;

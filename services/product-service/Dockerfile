@@ -54,6 +54,12 @@ COPY common/web ./common/web
 COPY common/security ./common/security
 COPY common/persistence ./common/persistence
 COPY services/product-service/src ./services/product-service/src
+# ⚠️ 서브모듈 소스도 함께 복사해야 한다. product-service 는 product-catalog·product-admin 을
+#    project(":...") 로 참조하므로(build.gradle.kts), 이 둘이 빠지면 이미지 안에서만
+#    "cannot find symbol: ProductException" 류로 죽는다 — 로컬 gradle 은 소스가 다 있어
+#    멀쩡히 빌드되므로 "로컬은 되는데 이미지만 안 된다"가 된다.
+COPY services/product-service/product-catalog/src ./services/product-service/product-catalog/src
+COPY services/product-service/product-admin/src ./services/product-service/product-admin/src
 
 # 🔴 여기서 `build`/`assemble` 을 돌리지 말 것 — `jar` 태스크가 *-plain.jar 를 하나 더 만들어
 #    아래 COPY 의 *.jar 글로브가 둘을 매치하고 "last argument is not a directory" 로 실패한다.

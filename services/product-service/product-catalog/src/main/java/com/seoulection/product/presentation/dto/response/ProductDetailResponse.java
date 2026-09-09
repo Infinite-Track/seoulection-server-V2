@@ -26,6 +26,8 @@ public record ProductDetailResponse(
         BigDecimal adRatio,
         BigDecimal price,
         String content,
+        String url,
+        String domain,
         @JsonProperty("purchase_links") List<PurchaseLinkResult> purchaseLinks,
         List<String> images,
         @JsonProperty("product_reviews") List<ProductReviewResult> productReviews,
@@ -34,6 +36,8 @@ public record ProductDetailResponse(
         ProductDetailAnalysisResult analysis
 ) {
     public static ProductDetailResponse from(ProductDetailResult product) {
+        var links = product.purchaseLinks();
+        var primary = links.isEmpty() ? null : links.get(0);
         return new ProductDetailResponse(
                 product.productId(),
                 product.productName(),
@@ -44,7 +48,9 @@ public record ProductDetailResponse(
                 product.adRatio(),
                 product.price(),
                 product.content(),
-                product.purchaseLinks(),
+                primary == null ? null : primary.url(),
+                primary == null ? null : primary.domain(),
+                links,
                 product.images(),
                 product.productReviews(),
                 product.youtuberReviews(),

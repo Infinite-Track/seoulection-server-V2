@@ -11,10 +11,10 @@ import java.math.BigDecimal;
 @NoArgsConstructor(access = AccessLevel.PROTECTED)
 public class YoutuberReviewJpaEntity {
     @Id private Long id;
-    @Column(name = "product_id", nullable = false) private String productId;
+    @Column(name = "product_id", nullable = false, length = 64) private String productId;
     @Column(name = "youtuber_name") private String youtuberName;
-    @Column(name = "video_url") private String videoUrl;
-    @Column(name = "ad_likelihood") private BigDecimal adLikelihood;
+    @Column(name = "video_url", length = 2048) private String videoUrl;
+    @Column(name = "ad_likelihood", precision = 4, scale = 3) private BigDecimal adLikelihood;
     @Column(columnDefinition = "text") private String review;
 
     public YoutuberReviewResult toResult() {

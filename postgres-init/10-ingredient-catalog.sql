@@ -45,7 +45,6 @@ create table ingredient_property (
     value_max numeric(14,5),
     value_unit varchar(30),
     source_id bigint,
-    confidence numeric(5,4),
     notes text,
     unique (ingredient_id, property_key)
 );
@@ -130,6 +129,10 @@ create table product_ingredient (
     concentration_min numeric(14,5),
     concentration_max numeric(14,5),
     concentration_unit varchar(30),
+    -- ⚠️ 이 행 전체에 대한 메모. product-service 의 V4/V5 마이그레이션에도 있는 컬럼이라
+    --    여기서 빠지면 두 경로로 만든 스키마가 갈리고, seoulection-admin 의 제품 상세가
+    --    "column pi.notes does not exist" 로 500 을 낸다. 지우려면 admin 쪽 SQL 부터 고칠 것.
+    notes text,
     source varchar(40) not null default 'ADMIN',
     unique (product_id, inci_order, raw_name)
 );
@@ -143,7 +146,6 @@ create table product_ingredient_property (
     value_max numeric(14,5),
     value_unit varchar(30),
     source varchar(40) not null default 'ADMIN',
-    confidence numeric(5,4),
     notes text,
     unique (product_ingredient_id, property_key)
 );

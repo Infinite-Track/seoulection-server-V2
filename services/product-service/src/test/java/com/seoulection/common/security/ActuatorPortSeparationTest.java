@@ -63,7 +63,7 @@ class ActuatorPortSeparationTest {
         // 레지스트리가 실제로 물려 있는지까지 본다. 200이어도 본문이 비면 스크레이프는 무의미하다.
         assertThat(response.body())
                 .contains("jvm_memory_used_bytes")
-                .contains("application=\"seoulection\"");
+                .contains("application=\"product-service\"");
     }
 
     @Test

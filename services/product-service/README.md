@@ -5,7 +5,7 @@
 
 - Gradle 참조: `common:web`, `common:security`, `common:persistence`.
 - 피부 분석·설문·추천·Identity HTTP 호출과 AILabTools/Mongo 의존은 없다.
-- 비회원 추천 실험은 추천 기능과 함께 제거했다. `common:experiment`는 원본 API 서버에서 계속 사용한다.
+- 비회원 추천 실험은 추천 기능과 함께 제거했다. Java 실험 연동은 원본 API 서버 내부에만 남아 있다.
 - 상품 행동 이벤트의 `recommendationItemId`는 외부 추천 시스템을 가리키는 선택적 값이다.
   추천 엔티티를 조회하거나 FK로 연결하지 않는다. `userId`도 외부 사용자 식별자다.
 

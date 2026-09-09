@@ -11,7 +11,7 @@ import org.springframework.http.HttpStatus;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.web.bind.annotation.*;
 import org.springframework.web.server.ResponseStatusException;
-import tools.jackson.databind.ObjectMapper;
+import com.seoulection.product.admin.application.FunctionalReviewService;
 
 import java.math.BigDecimal;
 import java.nio.charset.StandardCharsets;
@@ -35,7 +35,7 @@ public class AdminProductController {
      * 제품에 딸린 모든 데이터가 아니다.
      */
     private final AdminProductMongoRepository products;
-    private final ObjectMapper objectMapper;
+    private final FunctionalReviewService functionalReviews;
 
     @Value("${app.service-api-key:}")
     private String serviceKey;
@@ -179,8 +179,7 @@ public class AdminProductController {
     public void reviewFunction(@PathVariable String id, @RequestBody FunctionalReviewRequest request,
                                @RequestHeader(value="X-Service-Key", defaultValue="") String key) {
         authorize(key);
-        jdbc.update("insert into product_functional_review(product_id,categories,evidence_urls,reviewer_note) values (?,?::jsonb,?::jsonb,?) on conflict(product_id) do update set categories=excluded.categories,evidence_urls=excluded.evidence_urls,reviewer_note=excluded.reviewer_note,reviewed_at=current_timestamp",
-                id, json(request.categories()), json(request.evidenceUrls()), blankToNull(request.note()));
+        functionalReviews.review(id, request.categories(), request.evidenceUrls(), request.note());
     }
 
     // 🔴 공개/비공개 API 는 두지 않는다. 이 시스템에서는 <b>저장소가 곧 단계</b>다 —
@@ -195,7 +194,6 @@ public class AdminProductController {
     private void authorize(String actual) {
         if (serviceKey.isBlank() || !MessageDigest.isEqual(serviceKey.getBytes(StandardCharsets.UTF_8), actual.getBytes(StandardCharsets.UTF_8))) throw new ResponseStatusException(HttpStatus.FORBIDDEN);
     }
-    private String json(Object value) { try { return objectMapper.writeValueAsString(value == null ? List.of() : value); } catch (RuntimeException e) { throw new ResponseStatusException(HttpStatus.BAD_REQUEST); } }
     private String blankToNull(String value) { return value == null || value.isBlank() ? null : value.trim(); }
 
     public record ProductRequest(@NotBlank String name, String nameKo, @NotBlank String brand, @NotBlank String category) {}

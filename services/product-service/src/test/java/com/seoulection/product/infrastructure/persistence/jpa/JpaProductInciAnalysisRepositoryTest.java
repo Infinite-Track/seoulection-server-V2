@@ -32,6 +32,7 @@ class JpaProductInciAnalysisRepositoryTest {
     @Test
     @DisplayName("CSV와 같은 JSONB 구조를 typed INCI 분석 도메인으로 읽는다")
     void findByProductId() {
+        jdbcTemplate.update("insert into products_catalog (id, name) values (?, ?)", "product-1", "Test product");
         String ingredients = """
                 {
                   "declared": ["Water", "Glycerin"],

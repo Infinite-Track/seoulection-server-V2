@@ -11,14 +11,14 @@ import lombok.NoArgsConstructor;
 public class ProductReviewJpaEntity {
     @Id @GeneratedValue(strategy = GenerationType.IDENTITY)
     private Long id;
-    @Column(name = "product_id", nullable = false) private String productId;
-    private String category;
+    @Column(name = "product_id", nullable = false, length = 64) private String productId;
+    @Column(nullable = false, length = 50) private String category;
     @Column(name = "positive_raw", columnDefinition = "text") private String positiveRaw;
     @Column(name = "negative_raw", columnDefinition = "text") private String negativeRaw;
-    @Column(name = "functional_cosmetic_status") private String functionalCosmeticStatus;
-    @Column(name = "positive_tag") private String positiveTag;
+    @Column(name = "functional_cosmetic_status", length = 50) private String functionalCosmeticStatus;
+    @Column(name = "positive_tag", length = 100) private String positiveTag;
     @Column(name = "positive_tag_count") private Integer positiveTagCount;
-    @Column(name = "negative_tag") private String negativeTag;
+    @Column(name = "negative_tag", length = 100) private String negativeTag;
     @Column(name = "negative_tag_count") private Integer negativeTagCount;
 
     private static final String REGISTERED_FUNCTIONAL_STATUS_PREFIX = "등록됨";
