@@ -9,9 +9,9 @@ rootProject.name = "seoulection"
 
 // ── 배포되지 않는 공통 라이브러리. 의존을 받기만 한다.
 include("common:web")
+include("common:contract")
 include("common:security")
 include("common:persistence")
-include("common:experiment")
 
 // ── 배포 단위(실행 가능한 앱). 의존을 하기만 한다.
 //    🔴 common → services 방향 의존이 생기면 그건 잘못된 것이다.
@@ -26,3 +26,12 @@ include("services:identity-service:identity-app")
 include("services:notification-service")
 
 include("api-server")
+
+// 제품만 CQRS 로 가른다(피부·알림 등 나머지는 그대로).
+//   product-catalog  읽기 — 사용자 조회. PostgreSQL
+//   product-admin    쓰기 — 어드민 검수. MongoDB
+// 🔴 방향은 product-admin → product-catalog 한쪽뿐이다.
+include("services:product-service")
+include("services:product-service:product-catalog")
+include("services:product-service:product-admin")
+include("services:skin-service")

@@ -36,6 +36,7 @@ RUN ./gradlew :services:identity-service:identity-app:resolveDependencies --no-d
 #    security(토큰 검증·인증 필터). experiment 만 쓰지 않는다.
 # ⚠️ identity-service 는 4모듈이 서로 물려 있어 디렉터리째 가져온다 — 자기 서비스 안이므로
 #    남의 모듈 오염이 아니다(다른 서비스의 소스는 여전히 들어오지 않는다).
+COPY common/contract ./common/contract
 COPY common/web ./common/web
 COPY common/security ./common/security
 COPY common/persistence ./common/persistence

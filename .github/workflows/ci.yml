@@ -14,7 +14,7 @@ on:
       - 'api-server/**'
       - 'common/**'
       - 'services/**'
-      - 'recommendation-server/**'
+      - 'services/recommendation-service/**'
       # Gradle 빌드 루트가 저장소 루트로 올라왔다(2026-09-01). 루트 빌드 파일도 감시 대상이다.
       - 'settings.gradle.kts'
       - 'build.gradle.kts'
@@ -29,7 +29,7 @@ on:
       - 'api-server/**'
       - 'common/**'
       - 'services/**'
-      - 'recommendation-server/**'
+      - 'services/recommendation-service/**'
       # Gradle 빌드 루트가 저장소 루트로 올라왔다(2026-09-01). 루트 빌드 파일도 감시 대상이다.
       - 'settings.gradle.kts'
       - 'build.gradle.kts'
@@ -74,7 +74,7 @@ jobs:
               - 'gradle/**'
               - 'gradlew'
             recommendation:
-              - 'recommendation-server/**'
+              - 'services/recommendation-service/**'
 
   test:
     name: 서버 테스트
@@ -121,7 +121,7 @@ jobs:
 
       - name: recommendation-server 테스트
         if: needs.changes.outputs.recommendation == 'true'
-        working-directory: recommendation-server
+        working-directory: services/recommendation-service
         env:
           DATABASE_URL: postgresql://postgres:postgres@localhost:5432/seoulection
           REDIS_URL: redis://localhost:6379/0
@@ -213,7 +213,7 @@ jobs:
         if: needs.changes.outputs.recommendation == 'true'
         uses: docker/build-push-action@v7
         with:
-          context: ./recommendation-server
+          context: ./services/recommendation-service
           push: ${{ github.event_name == 'push' }}
           tags: ${{ steps.recommendation-meta.outputs.tags }}
           labels: ${{ steps.recommendation-meta.outputs.labels }}

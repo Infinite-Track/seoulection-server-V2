@@ -231,6 +231,9 @@ services:
       SPRING_DATASOURCE_USERNAME: postgres
       SPRING_DATASOURCE_PASSWORD: ${POSTGRES_PASSWORD}
       SERVER_PORT: 8081
+      MFDS_SERVICE_KEY: ${MFDS_SERVICE_KEY}
+      FUNCTIONAL_SCREENING_LLM: "${FUNCTIONAL_SCREENING_LLM:-false}"
+      GEMINI_API_KEY: ${GEMINI_API_KEY}
     # ⚠️ ports 없음 — 의도적이다. 어드민에는 인증이 없어서(starter-security 미포함) 퍼블리시하면
     #    URL만 아는 누구나 설문 마스터를 수정할 수 있다. 접속은 SSH 터널로:
     #      ssh -L 8081:localhost:8081 <EC2>

@@ -1,6 +1,6 @@
 package com.seoulection.survey.presentation;
 
-import com.seoulection.common.ApiResponse;
+import com.seoulection.common.response.ApiResponse;
 import com.seoulection.common.security.AuthenticatedUser;
 import com.seoulection.survey.application.SurveyService;
 import com.seoulection.survey.application.dto.command.SubmitSurveyCommand;

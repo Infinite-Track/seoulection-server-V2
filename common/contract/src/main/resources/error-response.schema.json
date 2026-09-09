@@ -1,0 +1,21 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://seoulection.com/contracts/error-response.schema.json",
+  "title": "Seoulection error response",
+  "type": "object",
+  "required": ["success", "data", "error"],
+  "properties": {
+    "success": { "const": false },
+    "data": { "type": "null" },
+    "error": {
+      "type": "object",
+      "required": ["code", "message"],
+      "properties": {
+        "code": { "type": "string", "pattern": "^[A-Z][A-Z0-9]*(?:_[A-Z0-9]+)*$" },
+        "message": { "type": "string" }
+      },
+      "additionalProperties": false
+    }
+  },
+  "additionalProperties": false
+}

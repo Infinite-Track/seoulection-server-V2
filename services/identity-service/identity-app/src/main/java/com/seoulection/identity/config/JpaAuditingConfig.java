@@ -10,7 +10,9 @@ import org.springframework.data.jpa.repository.config.EnableJpaAuditing;
  * 실제로 identity 를 분리하면서 이 클래스를 빠뜨려 `AuditTimestampTest` 가 "not to be null" 로 실패했다(2026-09-02).
  *
  * <p>⚠️ 서비스마다 필요하다. api-server 에 같은 클래스가 있지만 <b>다른 배포 단위라 공유되지 않는다.</b>
- * "누가" 정보를 채우는 {@code AuditorAware} 는 두지 않는다(명세 A-18).
+ * 현재는 시각만 기록하므로 {@code AuditorAware} 빈이 필요하지 않다.
+ * 작성자·수정자 추적이 필요하면 인증 컨텍스트를 조회하는 구현체를 이 실행 앱에 등록한다.
+ * 가입처럼 인증 이전에 수행되는 요청의 주체 정책도 앱이 결정하며 공통 모듈은 인증을 모른다.
  */
 @Configuration
 @EnableJpaAuditing

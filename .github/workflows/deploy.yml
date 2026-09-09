@@ -69,9 +69,9 @@ jobs:
             # ⚠️ --abbrev=7 필수. docker/metadata-action 의 format=short 가 7자리다.
             #    git 기본 축약 길이는 저장소가 커지면 8자리 이상으로 늘어나 태그가 안 맞는다.
             API_SHORT=$(git log -1 --abbrev=7 --format=%h -- api-server/)
-            REC_SHORT=$(git log -1 --abbrev=7 --format=%h -- recommendation-server/)
+            REC_SHORT=$(git log -1 --abbrev=7 --format=%h -- services/recommendation-service/)
             if [ -z "$API_SHORT" ] || [ -z "$REC_SHORT" ]; then
-              echo "::error::api-server/ 또는 recommendation-server/ 를 건드린 커밋을 찾지 못했다"; exit 1
+              echo "::error::api-server/ 또는 services/recommendation-service/ 를 건드린 커밋을 찾지 못했다"; exit 1
             fi
             API_TAG="sha-${API_SHORT}"
             REC_TAG="sha-${REC_SHORT}"

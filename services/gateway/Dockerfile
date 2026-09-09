@@ -34,6 +34,7 @@ RUN ./gradlew :services:gateway:resolveDependencies --no-daemon
 #
 # ⚠️ 게이트웨이가 쓰는 common 은 **web 하나**다(ApiResponse). security/persistence/experiment 는
 #    1단계가 남긴 빈 디렉터리로 충분하다. 의존을 추가하면 build.gradle.kts 와 같은 커밋에서 이 줄도 늘린다.
+COPY common/contract ./common/contract
 COPY common/web ./common/web
 COPY services/gateway/src ./services/gateway/src
 

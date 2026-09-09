@@ -30,33 +30,36 @@ spring:
               predicates:
                 - Path=/api/v1/legal/**
 
-            # ── api-server (아직 skin·survey·product·like·recommendation 이 한 덩어리)
-            #    US3·US4 에서 쪼개질 때 이 아래만 대상 주소가 갈린다.
+            # 서비스별 URI가 없으면 전환 전 api-server 주소로 되돌아간다.
             - id: monolith-skin
-              uri: ${GATEWAY_MONOLITH_URI:http://localhost:8082}
+              uri: ${GATEWAY_SKIN_URI:${GATEWAY_MONOLITH_URI:http://localhost:8082}}
               predicates:
                 - Path=/api/v1/skin/**
             - id: monolith-survey
-              uri: ${GATEWAY_MONOLITH_URI:http://localhost:8082}
+              uri: ${GATEWAY_SKIN_URI:${GATEWAY_MONOLITH_URI:http://localhost:8082}}
               predicates:
                 - Path=/api/v1/survey/**
             - id: monolith-product-likes
-              uri: ${GATEWAY_MONOLITH_URI:http://localhost:8082}
+              uri: ${GATEWAY_PRODUCT_URI:${GATEWAY_MONOLITH_URI:http://localhost:8082}}
               # ⚠️ /products/** 보다 위에 둔다. 접두사가 다르지만 실수하기 쉬운 짝이다.
               predicates:
                 - Path=/api/v1/product-likes/**
+            - id: recommendation-requests
+              uri: ${GATEWAY_RECOMMENDATION_URI:${GATEWAY_MONOLITH_URI:http://localhost:8082}}
+              predicates:
+                - Path=/api/v1/products/recommend,/api/v1/products/guest-recommend,/api/v1/products/guest-recommend/detail
             - id: monolith-products
-              uri: ${GATEWAY_MONOLITH_URI:http://localhost:8082}
+              uri: ${GATEWAY_PRODUCT_URI:${GATEWAY_MONOLITH_URI:http://localhost:8082}}
               # ⚠️ ProductLikeController 는 like 도메인인데 경로가 /api/v1/products/{id}/like 다.
               #    둘 다 product 서비스이므로 문제가 아니다.
               predicates:
                 - Path=/api/v1/products/**
             - id: monolith-recommendations
-              uri: ${GATEWAY_MONOLITH_URI:http://localhost:8082}
+              uri: ${GATEWAY_RECOMMENDATION_URI:${GATEWAY_MONOLITH_URI:http://localhost:8082}}
               predicates:
                 - Path=/api/v1/recommendations/**
             - id: monolith-home
-              uri: ${GATEWAY_MONOLITH_URI:http://localhost:8082}
+              uri: ${GATEWAY_PRODUCT_URI:${GATEWAY_MONOLITH_URI:http://localhost:8082}}
               predicates:
                 - Path=/api/v1/home
 

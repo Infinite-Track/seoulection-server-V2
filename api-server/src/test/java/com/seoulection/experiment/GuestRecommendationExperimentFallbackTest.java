@@ -1,55 +1,40 @@
 package com.seoulection.experiment;
 
-import com.posthog.server.PostHogInterface;
-import com.posthog.server.PostHogEvaluateFlagsOptions;
-import org.junit.jupiter.api.DisplayName;
+import com.seoulection.experiment.FeatureFlagEvaluator;
+import com.seoulection.experiment.FlagEvaluation;
 import org.junit.jupiter.api.Test;
-
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.EnumSource;
 import static org.assertj.core.api.Assertions.assertThat;
-import static org.mockito.Mockito.mock;
-import static org.mockito.Mockito.verifyNoInteractions;
-import static org.mockito.ArgumentMatchers.any;
-import static org.mockito.ArgumentMatchers.eq;
-import static org.mockito.BDDMockito.given;
 
 class GuestRecommendationExperimentFallbackTest {
-
-    @Test
-    @DisplayName("PostHog가 비활성이거나 설정이 없으면 test로 처리한다")
-    void missingConfigurationFallsBackToTest() {
-        GuestRecommendationExperiment experiment = new ExperimentConfiguration()
-                .guestRecommendationExperiment(false, "", "https://us.i.posthog.com", "guest-recommendation-access");
-
-        assertThat(experiment.evaluate(null).variant())
-                .isEqualTo(GuestRecommendationExperiment.Variant.TEST);
+    @ParameterizedTest
+    @EnumSource(value = FlagEvaluation.Status.class, names = "SUCCESS", mode = EnumSource.Mode.EXCLUDE)
+    void unavailableEvaluationsPreserveGuestAccess(FlagEvaluation.Status status) {
+        var experiment = new FlagBasedGuestRecommendationExperiment(
+                (id, key) -> FlagEvaluation.unavailable(status), "guest-recommendation-access");
+        assertThat(experiment.evaluate("anon-id").allowsGuestRecommendation()).isTrue();
     }
 
     @Test
-    @DisplayName("PostHog distinct ID가 없으면 test로 처리한다")
-    void missingDistinctIdFallsBackToTest() {
-        PostHogInterface postHog = mock(PostHogInterface.class);
-        GuestRecommendationExperiment experiment = new PostHogGuestRecommendationExperiment(
-                postHog,
-                "guest-recommendation-access"
-        );
-
-        assertThat(experiment.evaluate(null).variant())
-                .isEqualTo(GuestRecommendationExperiment.Variant.TEST);
-        verifyNoInteractions(postHog);
+    void onlyExplicitControlOrFalseBlocksGuestAccess() {
+        for (Object value : new Object[]{"control", false, "test", true, "unexpected"}) {
+            var experiment = new FlagBasedGuestRecommendationExperiment((id, key) -> {
+                assertThat(id).isEqualTo("anon-id");
+                assertThat(key).isEqualTo("custom-guest-flag");
+                return FlagEvaluation.resolved(value);
+            }, "custom-guest-flag");
+            assertThat(experiment.evaluate("anon-id").allowsGuestRecommendation())
+                    .isEqualTo(!"control".equals(value) && !Boolean.FALSE.equals(value));
+        }
     }
 
     @Test
-    @DisplayName("PostHog 평가 중 장애가 나면 test로 처리한다")
-    void evaluationFailureFallsBackToTest() {
-        PostHogInterface postHog = mock(PostHogInterface.class);
-        given(postHog.evaluateFlags(eq("anon-id"), any(PostHogEvaluateFlagsOptions.class)))
-                .willThrow(new IllegalStateException("PostHog unavailable"));
-        GuestRecommendationExperiment experiment = new PostHogGuestRecommendationExperiment(
-                postHog,
-                "guest-recommendation-access"
-        );
-
-        assertThat(experiment.evaluate("anon-id").variant())
-                .isEqualTo(GuestRecommendationExperiment.Variant.TEST);
+    void disabledConfigurationNeedsNoClient() {
+        var configuration = new ExperimentConfiguration();
+        try (FeatureFlagEvaluator evaluator = configuration.featureFlagEvaluator(false, "", "unused")) {
+            var experiment = configuration.guestRecommendationExperiment(evaluator, "guest-recommendation-access");
+            assertThat(experiment.evaluate(null).allowsGuestRecommendation()).isTrue();
+        }
     }
 }

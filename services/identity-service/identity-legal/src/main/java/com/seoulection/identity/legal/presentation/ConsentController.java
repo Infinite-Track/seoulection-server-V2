@@ -1,6 +1,6 @@
 package com.seoulection.identity.legal.presentation;
 
-import com.seoulection.common.ApiResponse;
+import com.seoulection.common.response.ApiResponse;
 import com.seoulection.common.security.AuthenticatedUser;
 import com.seoulection.identity.legal.application.ConsentService;
 import com.seoulection.identity.legal.domain.ConsentSource;

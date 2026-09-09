@@ -1,30 +1,111 @@
 services:
   postgres:
     image: postgres:17
-    container_name: seoulection-local-pg
+    container_name: seoulection-v2-local-pg
     environment:
       POSTGRES_DB: seoulection
       POSTGRES_USER: postgres
       POSTGRES_HOST_AUTH_METHOD: trust
     ports:
-      - "5433:5432"
+      - "5543:5432"
     volumes:
-      - local-pgdata:/var/lib/postgresql/data
+      - local-pgdata-v2:/var/lib/postgresql/data
       - ./postgres-init:/docker-entrypoint-initdb.d:ro
     healthcheck:
-      test: ["CMD-SHELL", "pg_isready -U postgres -d seoulection"]
+      # 로컬 개발용 준비 검사: 기존 볼륨에도 누락된 DB를 생성한 뒤 healthy로 표시한다.
+      # 이미 존재하는 DB는 조회만 하므로 반복 실행해도 데이터를 변경하지 않는다.
+      test:
+        - CMD-SHELL
+        - pg_isready -h 127.0.0.1 -U postgres -d seoulection && PGHOST=127.0.0.1 sh /docker-entrypoint-initdb.d/00-00-create-service-databases.sh
       interval: 5s
-      timeout: 3s
+      timeout: 20s
       retries: 10
       start_period: 10s
 
+  skin-service:
+    build:
+      context: .
+      dockerfile: services/skin-service/Dockerfile
+    environment:
+      SPRING_DATASOURCE_URL: ${SKIN_DATASOURCE_URL:-jdbc:postgresql://postgres:5432/skin-db}
+      SPRING_DATASOURCE_USERNAME: ${SKIN_DB_USERNAME:-postgres}
+      SPRING_DATASOURCE_PASSWORD: ${SKIN_DB_PASSWORD:-}
+      MONGODB_URI: mongodb://mongo:27017/skin-db
+      REDIS_HOST: redis
+      REDIS_PORT: 6379
+      APP_AUTH_MODE: token
+      JWT_SECRET: "${JWT_SECRET:?JWT_SECRET 환경변수를 설정하세요}"
+      SERVICE_API_KEY: "${SERVICE_API_KEY:?루트 .env에 SERVICE_API_KEY를 설정하세요}"
+      IDENTITY_BASE_URL: http://identity-service:8083
+      SKIN_ANALYZER: ${SKIN_ANALYZER:-mock}
+      AILABTOOLS_API_KEY: ${AILABTOOLS_API_KEY:-}
+      SERVER_PORT: 8080
+      MANAGEMENT_PORT: 9091
+    ports:
+      - "${SKIN_HTTP_PORT:-8186}:8080"
+    depends_on:
+      postgres:
+        condition: service_healthy
+      mongo:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+      identity-service:
+        condition: service_started
+
+  product-service:
+    build:
+      context: .
+      dockerfile: services/product-service/Dockerfile
+    container_name: seoulection-v2-local-product-service
+    environment:
+      SPRING_DATASOURCE_URL: ${PRODUCT_DATASOURCE_URL:-jdbc:postgresql://postgres:5432/product-db}
+      SPRING_DATASOURCE_USERNAME: ${PRODUCT_DB_USERNAME:-postgres}
+      SPRING_DATASOURCE_PASSWORD: ${PRODUCT_DB_PASSWORD:-}
+      MONGODB_URI: mongodb://mongo:27017/seoulection
+      REDIS_HOST: redis
+      REDIS_PORT: 6379
+      APP_AUTH_MODE: token
+      JWT_SECRET: "${JWT_SECRET:?JWT_SECRET 환경변수를 설정하세요}"
+      SERVICE_API_KEY: "${SERVICE_API_KEY:?루트 .env에 SERVICE_API_KEY를 설정하세요}"
+      SERVER_PORT: 8080
+      MANAGEMENT_PORT: 9091
+    ports:
+      - "${PRODUCT_HTTP_PORT:-8185}:8080"
+    depends_on:
+      postgres:
+        condition: service_healthy
+      mongo:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+
+  # Flyway가 product-db 스키마를 만든 뒤, 비어 있는 로컬 DB에만 기준 상품 CSV를 넣는다.
+  # 반복해서 compose up을 해도 기존 좋아요·행동 이벤트와 상품 데이터는 지우지 않는다.
+  product-db-seed:
+    image: postgres:17
+    environment:
+      PGHOST: postgres
+      PGPORT: 5432
+      POSTGRES_USER: postgres
+      POSTGRES_DB: product-db
+      PRODUCT_IMPORT_DIR: /import
+    volumes:
+      - ./postgres-init:/import:ro
+      - ./local-db-init/seed-product-db.sh:/bootstrap/seed-product-db.sh:ro
+    entrypoint: ["/bin/bash", "/bootstrap/seed-product-db.sh"]
+    restart: "no"
+    depends_on:
+      product-service:
+        condition: service_started
+
   mongo:
     image: mongo:8
-    container_name: seoulection-local-mongo
+    container_name: seoulection-v2-local-mongo
     ports:
-      - "27017:27017"
+      - "27018:27017"
     volumes:
-      - local-mongodata:/data/db
+      - local-mongodata-v2:/data/db
       - ./mongo-init:/docker-entrypoint-initdb.d:ro
     healthcheck:
       test: ["CMD", "mongosh", "--quiet", "--eval", "db.adminCommand('ping').ok"]
@@ -35,10 +116,10 @@ services:
 
   redis:
     image: redis:8
-    container_name: seoulection-local-redis
+    container_name: seoulection-v2-local-redis
     # 토큰 상태(리프레시 보관·블랙리스트)는 전부 TTL로 만료되는 단명 데이터 → volume 없음.
     ports:
-      - "6380:6379"
+      - "6680:6379"
     healthcheck:
       test: ["CMD", "redis-cli", "ping"]
       interval: 5s
@@ -51,7 +132,7 @@ services:
     build:
       context: ../seoulection-admin
       dockerfile: Dockerfile
-    container_name: seoulection-local-admin-server
+    container_name: seoulection-v2-local-admin-server
     environment:
       MONGODB_URI: mongodb://mongo:27017/seoulection
       # 설문 문항·선택지 마스터만 Postgres다(youtubers·videos·products는 그대로 Mongo).
@@ -62,8 +143,11 @@ services:
       SPRING_DATASOURCE_USERNAME: postgres
       SPRING_DATASOURCE_PASSWORD: ""
       SERVER_PORT: 8081
+      MFDS_SERVICE_KEY: ${MFDS_SERVICE_KEY}
+      FUNCTIONAL_SCREENING_LLM: "${FUNCTIONAL_SCREENING_LLM:-false}"
+      GEMINI_API_KEY: ${GEMINI_API_KEY}
     ports:
-      - "8081:8081"
+      - "8181:8081"
     depends_on:
       mongo:
         condition: service_healthy
@@ -75,15 +159,26 @@ services:
 
   recommendation-server:
     build:
-      context: ./recommendation-server
+      context: ./services/recommendation-service
       dockerfile: Dockerfile
-    container_name: seoulection-local-recommendation-server
+    container_name: seoulection-v2-local-recommendation-server
+    command: ["sh", "-c", "python -m app.migrate && exec uvicorn app.main:app --host 0.0.0.0 --port 8000"]
     environment:
-      DATABASE_URL: postgresql://postgres@postgres:5432/seoulection
+      DATABASE_URL: postgresql://postgres@postgres:5432/recommendation-db
+      LEGACY_DATABASE_URL: postgresql://postgres@postgres:5432/seoulection
+      ENABLE_LEGACY_ENGINE_API: "true"
+      JWT_SECRET: "${JWT_SECRET:?JWT_SECRET 환경변수를 설정하세요}"
+      SERVICE_API_KEY: "${SERVICE_API_KEY:?루트 .env에 SERVICE_API_KEY를 설정하세요}"
+      SKIN_BASE_URL: http://skin-service:8080
+      PRODUCT_BASE_URL: http://product-service:8080
+      POSTHOG_ENABLED: ${POSTHOG_ENABLED:-false}
+      POSTHOG_PROJECT_TOKEN: ${POSTHOG_PROJECT_TOKEN:-}
+      POSTHOG_HOST: ${POSTHOG_HOST:-https://us.i.posthog.com}
+      GUEST_RECOMMEND_EXPERIMENT_FLAG_KEY: ${GUEST_RECOMMEND_EXPERIMENT_FLAG_KEY:-guest-recommendation-access}
       REDIS_URL: redis://redis:6379/0
       RECOMMENDATION_EXCLUSION_TTL_DAYS: 30
     ports:
-      - "8000:8000"
+      - "8100:8000"
     depends_on:
       postgres:
         condition: service_healthy
@@ -98,7 +193,7 @@ services:
       # ⚠️ 컨텍스트는 저장소 루트다. identity 가 common/* 를 project(":...") 로 참조한다.
       context: .
       dockerfile: services/identity-service/Dockerfile
-    container_name: seoulection-local-identity
+    container_name: seoulection-v2-local-identity
     environment:
       SPRING_DATASOURCE_URL: jdbc:postgresql://postgres:5432/seoulection
       SPRING_DATASOURCE_USERNAME: postgres
@@ -114,7 +209,7 @@ services:
     ports:
       # 게이트웨이 도입 후에도 당분간 열어둔다 — 두 문을 나란히 두고 대조하기 위함(T029).
       # 🔴 T023 에서 닫는다. 운영(prod)에서는 처음부터 열지 않는다.
-      - "8083:8083"
+      - "8183:8083"
     depends_on:
       postgres:
         condition: service_healthy
@@ -134,7 +229,7 @@ services:
       #    api-server 가 common/* 를 참조하므로 그 소스도 컨텍스트 안에 있어야 한다.
       context: .
       dockerfile: api-server/Dockerfile
-    container_name: seoulection-local-api-server
+    container_name: seoulection-v2-local-api-server
     environment:
       SPRING_DATASOURCE_URL: jdbc:postgresql://postgres:5432/seoulection
       SPRING_DATASOURCE_USERNAME: postgres
@@ -176,7 +271,7 @@ services:
       retries: 24
       start_period: 20s
     ports:
-      - "8082:8080"
+      - "8182:8080"
     depends_on:
       postgres:
         condition: service_healthy
@@ -198,16 +293,19 @@ services:
     build:
       context: .
       dockerfile: services/gateway/Dockerfile
-    container_name: seoulection-local-gateway
+    container_name: seoulection-v2-local-gateway
     environment:
       # ⚠️ 컨테이너끼리는 퍼블리시 포트가 아니라 **컨테이너 포트**로 통신한다.
       GATEWAY_IDENTITY_URI: http://identity-service:8083
       GATEWAY_MONOLITH_URI: http://api-server:8080
+      GATEWAY_SKIN_URI: http://skin-service:8080
+      GATEWAY_PRODUCT_URI: http://product-service:8080
+      GATEWAY_RECOMMENDATION_URI: http://recommendation-server:8000
       # 🔴 identity·api-server 와 **같은 값**이어야 한다. 갈리면 게이트웨이가 멀쩡한 토큰을
       #    전부 401 로 막는다 — 로그인은 되는데 그 다음이 안 되는 형태로 나타난다.
       JWT_SECRET: "${JWT_SECRET:?JWT_SECRET 환경변수를 설정하세요 — export JWT_SECRET=$(openssl rand -base64 48)}"
     ports:
-      - "8084:8084"
+      - "8184:8084"
     depends_on:
       api-server:
         condition: service_started
@@ -215,5 +313,5 @@ services:
         condition: service_started
 
 volumes:
-  local-pgdata:
-  local-mongodata:
+  local-pgdata-v2:
+  local-mongodata-v2:
