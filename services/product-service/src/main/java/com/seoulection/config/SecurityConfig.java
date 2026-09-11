@@ -123,6 +123,11 @@ public class SecurityConfig {
                         .requestMatchers("/api/v1/products/recommendation-candidates").permitAll()
                         // Docker 내부 관리자 호출은 Controller가 X-Service-Key를 상수 시간 비교로 검증한다.
                         .requestMatchers("/internal/admin/**").permitAll()
+                        // 서비스 간 내부 API — notification-service 의 신규 상품 피드(contracts/notification-feeds.md).
+                        // 게이트웨이가 라우팅하지 않으므로 compose 네트워크 안에서만 닿는다.
+                        // ⚠️ /internal/** 로 넓히지 말 것 — 경로 하나·메서드 하나만 연다. 새 내부 API 는
+                        //    여기에 명시적으로 추가해야 열린다(보호가 기본값인 원칙 그대로).
+                        .requestMatchers(HttpMethod.GET, "/internal/v1/products/created-after").permitAll()
                         .requestMatchers(HttpMethod.GET,
                                 "/api/v1/home", "/api/v1/products", "/api/v1/products/*").permitAll()
                         // ── API 문서(springdoc). 토큰을 받기 전에 스펙을 읽을 수 있어야 Postman·Swagger UI가 쓸모 있다.

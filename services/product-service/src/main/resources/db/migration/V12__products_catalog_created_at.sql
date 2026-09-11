@@ -1,0 +1,16 @@
+-- 카탈로그에 상품이 처음 발행된 시각. 신규 상품 피드(/internal/v1/products/created-after)의 근거다.
+-- 값은 데이터 파이프라인이 채운다(계약: specs/006-gateway-msa-split/contracts/notification-feeds.md).
+--
+-- 🔴 nullable, 기본값 없음 — 일부러다.
+--    기본값 now() 를 주면 created_at 없이 들어온 행(로컬 CSV 시드, 파이프라인이 이 컬럼을 채우기 전의 적재분)이
+--    전부 "지금 새로 들어온 상품"이 되어, 전 회원에게 "새 상품 N천 개" 알림이 나간다.
+--    null 은 "모름"이다 — 피드는 null 행을 새 상품으로 보지 않는다.
+--
+-- 인덱스는 두지 않는다. 파이프라인이 매 실행 DROP TABLE ... CASCADE 후 재생성하므로 여기서 만든 인덱스는
+-- 다음 실행에 사라지고, 행 수가 작아(수천 단위) 피드 조회의 전체 스캔 비용이 무시할 만하다.
+--
+-- ⚠️ 같은 이유로 이 컬럼 자체도 파이프라인이 재생성할 때 만들어야 남는다 — 이 마이그레이션은 Flyway 가 관리하는
+--    DB(테스트·빈 로컬 DB)에서 스키마를 맞출 뿐이다.
+--
+-- 멱등: add column if not exists — 같은 DB 에 두 번 적용해도 된다(#26).
+alter table products_catalog add column if not exists created_at timestamp(6) with time zone;
