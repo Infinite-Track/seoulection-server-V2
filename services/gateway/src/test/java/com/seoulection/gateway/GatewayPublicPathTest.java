@@ -67,7 +67,9 @@ class GatewayPublicPathTest {
     void protectedPathsRequireToken() throws Exception {
         for (String path : new String[]{
                 "/api/v1/users/me", "/api/v1/skin/me", "/api/v1/survey/me",
-                "/api/v1/product-likes", "/api/v1/recommendations/history"}) {
+                "/api/v1/product-likes", "/api/v1/recommendations/history",
+                // 알림은 공개 경로가 하나도 없다 — 목록·기기 전부 본인 것이다.
+                "/api/v1/notifications", "/api/v1/notifications/devices"}) {
             mockMvc.perform(get(path))
                     .andExpect(status().isUnauthorized())
                     .andExpect(jsonPath("$.success").value(false))
