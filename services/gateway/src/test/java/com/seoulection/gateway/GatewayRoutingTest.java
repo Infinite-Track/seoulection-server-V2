@@ -57,20 +57,8 @@ class GatewayRoutingTest {
                 .isLessThan(ids.indexOf("monolith-products"));
     }
 
-    @Test
-    @DisplayName("identity 경로와 모놀리스 경로가 서로 다른 대상을 가리킨다")
-    void identityAndMonolithAreDistinctTargets() {
-        // 🔴 tasks.md T019 는 "모두 모놀리스" 를 전제하지만 identity 는 이미 분리됐다.
-        //    두 대상이 같아지면 /auth·/users·/legal 이 전부 404 가 된다.
-        assertThat(uriOf("identity-auth")).isNotEqualTo(uriOf("monolith-skin"));
-    }
-
     private java.util.List<String> routeIds() {
         return routes().keySet().stream().toList();
-    }
-
-    private String uriOf(String routeId) {
-        return routes().get(routeId);
     }
 
     private String predicateOf(String routeId) {

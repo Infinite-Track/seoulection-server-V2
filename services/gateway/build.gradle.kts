@@ -6,6 +6,9 @@
 //    → Redis 의존이 여기 없다. 들이려 하기 전에 R3 를 다시 읽을 것.
 plugins {
     id("org.springframework.boot")
+    // 🔴 이 줄은 루트 subprojects 와 중복처럼 보이지만 **지우면 빌드 스크립트가 컴파일 실패**한다.
+    //    아래 dependencyManagement { } 접근자는 "이 스크립트의 plugins 블록에서 적용된" 경우에만
+    //    생성된다(루트의 apply(plugin=...) 로는 안 생긴다). 다른 앱 모듈에는 그래서 없다.
     id("io.spring.dependency-management")
 }
 
@@ -20,8 +23,9 @@ dependencyManagement {
 }
 
 dependencies {
-    // ⚠️ -webflux 변형이 아니라 **-webmvc**(서블릿)다. 이 저장소 전체가 서블릿 스택이고
-    //    Java 17 이라 가상 스레드도 없다(R2). 바꾸려면 R2 를 먼저 뒤집을 것.
+    // ⚠️ -webflux 변형이 아니라 **-webmvc**(서블릿)다. 이 저장소 전체가 서블릿 스택이다(R2).
+    //    바꾸려면 R2 를 먼저 뒤집을 것. (JDK 25 로 올리며 R2 의 "가상 스레드가 없다" 근거는 사라졌지만
+    //     결론은 그대로다 — 가상 스레드는 WebFlux 를 고를 이유를 줄이지 늘리지 않는다.)
     implementation("org.springframework.cloud:spring-cloud-starter-gateway-server-webmvc")
     implementation("org.springframework.boot:spring-boot-starter-security")
     // 토큰의 서명·만료 검사용(Nimbus). 🔴 jjwt 를 쓰지 말 것 — Jackson 2 를 끌고 온다(#14).

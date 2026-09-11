@@ -37,7 +37,7 @@ MySeoulection is an AI-based K-Beauty curation service that helps overseas consu
 | Layer | Stack |
 |-------|-------|
 | Frontend | Next.js / TypeScript |
-| Backend | Java 17, Spring Boot |
+| Backend | Java 25, Spring Boot |
 | AI | Gemini 2.5 Flash, AILab Tools |
 | Database | PostgreSQL, MongoDB |
 | Infra | AWS EC2, Docker |

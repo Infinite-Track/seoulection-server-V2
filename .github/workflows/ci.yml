@@ -86,10 +86,10 @@ jobs:
       - name: 체크아웃
         uses: actions/checkout@v7
 
-      - name: JDK 17 설치
+      - name: JDK 25 설치
         uses: actions/setup-java@v5
         with:
-          java-version: '17'
+          java-version: '25'
           distribution: temurin
 
       # ~/.gradle 캐시. 첫 실행은 의존성을 전부 받고(2~3분), 이후 실행은 복원해서 쓴다.

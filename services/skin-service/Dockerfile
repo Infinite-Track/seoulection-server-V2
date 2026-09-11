@@ -22,7 +22,7 @@
 #    뛰어 이 스테이지 비용이 수십 배가 된다(services/skin-service/build 만 82MB).
 #
 # 실측(2026-09-03): 컨텍스트 1.01MB · 이 스테이지 ~1.2초 · 남는 것 파일 17 + 디렉터리 44.
-FROM eclipse-temurin:17-jdk AS buildfiles
+FROM eclipse-temurin:25-jdk AS buildfiles
 WORKDIR /src
 COPY . .
 RUN find . -type d -name src -prune -exec rm -rf {} + \
@@ -35,7 +35,7 @@ RUN find . -type d -name src -prune -exec rm -rf {} + \
 # ⚠️ 빌드 컨텍스트는 services/skin-service/ 가 아니라 **저장소 루트**다(2026-09-01 변경).
 #    Gradle 빌드 루트가 루트로 올라갔고 services/skin-service 는 common/* 를 project(":...") 로 참조한다.
 #    → compose·CI 의 context 를 "." 로, dockerfile 을 "services/skin-service/Dockerfile" 로 지정한다.
-FROM eclipse-temurin:17-jdk AS builder
+FROM eclipse-temurin:25-jdk AS builder
 WORKDIR /workspace
 COPY --from=buildfiles /src .
 RUN chmod +x ./gradlew
@@ -59,7 +59,7 @@ COPY services/skin-service/src ./services/skin-service/src
 #    아래 COPY 의 *.jar 글로브가 둘을 매치하고 "last argument is not a directory" 로 실패한다.
 RUN ./gradlew :services:skin-service:bootJar --no-daemon
 
-FROM eclipse-temurin:17-jre
+FROM eclipse-temurin:25-jre
 
 WORKDIR /app
 

@@ -1,21 +1,11 @@
 plugins {
-	java
+	// java · io.spring.dependency-management · toolchain · repositories 는 루트 build.gradle.kts 의
+	// subprojects 블록이 전 모듈에 준다. 여기 있는 건 "이 모듈은 배포 단위"라는 선언뿐이다.
 	id("org.springframework.boot")
-	id("io.spring.dependency-management")
 }
 
 group = "com.seoulection"
 version = "0.0.1-SNAPSHOT"
-
-java {
-	toolchain {
-		languageVersion = JavaLanguageVersion.of(17)
-	}
-}
-
-repositories {
-	mavenCentral()
-}
 
 dependencies {
 	// 공통 라이브러리(소스 의존). common:web 은 common:security 가 api 로 노출하므로 따로 안 적는다.

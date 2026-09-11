@@ -158,7 +158,7 @@ public class NewProductNotifier {
     }
 
     private String bodyFor(List<NewProductFeed.NewProduct> products) {
-        NewProductFeed.NewProduct first = products.get(0); // ⚠️ Java 17 — getFirst()는 21 API다(#16b)
+        NewProductFeed.NewProduct first = products.get(0);
         String head = first.brand() == null || first.brand().isBlank()
                 ? first.name() : "%s %s".formatted(first.brand(), first.name());
         return products.size() == 1 ? head : "%s 외 %d개".formatted(head, products.size() - 1);

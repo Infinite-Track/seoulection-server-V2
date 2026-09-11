@@ -1,8 +1,9 @@
 // 조립 지점 — 부트 애플리케이션, SecurityConfig, 마이그레이션, 감사 활성화.
 // 🔴 도메인 로직을 여기 두지 말 것. 여기는 "붙이는 곳"이다.
 plugins {
+    // io.spring.dependency-management 는 루트 subprojects 가 준다. 여기 있는 boot 플러그인이
+    // "이 모듈은 배포 단위(bootJar)"라는 선언이다 — 라이브러리 모듈에는 없어야 한다.
     id("org.springframework.boot")
-    id("io.spring.dependency-management")
 }
 // identity 는 자기 마이그레이션(db/migration/V1__identity_baseline.sql)을 갖는다.
 // main 에서는 아직 끈다 — 저장소를 api-server 와 공유하는 동안 스키마 주인은 하나여야 한다(#16c).
