@@ -24,4 +24,15 @@ public interface DeviceRegistrationRepository {
 
     /** 제공자가 "이 토큰 죽었다"고 알려줬을 때. 지우지 않고 시각을 남긴다. */
     void revoke(Long registrationId);
+
+    /**
+     * 사용자가 스스로 기기를 해제한다(로그아웃·알림 끄기).
+     *
+     * <p>🔴 <b>본인 소유이고 살아 있는 등록만</b> 해제한다. 남의 토큰을 넣어도 아무 일도 일어나지 않아야 한다 —
+     * 기기 토큰은 클라이언트가 보내는 값이라 남의 것을 알아낼 수 있다고 가정한다.
+     * 지우지 않고 {@code revokedAt} 을 남긴다({@link #revoke(Long)} 와 같은 이유).
+     *
+     * @return 실제로 해제했으면 true. 없음·남의 것·이미 해제는 false(호출자는 구분해 알리지 않는다).
+     */
+    boolean revokeOwned(Long userId, String deviceToken);
 }

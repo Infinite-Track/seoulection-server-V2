@@ -28,14 +28,22 @@ public class RestNotificationAudience implements NotificationAudience {
         this.restClient = RestClient.builder().baseUrl(baseUrl).requestFactory(factory).build();
     }
 
+    /**
+     * 응답은 {@code ApiResponse} 로 감싸지 않은 userId 배열이다({@code [1, 5, 9]}, 계약 "identity → notification").
+     *
+     * <p>⚠️ 실패를 빈 목록으로 뭉개지 말 것 — "아무도 동의 안 함"({@code 200 []})과 "물어보지 못함"은 다르다.
+     * 4xx·5xx·타임아웃은 {@code retrieve()} 가 예외로 던지고, 본문이 비어 있는 200 도 여기서 실패로 다룬다.
+     */
     @Override
     public List<Long> notifiableUserIds() {
-        // ⚠️ 실패를 빈 목록으로 뭉개지 말 것 — "아무도 동의 안 함"과 "물어보지 못함"은 다르다.
         List<Long> ids = restClient.get()
                 .uri("/internal/v1/users/notifiable")
                 .retrieve()
                 .body(new ParameterizedTypeReference<List<Long>>() {
                 });
-        return ids == null ? List.of() : ids;
+        if (ids == null) {
+            throw new IllegalStateException("수신 대상 조회가 빈 본문을 돌려줬다 — '대상 없음'([])과 구분할 수 없다");
+        }
+        return List.copyOf(ids);
     }
 }
