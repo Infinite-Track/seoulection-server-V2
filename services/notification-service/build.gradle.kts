@@ -6,8 +6,9 @@
 // ⚠️ 푸시 제공자 SDK 는 **Jackson 2 를 끌고 온다**(research.md R9). 이 서비스의 클래스패스에서 멈추므로
 //    괜찮지만, 절대 common/* 로 올리지 말 것 — 올리면 전 서비스로 번진다.
 plugins {
+    // io.spring.dependency-management 는 루트 subprojects 가 준다. 여기 있는 boot 플러그인이
+    // "이 모듈은 배포 단위(bootJar)"라는 선언이다 — 라이브러리 모듈에는 없어야 한다.
     id("org.springframework.boot")
-    id("io.spring.dependency-management")
 }
 dependencies {
     implementation(project(":common:web"))

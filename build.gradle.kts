@@ -70,10 +70,15 @@ subprojects {
         options.compilerArgs.add("-parameters")
     }
 
-    // Java 17 고정. ⚠️ 21로 올리지 말 것 — List.getFirst() 같은 21 API가 조용히 섞인다(likely-mistakes #16b).
+    // Java 25(LTS) 고정 — 2026-09-07 에 17 에서 올렸다.
+    // 🔴 여기만 바꾸면 절반이다. 같이 바뀌어야 하는 곳: 각 서비스 Dockerfile 의 eclipse-temurin 태그
+    //    (buildfiles·builder·런타임 jre 3줄씩)와 .github/workflows/ci.yml 의 java-version.
+    //    Dockerfile 을 빠뜨리면 **CI 는 통과하고 이미지 빌드에서만** 터진다(빌더의 JDK 가 toolchain 을 못 찾는다).
+    // ⚠️ 모듈의 build.gradle.kts 에 java { toolchain { } } 을 다시 두지 말 것 — 여기 값을 덮어써서
+    //    그 모듈만 옛 버전으로 남는다(2026-09-11, product·skin 이 17 로 남아 있었다).
     extensions.configure<JavaPluginExtension> {
         toolchain {
-            languageVersion = JavaLanguageVersion.of(17)
+            languageVersion = JavaLanguageVersion.of(25)
         }
     }
 }

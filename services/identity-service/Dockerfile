@@ -8,7 +8,7 @@
 # 요약: 이 스테이지 없이 `COPY services` 를 바로 하면 남의 모듈 소스 한 줄에도 의존성 전체가
 # 재다운로드된다(~49초). `-type f` 로 파일만 지우는 이유는 settings.gradle.kts 에 등재된
 # 프로젝트가 **빈 디렉터리라도 존재해야** 하기 때문이다.
-FROM eclipse-temurin:17-jdk AS buildfiles
+FROM eclipse-temurin:25-jdk AS buildfiles
 WORKDIR /src
 COPY . .
 RUN find . -type d -name src -prune -exec rm -rf {} + \
@@ -21,7 +21,7 @@ RUN find . -type d -name src -prune -exec rm -rf {} + \
 # ⚠️ 빌드 컨텍스트는 이 디렉터리가 아니라 **저장소 루트**다 — identity 가 common/* 를
 #    project(":...") 로 참조한다.
 #    compose·CI 는 context: "." · dockerfile: "services/identity-service/Dockerfile".
-FROM eclipse-temurin:17-jdk AS builder
+FROM eclipse-temurin:25-jdk AS builder
 WORKDIR /workspace
 COPY --from=buildfiles /src .
 RUN chmod +x ./gradlew
@@ -45,7 +45,7 @@ COPY services/identity-service ./services/identity-service
 # 🔴 `build`/`assemble` 을 돌리지 말 것 — *-plain.jar 가 하나 더 생겨 아래 *.jar 글로브가 깨진다.
 RUN ./gradlew :services:identity-service:identity-app:bootJar --no-daemon
 
-FROM eclipse-temurin:17-jre
+FROM eclipse-temurin:25-jre
 
 WORKDIR /app
 

@@ -1,6 +1,6 @@
 # common:kafka
 
-Spring Boot 4.1 / Java 17용 선택적 Kafka 공통 모듈. 버전은 루트 BOM을 따른다.
+Spring Boot 4.1 / Java 25용 선택적 Kafka 공통 모듈. 버전은 루트 BOM을 따른다.
 `KafkaTemplate`, Producer/ConsumerFactory, `@KafkaListener` 컨테이너는 Boot 자동 설정을 사용한다.
 공통 모듈은 다른 서비스나 DB에 의존하지 않는다. 아직 기존 서비스에 의존성을 추가하지 않았다.
 
