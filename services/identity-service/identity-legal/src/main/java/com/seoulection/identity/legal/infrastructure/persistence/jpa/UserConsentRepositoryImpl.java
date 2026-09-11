@@ -28,4 +28,14 @@ public class UserConsentRepositoryImpl implements UserConsentRepository {
                 .map(UserConsentJpaEntity::toDomain)
                 .toList();
     }
+
+    @Override
+    public int withdraw(Long userId, ConsentType type, Instant withdrawnAt) {
+        return jpaRepository.withdraw(userId, type.name(), withdrawnAt);
+    }
+
+    @Override
+    public List<Long> findActiveUserIdsConsentedTo(ConsentType type, String documentVersion) {
+        return List.copyOf(jpaRepository.findActiveUserIdsConsentedTo(type.name(), documentVersion));
+    }
 }
