@@ -60,6 +60,7 @@ COPY services/product-service/src ./services/product-service/src
 #    멀쩡히 빌드되므로 "로컬은 되는데 이미지만 안 된다"가 된다.
 COPY services/product-service/product-catalog/src ./services/product-service/product-catalog/src
 COPY services/product-service/product-admin/src ./services/product-service/product-admin/src
+COPY services/product-service/product-trending/src ./services/product-service/product-trending/src
 
 # 🔴 여기서 `build`/`assemble` 을 돌리지 말 것 — `jar` 태스크가 *-plain.jar 를 하나 더 만들어
 #    아래 COPY 의 *.jar 글로브가 둘을 매치하고 "last argument is not a directory" 로 실패한다.

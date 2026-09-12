@@ -12,6 +12,7 @@ dependencies {
 	// 제품 도메인은 CQRS 로 갈렸다. 여기는 조립 지점이라 둘 다 의존한다.
 	implementation(project(":services:product-service:product-catalog"))
 	implementation(project(":services:product-service:product-admin"))
+	implementation(project(":services:product-service:product-trending"))
 	implementation("org.springframework.boot:spring-boot-starter-data-mongodb")
 	implementation(project(":common:web"))
 	implementation(project(":common:security"))
@@ -54,4 +55,3 @@ dependencies {
 // ⚠️ `gradlew dependencies`를 쓰면 안 된다 — 그건 의존성 "그래프"만 렌더링해서 POM 메타데이터만 받고,
 //    정작 덩치 큰 jar는 안 받는다. 파일을 실제로 받으려면 configuration을 resolve해야 한다.
 // bootJar에 필요한 것만 담는다(test 계열 제외) — Testcontainers·JUnit은 런타임 이미지에 불필요하다.
-
