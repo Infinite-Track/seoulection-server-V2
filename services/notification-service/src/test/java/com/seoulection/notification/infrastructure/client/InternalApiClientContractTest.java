@@ -30,8 +30,12 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
  */
 class InternalApiClientContractTest {
 
+    private static final String SERVICE_KEY = "contract-test-service-key";
+
     private HttpServer server;
     private final List<String> requestedQueries = new CopyOnWriteArrayList<>();
+    /** 스텁이 받은 X-Service-Key — product·identity 의 ServiceKeyFilter 가 요구하는 헤더가 실제로 나가는지 본다. */
+    private final List<String> receivedServiceKeys = new CopyOnWriteArrayList<>();
     private volatile int status = 200;
     private volatile String body = "";
 
@@ -40,6 +44,8 @@ class InternalApiClientContractTest {
         server = HttpServer.create(new InetSocketAddress("127.0.0.1", 0), 0);
         server.createContext("/", exchange -> {
             requestedQueries.add(exchange.getRequestURI().getPath() + "?" + exchange.getRequestURI().getRawQuery());
+            String key = exchange.getRequestHeaders().getFirst("X-Service-Key");
+            receivedServiceKeys.add(key == null ? "<none>" : key);
             byte[] bytes = body.getBytes(StandardCharsets.UTF_8);
             exchange.getResponseHeaders().add("Content-Type", "application/json");
             exchange.sendResponseHeaders(status, bytes.length == 0 ? -1 : bytes.length);
@@ -63,11 +69,11 @@ class InternalApiClientContractTest {
     }
 
     private RestNewProductFeed feed() {
-        return new RestNewProductFeed(baseUrl(), Duration.ofSeconds(2));
+        return new RestNewProductFeed(baseUrl(), Duration.ofSeconds(2), SERVICE_KEY);
     }
 
     private RestNotificationAudience audience() {
-        return new RestNotificationAudience(baseUrl(), Duration.ofSeconds(2));
+        return new RestNotificationAudience(baseUrl(), Duration.ofSeconds(2), SERVICE_KEY);
     }
 
     // ── product → notification ────────────────────────────────────────────────
@@ -117,6 +123,17 @@ class InternalApiClientContractTest {
     }
 
     @Test
+    @DisplayName("🔴 신상품 피드 조회에 서비스 키를 싣는다 — 없으면 product 가 403 을 준다(ServiceKeyFilter)")
+    void feed_sendsServiceKey() {
+        body = """
+                {"totalCount":0,"until":"1970-01-01T00:00:00Z","items":[]}""";
+
+        feed().createdAfter(Instant.EPOCH, 1);
+
+        assertThat(receivedServiceKeys).containsExactly(SERVICE_KEY);
+    }
+
+    @Test
     @DisplayName("🔴 5xx·4xx 는 예외다 — 빈 결과로 뭉개면 체크포인트가 전진해 그 구간이 영영 안 알려진다")
     void feed_errorStatus_throws() {
         status = 503;
@@ -158,6 +175,26 @@ class InternalApiClientContractTest {
     }
 
     @Test
+    @DisplayName("🔴 수신 대상 조회에 서비스 키를 싣는다 — 없으면 identity 가 403 을 준다(ServiceKeyFilter)")
+    void audience_sendsServiceKey() {
+        body = "[]";
+
+        audience().notifiableUserIds();
+
+        assertThat(receivedServiceKeys).containsExactly(SERVICE_KEY);
+    }
+
+    @Test
+    @DisplayName("identity 가 403(키 불일치)을 주면 예외다 — '대상 없음'(빈 목록)으로 뭉개면 알림이 조용히 멈춘다")
+    void audience_forbiddenIsFailure() {
+        status = 403;
+        body = """
+                {"success":false,"data":null,"error":{"code":"ACCESS_DENIED","message":"The requested resource is unavailable."}}""";
+
+        assertThatThrownBy(() -> audience().notifiableUserIds()).isInstanceOf(RuntimeException.class);
+    }
+
+    @Test
     @DisplayName("[] 는 '아무도 동의 안 함'이다 — 정상 응답")
     void audience_emptyArray_isEmpty() {
         body = "[]";
@@ -184,9 +221,9 @@ class InternalApiClientContractTest {
         }
         String nowhere = "http://127.0.0.1:" + closedPort;
 
-        assertThatThrownBy(() -> new RestNotificationAudience(nowhere, Duration.ofSeconds(1)).notifiableUserIds())
+        assertThatThrownBy(() -> new RestNotificationAudience(nowhere, Duration.ofSeconds(1), SERVICE_KEY).notifiableUserIds())
                 .isInstanceOf(RuntimeException.class);
-        assertThatThrownBy(() -> new RestNewProductFeed(nowhere, Duration.ofSeconds(1)).createdAfter(Instant.EPOCH, 1))
+        assertThatThrownBy(() -> new RestNewProductFeed(nowhere, Duration.ofSeconds(1), SERVICE_KEY).createdAfter(Instant.EPOCH, 1))
                 .isInstanceOf(RuntimeException.class);
     }
 }

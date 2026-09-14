@@ -5,7 +5,9 @@ package com.seoulection.config;
 //    platform/security 가 제공하는 것은 "어떻게 인증하는가"이고, 여기가 정하는 것은
 //    "무엇을 열어둘 것인가"다.
 import com.seoulection.common.security.ApiResponseAuthenticationEntryPoint;
+import com.seoulection.common.security.ApiResponseErrorWriter;
 import com.seoulection.common.security.RequestIdentityFilter;
+import com.seoulection.common.security.ServiceKeyFilter;
 
 import lombok.RequiredArgsConstructor;
 import org.springframework.beans.factory.annotation.Value;
@@ -43,6 +45,11 @@ public class SecurityConfig {
     /** 토큰 모드면 JwtAuthenticationFilter, 헤더 모드면 HeaderAuthenticationFilter 가 주입된다. */
     private final RequestIdentityFilter requestIdentityFilter;
     private final ApiResponseAuthenticationEntryPoint authenticationEntryPoint;
+    private final ApiResponseErrorWriter errorWriter;
+
+    /** 내부 API(/internal/**) 호출자가 보내야 하는 키. 비어 있으면 내부 API 가 전부 403 이다(ServiceKeyFilter, fail-closed). */
+    @Value("${app.service-api-key:}")
+    private String serviceApiKey;
 
     @Value("${app.cors.allowed-origins}")
     private List<String> allowedOrigins;
@@ -120,6 +127,8 @@ public class SecurityConfig {
                 .formLogin(form -> form.disable())
                 .httpBasic(basic -> basic.disable())
                 .authorizeHttpRequests(auth -> auth
+                        // 서비스 간 내부 API(recommendation 의 비회원 설문 계산). 사용자 토큰은 요구하지 않지만
+                        // 🔴 아래 ServiceKeyFilter 가 X-Service-Key 를 요구한다. 게이트웨이는 /internal 을 라우팅하지 않는다.
                         .requestMatchers("/internal/v1/survey/recommendation-input").permitAll()
                         .requestMatchers(HttpMethod.GET,
                                 "/api/v1/survey/questions").permitAll()
@@ -138,6 +147,8 @@ public class SecurityConfig {
                         .anyRequest().authenticated())
                 // 401 본문을 ApiResponse 형식으로 쓰게 한다. 이걸 빼면 Boot 기본 에러 JSON이 나간다.
                 .exceptionHandling(ex -> ex.authenticationEntryPoint(authenticationEntryPoint))
+                // 🔴 /internal/** 의 관문(키 검사). 빈이 아니라 여기서 만든다(ServiceKeyFilter 주석 참조).
+                .addFilterBefore(new ServiceKeyFilter(serviceApiKey, errorWriter), UsernamePasswordAuthenticationFilter.class)
                 .addFilterBefore(requestIdentityFilter, UsernamePasswordAuthenticationFilter.class)
                 .build();
     }

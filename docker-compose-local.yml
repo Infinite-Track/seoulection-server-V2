@@ -257,10 +257,12 @@ services:
       # ⚠️ 2026-09-14 까지는 끈 채로 두고 api-server 가 스키마를 만들었다(#16c). api-server 를 compose 에서
       #    뺐으므로 켠다. 끄면 빈 DB 에서 "missing table [user_consent]"(ddl-auto=validate)로 기동이 죽는다.
       SPRING_FLYWAY_ENABLED: "true"
+      # 내부 API(/internal/**)의 서비스 키(ServiceKeyFilter). 🔴 비우면 알림 수신 대상 조회가 403 이다.
+      SERVICE_API_KEY: "${SERVICE_API_KEY:?루트 .env에 SERVICE_API_KEY를 설정하세요}"
     ports:
-      # 게이트웨이 도입 후에도 당분간 열어둔다 — 두 문을 나란히 두고 대조하기 위함(T029).
-      # 🔴 T023 에서 닫는다. 운영(prod)에서는 처음부터 열지 않는다.
-      - "8183:8083"
+      # 127.0.0.1 에만 연다 — 내부 API 는 서비스 키로 잠갔지만, 같은 Wi-Fi 에 문 자체를 열어 둘 이유가 없다.
+      # (token 모드라 사용자 API 는 우회해도 스스로 검증한다.) 🔴 T023 에서 닫는다. 운영에서는 처음부터 열지 않는다.
+      - "127.0.0.1:8183:8083"
     depends_on:
       postgres:
         condition: service_healthy
@@ -327,6 +329,8 @@ services:
       # ⚠️ 컨테이너끼리는 퍼블리시 포트가 아니라 **컨테이너 포트**로 통신한다.
       PRODUCT_BASE_URL: http://product-service:8080
       IDENTITY_BASE_URL: http://identity-service:8083
+      # identity 내부 API(수신 대상 조회)를 부를 때 싣는 키 — identity 와 같은 값이어야 한다.
+      SERVICE_API_KEY: "${SERVICE_API_KEY:?루트 .env에 SERVICE_API_KEY를 설정하세요}"
       SERVER_PORT: 8080
       NOTIFICATION_SCAN_INTERVAL: ${NOTIFICATION_SCAN_INTERVAL:-PT10M}
     ports:

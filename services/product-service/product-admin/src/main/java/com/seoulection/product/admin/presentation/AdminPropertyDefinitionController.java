@@ -3,14 +3,11 @@ package com.seoulection.product.admin.presentation;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.NotBlank;
 import lombok.RequiredArgsConstructor;
-import org.springframework.beans.factory.annotation.Value;
 import org.springframework.http.HttpStatus;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.web.bind.annotation.*;
 import org.springframework.web.server.ResponseStatusException;
 
-import java.nio.charset.StandardCharsets;
-import java.security.MessageDigest;
 import java.util.List;
 
 /**
@@ -30,9 +27,6 @@ public class AdminPropertyDefinitionController {
 
     private final JdbcTemplate jdbc;
 
-    @Value("${app.service-api-key:}")
-    private String serviceKey;
-
     /** 화면이 입력 칸을 그리는 데 쓴다. 조회는 키를 요구하지 않는다(비밀이 아니다). */
     @GetMapping
     public List<PropertyDefinitionResponse> list() {
@@ -46,9 +40,7 @@ public class AdminPropertyDefinitionController {
     /** 등록과 수정이 같은 입구다 — 키가 곧 식별자라 upsert 가 자연스럽다. */
     @PutMapping("/{propertyKey}")
     public PropertyDefinitionResponse upsert(@PathVariable String propertyKey,
-                                             @Valid @RequestBody PropertyDefinitionRequest request,
-                                             @RequestHeader(value = "X-Service-Key", defaultValue = "") String key) {
-        authorize(key);
+                                             @Valid @RequestBody PropertyDefinitionRequest request) {
         jdbc.update("""
                 insert into property_definition(property_key, display_name_ko, value_type, value_unit, description)
                 values (?,?,?,?,?)
@@ -68,9 +60,7 @@ public class AdminPropertyDefinitionController {
      */
     @DeleteMapping("/{propertyKey}")
     @ResponseStatus(HttpStatus.NO_CONTENT)
-    public void delete(@PathVariable String propertyKey,
-                       @RequestHeader(value = "X-Service-Key", defaultValue = "") String key) {
-        authorize(key);
+    public void delete(@PathVariable String propertyKey) {
         long inUse = jdbc.queryForObject("select count(*) from ingredient_property where property_key=?", Long.class, propertyKey)
                 + jdbc.queryForObject("select count(*) from product_ingredient_property where property_key=?", Long.class, propertyKey);
         if (inUse > 0) {
@@ -78,13 +68,6 @@ public class AdminPropertyDefinitionController {
                     "This property is in use by " + inUse + " row(s).");
         }
         jdbc.update("delete from property_definition where property_key=?", propertyKey);
-    }
-
-    private void authorize(String actual) {
-        if (serviceKey.isBlank() || !MessageDigest.isEqual(serviceKey.getBytes(StandardCharsets.UTF_8),
-                actual.getBytes(StandardCharsets.UTF_8))) {
-            throw new ResponseStatusException(HttpStatus.FORBIDDEN);
-        }
     }
 
     private String blank(String value) { return value == null || value.isBlank() ? null : value.trim(); }

@@ -6,7 +6,6 @@ import jakarta.validation.constraints.NotEmpty;
 import com.seoulection.product.admin.infrastructure.AdminProductDocument;
 import com.seoulection.product.admin.infrastructure.AdminProductMongoRepository;
 import lombok.RequiredArgsConstructor;
-import org.springframework.beans.factory.annotation.Value;
 import org.springframework.http.HttpStatus;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.web.bind.annotation.*;
@@ -14,8 +13,6 @@ import org.springframework.web.server.ResponseStatusException;
 import com.seoulection.product.admin.application.FunctionalReviewService;
 
 import java.math.BigDecimal;
-import java.nio.charset.StandardCharsets;
-import java.security.MessageDigest;
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.Map;
@@ -37,9 +34,6 @@ public class AdminProductController {
     private final AdminProductMongoRepository products;
     private final FunctionalReviewService functionalReviews;
 
-    @Value("${app.service-api-key:}")
-    private String serviceKey;
-
     /**
      * 제품 등록 — <b>MongoDB</b> 에 쓴다.
      *
@@ -49,16 +43,14 @@ public class AdminProductController {
      */
     @PostMapping
     @ResponseStatus(HttpStatus.CREATED)
-    public ProductResponse create(@Valid @RequestBody ProductRequest request, @RequestHeader(value="X-Service-Key", defaultValue="") String key) {
-        authorize(key);
+    public ProductResponse create(@Valid @RequestBody ProductRequest request) {
         var saved = products.save(new AdminProductDocument(UUID.randomUUID().toString(),
                 request.name(), request.nameKo(), request.brand(), request.category()));
         return toResponse(saved);
     }
 
     @PatchMapping("/{id}")
-    public ProductResponse update(@PathVariable String id, @Valid @RequestBody ProductRequest request, @RequestHeader(value="X-Service-Key", defaultValue="") String key) {
-        authorize(key);
+    public ProductResponse update(@PathVariable String id, @Valid @RequestBody ProductRequest request) {
         var document = products.findById(id)
                 .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND));
         document.update(request.name(), request.nameKo(), request.brand(), request.category());
@@ -86,9 +78,7 @@ public class AdminProductController {
      * 제품마다 다른 표기로 오기 때문이다(WATER / Water / Aqua).
      */
     @PutMapping({"/{id}/ingredients", "/{id}/pipeline-ingredients"})
-    public List<IngredientResponse> replaceIngredients(@PathVariable String id, @Valid @RequestBody PipelineIngredientsRequest request,
-                                                    @RequestHeader(value="X-Service-Key", defaultValue="") String key) {
-        authorize(key);
+    public List<IngredientResponse> replaceIngredients(@PathVariable String id, @Valid @RequestBody PipelineIngredientsRequest request) {
         String source = request.source() == null || request.source().isBlank() ? "PIPELINE" : request.source().trim();
         jdbc.update("delete from product_ingredient where product_id=?", id);
         for (int i = 0; i < request.ingredients().size(); i++) {
@@ -152,9 +142,7 @@ public class AdminProductController {
      * 표현할 방법이 없다(빈 값과 미지정을 구분해야 한다).
      */
     @PatchMapping("/{id}/ingredients/{rowId}")
-    public void reviewIngredient(@PathVariable String id, @PathVariable long rowId, @RequestBody IngredientReviewRequest request,
-                                 @RequestHeader(value="X-Service-Key", defaultValue="") String key) {
-        authorize(key);
+    public void reviewIngredient(@PathVariable String id, @PathVariable long rowId, @RequestBody IngredientReviewRequest request) {
         requireUpdated(jdbc.update("update product_ingredient set ingredient_id=?, concentration_min=?, concentration_max=?, concentration_unit=?, notes=?, source='ADMIN' where id=? and product_id=?",
                 blankToNull(request.ingredientId()), request.concentrationMin(), request.concentrationMax(),
                 blankToNull(request.unit()), blankToNull(request.notes()), rowId, id));
@@ -176,9 +164,7 @@ public class AdminProductController {
     }
 
     @PatchMapping("/{id}/functional-review")
-    public void reviewFunction(@PathVariable String id, @RequestBody FunctionalReviewRequest request,
-                               @RequestHeader(value="X-Service-Key", defaultValue="") String key) {
-        authorize(key);
+    public void reviewFunction(@PathVariable String id, @RequestBody FunctionalReviewRequest request) {
         functionalReviews.review(id, request.categories(), request.evidenceUrls(), request.note());
     }
 
@@ -191,9 +177,6 @@ public class AdminProductController {
     //    Mongo 로 갔으므로 Postgres 를 되읽으면 방금 쓴 값이 없다(또는 옛 값이 나온다).
     //    "저장 후 조회" 가 필요하면 products 저장소에서 읽을 것.
     private void requireUpdated(int count) { if (count == 0) throw new ResponseStatusException(HttpStatus.NOT_FOUND); }
-    private void authorize(String actual) {
-        if (serviceKey.isBlank() || !MessageDigest.isEqual(serviceKey.getBytes(StandardCharsets.UTF_8), actual.getBytes(StandardCharsets.UTF_8))) throw new ResponseStatusException(HttpStatus.FORBIDDEN);
-    }
     private String blankToNull(String value) { return value == null || value.isBlank() ? null : value.trim(); }
 
     public record ProductRequest(@NotBlank String name, String nameKo, @NotBlank String brand, @NotBlank String category) {}

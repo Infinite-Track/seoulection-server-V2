@@ -6,6 +6,7 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
 import org.springframework.context.annotation.Import;
@@ -52,6 +53,10 @@ class NotificationConsentIntegrationTest {
 
     @Autowired
     ObjectMapper objectMapper;
+
+    /** 내부 API 서비스 키 — build.gradle.kts 가 환경변수로 주입한 값을 그대로 읽는다(값을 두 곳에 적지 않는다). */
+    @Value("${app.service-api-key}")
+    String serviceKey;
 
     private String email;
     private String token;
@@ -233,14 +238,36 @@ class NotificationConsentIntegrationTest {
     }
 
     @Test
-    @DisplayName("수신 대상 내부 API 는 토큰 없이 200 이고, ApiResponse 로 감싸지 않은 id 배열이다")
+    @DisplayName("수신 대상 내부 API 는 서비스 키로 200 이고(사용자 토큰 불필요), ApiResponse 로 감싸지 않은 id 배열이다")
     void notifiable_isInternal_andReturnsRawArray() throws Exception {
         accept("\"NOTIFICATION_RECEIVE\"").andExpect(status().isOk());
 
-        mockMvc.perform(get("/internal/v1/users/notifiable"))
+        mockMvc.perform(get("/internal/v1/users/notifiable").header("X-Service-Key", serviceKey))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$").isArray())
                 .andExpect(jsonPath("$.success").doesNotExist());
+    }
+
+    @Test
+    @DisplayName("🔴 서비스 키가 없거나 틀리면 403 ACCESS_DENIED — 동의한 사용자 목록이 새지 않는다")
+    void notifiable_withoutValidServiceKey_isForbidden() throws Exception {
+        accept("\"NOTIFICATION_RECEIVE\"").andExpect(status().isOk());
+
+        mockMvc.perform(get("/internal/v1/users/notifiable"))
+                .andExpect(status().isForbidden())
+                .andExpect(jsonPath("$.error.code").value("ACCESS_DENIED"));
+        mockMvc.perform(get("/internal/v1/users/notifiable").header("X-Service-Key", "wrong-key"))
+                .andExpect(status().isForbidden())
+                .andExpect(jsonPath("$").isMap()); // 목록(배열)이 아니라 오류 봉투다
+    }
+
+    @Test
+    @DisplayName("🔴 로그인한 사용자의 토큰으로도 내부 API 는 열리지 않는다 — 서비스 전용 문이다")
+    void notifiable_withUserTokenButNoServiceKey_isForbidden() throws Exception {
+        mockMvc.perform(get("/internal/v1/users/notifiable")
+                        .header(HttpHeaders.AUTHORIZATION, "Bearer " + token))
+                .andExpect(status().isForbidden())
+                .andExpect(jsonPath("$.error.code").value("ACCESS_DENIED"));
     }
 
     // ── 헬퍼 ───────────────────────────────────────────────────────
@@ -264,7 +291,7 @@ class NotificationConsentIntegrationTest {
     }
 
     private List<Long> notifiableUserIds() throws Exception {
-        String body = mockMvc.perform(get("/internal/v1/users/notifiable"))
+        String body = mockMvc.perform(get("/internal/v1/users/notifiable").header("X-Service-Key", serviceKey))
                 .andExpect(status().isOk())
                 .andReturn().getResponse().getContentAsString();
         return List.of(objectMapper.readValue(body, Long[].class));
