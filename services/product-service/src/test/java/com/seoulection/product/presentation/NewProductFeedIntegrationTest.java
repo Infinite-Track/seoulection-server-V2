@@ -7,6 +7,7 @@ import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
 import org.springframework.context.annotation.Import;
@@ -47,6 +48,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 class NewProductFeedIntegrationTest {
 
     private static final String PATH = "/internal/v1/products/created-after";
+    private static final String KEY_HEADER = "X-Service-Key";
 
     /** 모든 시나리오의 since. 마이크로초까지 넣어 DB·JSON 왕복에서 정밀도가 보존되는지도 같이 본다. */
     private static final Instant BASE = Instant.parse("2031-01-01T00:00:00.123456Z");
@@ -58,6 +60,10 @@ class NewProductFeedIntegrationTest {
 
     @Autowired
     JdbcTemplate jdbc;
+
+    /** 내부 API 서비스 키 — build.gradle.kts 가 환경변수로 주입한 값을 그대로 읽는다(값을 두 곳에 적지 않는다). */
+    @Value("${app.service-api-key}")
+    String serviceKey;
 
     @Autowired
     DataSource dataSource;
@@ -192,30 +198,30 @@ class NewProductFeedIntegrationTest {
     @DisplayName("★ 파라미터 오류는 400 — since 누락·형식 오류, limit ≤ 0·100 초과·숫자 아님 (500 으로 새지 않는다)")
     void invalidParameters_are400() throws Exception {
         String since = BASE.toString();
-        mockMvc.perform(get(PATH).param("limit", "10"))
+        mockMvc.perform(get(PATH).header(KEY_HEADER, serviceKey).param("limit", "10"))
                 .andExpect(status().isBadRequest())
                 .andExpect(jsonPath("$.error.code").value("INVALID_PRODUCT_QUERY"));
-        mockMvc.perform(get(PATH).param("since", ""))
+        mockMvc.perform(get(PATH).header(KEY_HEADER, serviceKey).param("since", ""))
                 .andExpect(status().isBadRequest());
-        mockMvc.perform(get(PATH).param("since", "yesterday"))
+        mockMvc.perform(get(PATH).header(KEY_HEADER, serviceKey).param("since", "yesterday"))
                 .andExpect(status().isBadRequest())
                 .andExpect(jsonPath("$.error.code").value("INVALID_PRODUCT_QUERY"));
-        mockMvc.perform(get(PATH).param("since", "2026-09-11"))
+        mockMvc.perform(get(PATH).header(KEY_HEADER, serviceKey).param("since", "2026-09-11"))
                 .andExpect(status().isBadRequest());
 
         for (String badLimit : List.of("0", "-1", "101")) {
-            mockMvc.perform(get(PATH).param("since", since).param("limit", badLimit))
+            mockMvc.perform(get(PATH).header(KEY_HEADER, serviceKey).param("since", since).param("limit", badLimit))
                     .andExpect(status().isBadRequest())
                     .andExpect(jsonPath("$.error.code").value("INVALID_PRODUCT_QUERY"));
         }
-        mockMvc.perform(get(PATH).param("since", since).param("limit", "abc"))
+        mockMvc.perform(get(PATH).header(KEY_HEADER, serviceKey).param("since", since).param("limit", "abc"))
                 .andExpect(status().isBadRequest())
                 .andExpect(jsonPath("$.error.code").value("INVALID_INPUT"));
 
         // 경계값은 통과한다.
-        mockMvc.perform(get(PATH).param("since", since).param("limit", "1"))
+        mockMvc.perform(get(PATH).header(KEY_HEADER, serviceKey).param("since", since).param("limit", "1"))
                 .andExpect(status().isOk());
-        mockMvc.perform(get(PATH).param("since", since).param("limit", "100"))
+        mockMvc.perform(get(PATH).header(KEY_HEADER, serviceKey).param("since", since).param("limit", "100"))
                 .andExpect(status().isOk());
     }
 
@@ -226,7 +232,7 @@ class NewProductFeedIntegrationTest {
         // BASE(2031-01-01T00:00:00.123456Z) 와 같은 순간을 +09:00 로 적는다.
         String sameInstantInKst = BASE.atOffset(ZoneOffset.ofHours(9)).toString();
 
-        mockMvc.perform(get(PATH).param("since", sameInstantInKst))
+        mockMvc.perform(get(PATH).header(KEY_HEADER, serviceKey).param("since", sameInstantInKst))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.items[?(@.productId == '" + tag + "-x')]").isNotEmpty());
     }
@@ -234,11 +240,11 @@ class NewProductFeedIntegrationTest {
     // ── ⑥ 보안 경계 ──────────────────────────────────────────────────────────────
 
     @Test
-    @DisplayName("★ 토큰 없이 200 이고 ApiResponse 로 감싸지 않는다 — 하지만 열린 건 이 경로의 GET 하나뿐이다")
-    void openWithoutToken_butOnlyThisPathAndMethod() throws Exception {
+    @DisplayName("★ 서비스 키로 200(사용자 토큰 불필요)이고 ApiResponse 로 감싸지 않는다")
+    void serviceKeyGrantsAccess_withoutUserToken() throws Exception {
         insertCatalog(tag + "-s", "ASIN-S", "security", T1);
 
-        mockMvc.perform(get(PATH).param("since", BASE.toString()))
+        mockMvc.perform(get(PATH).header(KEY_HEADER, serviceKey).param("since", BASE.toString()))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.totalCount").isNumber())
                 .andExpect(jsonPath("$.until").isString())
@@ -247,14 +253,35 @@ class NewProductFeedIntegrationTest {
                 .andExpect(jsonPath("$.items[0].firstSeenAt").doesNotExist())
                 .andExpect(jsonPath("$.success").doesNotExist())
                 .andExpect(jsonPath("$.data").doesNotExist());
+    }
 
-        // #11: "401 이 나오나"가 아니라 "열리면 안 되는 게 열렸나"를 본다 — /internal/** 통째로 열리면 이게 401 이 아니다.
-        mockMvc.perform(get("/internal/v1/products/other"))
+    @Test
+    @DisplayName("🔴 두 겹이다 — 키가 없거나 틀리면 내부 경로 전부 403, 키가 있어도 열린 건 이 경로의 GET 하나뿐(나머지 401)")
+    void internalApi_isGuardedTwice() throws Exception {
+        // ① 서비스 키 필터: 키가 없거나 틀리면 경로·메서드와 무관하게 컨트롤러 전에 403.
+        mockMvc.perform(get(PATH).param("since", BASE.toString()))
+                .andExpect(status().isForbidden())
+                .andExpect(jsonPath("$.error.code").value("ACCESS_DENIED"));
+        mockMvc.perform(get(PATH).header(KEY_HEADER, "wrong-key").param("since", BASE.toString()))
+                .andExpect(status().isForbidden());
+        mockMvc.perform(get("/internal/admin/v1/property-definitions"))
+                .andExpect(status().isForbidden());
+
+        // ② 보안 설정의 좁은 허용 목록(#11: "열리면 안 되는 게 열렸나"를 본다): 키가 맞아도 목록 밖은 401.
+        mockMvc.perform(get("/internal/v1/products/other").header(KEY_HEADER, serviceKey))
                 .andExpect(status().isUnauthorized());
-        mockMvc.perform(get("/internal/v1/users/notifiable"))
+        mockMvc.perform(post(PATH).header(KEY_HEADER, serviceKey).param("since", BASE.toString()))
                 .andExpect(status().isUnauthorized());
-        mockMvc.perform(post(PATH).param("since", BASE.toString()))
-                .andExpect(status().isUnauthorized());
+    }
+
+    @Test
+    @DisplayName("🔴 어드민 내부 API 도 서비스 키로만 열린다 — 예전엔 조회(GET)에 컨트롤러 검사가 빠져 키 없이 열려 있었다")
+    void adminInternalApi_requiresServiceKey() throws Exception {
+        mockMvc.perform(get("/internal/admin/v1/property-definitions"))
+                .andExpect(status().isForbidden());
+        mockMvc.perform(get("/internal/admin/v1/property-definitions").header(KEY_HEADER, serviceKey))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$").isArray());
     }
 
     // ── helpers ──────────────────────────────────────────────────────────────
@@ -275,7 +302,7 @@ class NewProductFeedIntegrationTest {
     }
 
     private Feed feed(Instant since, Integer limit) throws Exception {
-        MockHttpServletRequestBuilder request = get(PATH).param("since", since.toString());
+        MockHttpServletRequestBuilder request = get(PATH).header(KEY_HEADER, serviceKey).param("since", since.toString());
         if (limit != null) {
             request.param("limit", String.valueOf(limit));
         }

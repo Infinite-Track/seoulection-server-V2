@@ -55,3 +55,10 @@ dependencies {
 //    정작 덩치 큰 jar는 안 받는다. 파일을 실제로 받으려면 configuration을 resolve해야 한다.
 // bootJar에 필요한 것만 담는다(test 계열 제외) — Testcontainers·JUnit은 런타임 이미지에 불필요하다.
 
+
+tasks.withType<Test> {
+    // 내부 API(/internal/**)의 서비스 키(ServiceKeyFilter) — 운영과 같은 주입 경로(환경변수)를 태운다. 테스트 전용 값.
+    // ⚠️ 빠뜨리면 내부 API 테스트가 전부 403 이 된다(필터는 빈 키를 fail-closed 로 거부).
+    // src/test/resources/application.properties 로 주지 않는 이유: main 의 파일을 통째로 가린다(#34).
+    environment("SERVICE_API_KEY", "test-only-service-key")
+}

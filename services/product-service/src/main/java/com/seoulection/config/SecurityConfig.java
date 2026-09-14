@@ -5,7 +5,9 @@ package com.seoulection.config;
 //    platform/security 가 제공하는 것은 "어떻게 인증하는가"이고, 여기가 정하는 것은
 //    "무엇을 열어둘 것인가"다.
 import com.seoulection.common.security.ApiResponseAuthenticationEntryPoint;
+import com.seoulection.common.security.ApiResponseErrorWriter;
 import com.seoulection.common.security.RequestIdentityFilter;
+import com.seoulection.common.security.ServiceKeyFilter;
 
 import lombok.RequiredArgsConstructor;
 import org.springframework.beans.factory.annotation.Value;
@@ -43,6 +45,11 @@ public class SecurityConfig {
     /** 토큰 모드면 JwtAuthenticationFilter, 헤더 모드면 HeaderAuthenticationFilter 가 주입된다. */
     private final RequestIdentityFilter requestIdentityFilter;
     private final ApiResponseAuthenticationEntryPoint authenticationEntryPoint;
+    private final ApiResponseErrorWriter errorWriter;
+
+    /** 내부 API(/internal/**) 호출자가 보내야 하는 키. 비어 있으면 내부 API 가 전부 403 이다(ServiceKeyFilter, fail-closed). */
+    @Value("${app.service-api-key:}")
+    private String serviceApiKey;
 
     @Value("${app.cors.allowed-origins}")
     private List<String> allowedOrigins;
@@ -121,10 +128,12 @@ public class SecurityConfig {
                 .httpBasic(basic -> basic.disable())
                 .authorizeHttpRequests(auth -> auth
                         .requestMatchers("/api/v1/products/recommendation-candidates").permitAll()
-                        // Docker 내부 관리자 호출은 Controller가 X-Service-Key를 상수 시간 비교로 검증한다.
+                        // ── 서비스 간 내부 API. 사용자 토큰은 요구하지 않지만 **아래 ServiceKeyFilter 가 X-Service-Key 를 요구한다.**
+                        //    두 겹이다: 키가 없으면 여기 오기 전에 403, 키가 있어도 여기 적힌 경로·메서드만 열린다(나머지 401).
+                        //    게이트웨이는 /internal 을 라우팅하지 않는다.
+                        // 어드민(seoulection-admin)의 백오피스 호출.
                         .requestMatchers("/internal/admin/**").permitAll()
-                        // 서비스 간 내부 API — notification-service 의 신규 상품 피드(contracts/notification-feeds.md).
-                        // 게이트웨이가 라우팅하지 않으므로 compose 네트워크 안에서만 닿는다.
+                        // notification-service 의 신규 상품 피드(contracts/notification-feeds.md).
                         // ⚠️ /internal/** 로 넓히지 말 것 — 경로 하나·메서드 하나만 연다. 새 내부 API 는
                         //    여기에 명시적으로 추가해야 열린다(보호가 기본값인 원칙 그대로).
                         .requestMatchers(HttpMethod.GET, "/internal/v1/products/created-after").permitAll()
@@ -145,6 +154,9 @@ public class SecurityConfig {
                         .anyRequest().authenticated())
                 // 401 본문을 ApiResponse 형식으로 쓰게 한다. 이걸 빼면 Boot 기본 에러 JSON이 나간다.
                 .exceptionHandling(ex -> ex.authenticationEntryPoint(authenticationEntryPoint))
+                // 🔴 /internal/** 의 관문(키 검사). 빈이 아니라 여기서 만든다 — common.security 를 스캔하는 다른 서비스에
+                //    조용히 걸리지 않게(ServiceKeyFilter 주석 참조). 컨트롤러마다 복사하던 키 검사를 대신한다.
+                .addFilterBefore(new ServiceKeyFilter(serviceApiKey, errorWriter), UsernamePasswordAuthenticationFilter.class)
                 .addFilterBefore(requestIdentityFilter, UsernamePasswordAuthenticationFilter.class)
                 .build();
     }

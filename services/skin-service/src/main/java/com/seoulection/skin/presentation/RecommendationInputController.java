@@ -27,16 +27,12 @@ public class RecommendationInputController {
                 "avoidances", survey.avoidances());
     }
 
-    @org.springframework.beans.factory.annotation.Value("${app.service-api-key:}")
-    private String serviceKey;
     public record GuestInput(java.util.List<String> avoidances,
         java.util.List<com.seoulection.survey.application.dto.command.SubmitSurveyCommand.AnswerInput> answers) {}
 
     @PostMapping("/internal/v1/survey/recommendation-input")
-    public Map<String,Object> guest(@RequestBody GuestInput input,
-            @RequestHeader(value="X-Service-Key",defaultValue="") String key) {
-        if (serviceKey.isBlank() || !java.security.MessageDigest.isEqual(serviceKey.getBytes(java.nio.charset.StandardCharsets.UTF_8), key.getBytes(java.nio.charset.StandardCharsets.UTF_8)))
-            throw new ResponseStatusException(HttpStatus.FORBIDDEN);
+    // 서비스 키(X-Service-Key)는 SecurityConfig 의 ServiceKeyFilter 가 /internal/** 전체에 대해 검사한다.
+    public Map<String,Object> guest(@RequestBody GuestInput input) {
         if (input.answers()==null || input.avoidances()==null || input.answers().size()>100 || input.avoidances().size()>50)
             throw new IllegalArgumentException("Invalid survey input.");
         var survey = surveys.resolveFromSubmission(input.avoidances(),input.answers());

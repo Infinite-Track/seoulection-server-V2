@@ -3,15 +3,12 @@ package com.seoulection.product.admin.presentation;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.NotBlank;
 import lombok.RequiredArgsConstructor;
-import org.springframework.beans.factory.annotation.Value;
 import org.springframework.http.HttpStatus;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.web.bind.annotation.*;
 import org.springframework.web.server.ResponseStatusException;
 
 import java.net.URI;
-import java.nio.charset.StandardCharsets;
-import java.security.MessageDigest;
 import java.time.Instant;
 import java.util.List;
 
@@ -22,13 +19,8 @@ import java.util.List;
 public class AdminProductPurchaseLinkController {
     private final JdbcTemplate jdbc;
 
-    @Value("${app.service-api-key:}")
-    private String serviceKey;
-
     @GetMapping
-    public List<LinkResponse> list(@PathVariable String productId,
-                                   @RequestHeader(value = "X-Service-Key", defaultValue = "") String key) {
-        requireServiceKey(key);
+    public List<LinkResponse> list(@PathVariable String productId) {
         return jdbc.query("""
                 select id, url, domain, region, active, verified_at
                 from products_url where product_id = ? order by created_at desc, id desc
@@ -39,9 +31,7 @@ public class AdminProductPurchaseLinkController {
 
     @PostMapping
     @ResponseStatus(HttpStatus.CREATED)
-    public LinkResponse add(@PathVariable String productId, @Valid @RequestBody LinkRequest request,
-                            @RequestHeader(value = "X-Service-Key", defaultValue = "") String key) {
-        requireServiceKey(key);
+    public LinkResponse add(@PathVariable String productId, @Valid @RequestBody LinkRequest request) {
         if (jdbc.queryForObject("select count(*) from products_catalog where id = ?", Long.class, productId) == 0) {
             throw new ResponseStatusException(HttpStatus.NOT_FOUND, "상품을 찾을 수 없습니다.");
         }
@@ -62,17 +52,9 @@ public class AdminProductPurchaseLinkController {
 
     @PatchMapping("/{linkId}/active")
     public void changeActive(@PathVariable String productId, @PathVariable Long linkId,
-                             @RequestParam boolean active,
-                             @RequestHeader(value = "X-Service-Key", defaultValue = "") String key) {
-        requireServiceKey(key);
+                             @RequestParam boolean active) {
         if (jdbc.update("update products_url set active = ?, updated_at = current_timestamp where id = ? and product_id = ?", active, linkId, productId) == 0) {
             throw new ResponseStatusException(HttpStatus.NOT_FOUND);
-        }
-    }
-
-    private void requireServiceKey(String actual) {
-        if (serviceKey.isBlank() || !MessageDigest.isEqual(serviceKey.getBytes(StandardCharsets.UTF_8), actual.getBytes(StandardCharsets.UTF_8))) {
-            throw new ResponseStatusException(HttpStatus.FORBIDDEN);
         }
     }
 

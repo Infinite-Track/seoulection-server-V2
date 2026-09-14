@@ -3,14 +3,11 @@ package com.seoulection.product.admin.presentation;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.NotBlank;
 import lombok.RequiredArgsConstructor;
-import org.springframework.beans.factory.annotation.Value;
 import org.springframework.http.HttpStatus;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.web.bind.annotation.*;
 import org.springframework.web.server.ResponseStatusException;
 
-import java.security.MessageDigest;
-import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.UUID;
@@ -32,14 +29,9 @@ public class AdminIngredientController {
 
     private final JdbcTemplate jdbc;
 
-    @Value("${app.service-api-key:}")
-    private String serviceKey;
-
     @PostMapping
     @ResponseStatus(HttpStatus.CREATED)
-    public IngredientResponse create(@Valid @RequestBody IngredientRequest request,
-                                     @RequestHeader(value = "X-Service-Key", defaultValue = "") String key) {
-        authorize(key);
+    public IngredientResponse create(@Valid @RequestBody IngredientRequest request) {
         // 대소문자 무시 유일성은 uq_ingredient_inci_name 이 강제한다. 먼저 확인해 409 로 돌려준다 —
         // 그대로 두면 DB 제약 위반이 500 이 되어 어드민이 "내가 뭘 잘못했는지" 알 수 없다.
         if (countByInciName(request.inciName()) > 0) {
@@ -59,9 +51,7 @@ public class AdminIngredientController {
      * 표현할 방법이 없다(빈 목록과 미지정을 구분해야 한다). null 이면 손대지 않는다.
      */
     @PatchMapping("/{ingredientId}")
-    public IngredientResponse update(@PathVariable String ingredientId, @RequestBody IngredientRequest request,
-                                     @RequestHeader(value = "X-Service-Key", defaultValue = "") String key) {
-        authorize(key);
+    public IngredientResponse update(@PathVariable String ingredientId, @RequestBody IngredientRequest request) {
         find(ingredientId); // 없으면 404
 
         if (request.inciName() != null && !request.inciName().isBlank()) {
@@ -112,14 +102,6 @@ public class AdminIngredientController {
         found.aliases().addAll(jdbc.query("select alias from ingredient_alias where ingredient_id=? order by alias",
                 (rs, n) -> rs.getString(1), id));
         return found;
-    }
-
-    // 서비스 키 비교에 equals 를 쓰지 않는다 — 앞자리부터 어긋나는 지점이 응답 시간에 드러난다.
-    private void authorize(String actual) {
-        if (serviceKey.isBlank() || !MessageDigest.isEqual(serviceKey.getBytes(StandardCharsets.UTF_8),
-                actual.getBytes(StandardCharsets.UTF_8))) {
-            throw new ResponseStatusException(HttpStatus.FORBIDDEN);
-        }
     }
 
     /** 생성에는 셋 다 필수다(스키마가 not null). 수정에서는 넘어온 것만 바꾸므로 null 을 허용한다. */
