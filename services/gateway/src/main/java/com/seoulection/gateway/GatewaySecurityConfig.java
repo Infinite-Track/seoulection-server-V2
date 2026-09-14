@@ -1,5 +1,7 @@
 package com.seoulection.gateway;
 
+import com.seoulection.common.security.ApiResponseAuthenticationEntryPoint;
+import com.seoulection.common.security.RequestIdentityFilter;
 import lombok.RequiredArgsConstructor;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
@@ -7,6 +9,7 @@ import org.springframework.http.HttpMethod;
 import org.springframework.security.config.annotation.web.builders.HttpSecurity;
 import org.springframework.security.config.http.SessionCreationPolicy;
 import org.springframework.security.web.SecurityFilterChain;
+import org.springframework.security.web.access.intercept.AuthorizationFilter;
 import org.springframework.security.web.authentication.UsernamePasswordAuthenticationFilter;
 
 /**
@@ -19,13 +22,19 @@ import org.springframework.security.web.authentication.UsernamePasswordAuthentic
  * <p>⚠️ 그러므로 새 공개 경로를 여기에만 추가하는 것은 의미가 없고,
  * <b>서비스에만 추가하고 여기를 빠뜨리면</b> 그 경로가 게이트웨이에서 401 로 막힌다(증상: 서비스에
  * 직접 부르면 되는데 게이트웨이를 거치면 안 된다).
+ *
+ * <p><b>인증 방식은 여기서 정하지 않는다</b> — identity·api-server 와 같은 {@code common.security} 구현을 쓴다
+ * ({@code app.auth.mode=token} 이라 {@code JwtAuthenticationFilter} 가 주입된다). 예전의 게이트웨이 전용
+ * 검증기(서명·만료만)는 취소를 못 봐서, header 모드 서비스 앞에 두면 <b>로그아웃이 무효</b>가 된다(T038o).
  */
 @Configuration
 @RequiredArgsConstructor
 public class GatewaySecurityConfig {
 
-    private final GatewayTokenFilter gatewayTokenFilter;
-    private final GatewayAuthenticationEntryPoint authenticationEntryPoint;
+    /** token 모드 → {@code JwtAuthenticationFilter}(서명·만료·jti·블랙리스트·세대). */
+    private final RequestIdentityFilter requestIdentityFilter;
+    /** 401 본문은 하류와 바이트 단위로 같다(INV-4). 토큰 저장소 장애면 401 이 아니라 503 을 쓴다. */
+    private final ApiResponseAuthenticationEntryPoint authenticationEntryPoint;
 
     @Bean
     SecurityFilterChain gatewayFilterChain(HttpSecurity http) throws Exception {
@@ -64,7 +73,10 @@ public class GatewaySecurityConfig {
                         // ── 보호가 기본값. 새 경로가 아무 조치 없이 공개되어서는 안 된다(불변조건 1).
                         .anyRequest().authenticated())
                 .exceptionHandling(ex -> ex.authenticationEntryPoint(authenticationEntryPoint))
-                .addFilterBefore(gatewayTokenFilter, UsernamePasswordAuthenticationFilter.class)
+                .addFilterBefore(requestIdentityFilter, UsernamePasswordAuthenticationFilter.class)
+                // 🔴 신원 헤더 다시 쓰기(T038n) — 인가 **뒤**다: 들여보내기로 결정된 요청만 하류로 나간다.
+                //    ⚠️ 빈으로 등록하지 않는다(서블릿 필터 자동 등록으로 체인 밖 경로가 생긴다) — 여기서만 만든다.
+                .addFilterAfter(new GatewayIdentityHeaderFilter(), AuthorizationFilter.class)
                 .build();
     }
 

@@ -1,10 +1,5 @@
 package com.seoulection.gateway;
 
-import com.nimbusds.jose.JWSAlgorithm;
-import com.nimbusds.jose.JWSHeader;
-import com.nimbusds.jose.crypto.MACSigner;
-import com.nimbusds.jwt.JWTClaimsSet;
-import com.nimbusds.jwt.SignedJWT;
 import com.sun.net.httpserver.HttpServer;
 import org.junit.jupiter.api.AfterAll;
 import org.junit.jupiter.api.BeforeAll;
@@ -13,6 +8,7 @@ import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.test.web.server.LocalServerPort;
+import org.springframework.context.annotation.Import;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpStatus;
 import org.springframework.test.context.DynamicPropertyRegistry;
@@ -23,9 +19,7 @@ import java.io.IOException;
 import java.io.OutputStream;
 import java.net.InetSocketAddress;
 import java.nio.charset.StandardCharsets;
-import java.time.Instant;
 import java.util.ArrayList;
-import java.util.Date;
 import java.util.List;
 
 import static org.assertj.core.api.Assertions.assertThat;
@@ -41,6 +35,8 @@ import static org.assertj.core.api.Assertions.assertThat;
  * <p>그래서 여기서는 진짜 하류 서버를 띄우고 <b>거기까지 요청이 도달했는지</b>를 본다.
  */
 @SpringBootTest(webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT)
+// 보호 경로 테스트가 취소·세대 조회까지 간다(T038o).
+@Import(TestcontainersConfiguration.class)
 class GatewayProxyTest {
 
     private static HttpServer identityStub;
@@ -104,8 +100,8 @@ class GatewayProxyTest {
     @Test
     @DisplayName("🔴 알림 경로는 유효 토큰이면 notification 서비스에 도달한다 — 모놀리스·identity 로 새지 않는다")
     void notificationPathsReachNotificationService() throws Exception {
-        // 보호 경로라 토큰이 필요하다. 게이트웨이는 서명·만료만 보므로 sub·exp 만 있으면 된다.
-        String bearer = "Bearer " + validToken();
+        // 보호 경로라 토큰이 필요하다. 게이트웨이가 전체 검증을 하므로 jti·gen 까지 갖춘 토큰이어야 한다.
+        String bearer = "Bearer " + TestTokens.valid(secret);
         get("/api/v1/notifications", bearer);
         get("/api/v1/notifications/devices", bearer);
 
@@ -144,18 +140,6 @@ class GatewayProxyTest {
         } catch (RuntimeException ignored) {
             // 상태코드는 여기서 보지 않는다 — "하류에 닿았는가"만이 관심사다.
         }
-    }
-
-    /** 게이트웨이와 같은 시크릿으로 HS256 서명한, 10분 뒤 만료되는 토큰. */
-    private String validToken() throws Exception {
-        var claims = new JWTClaimsSet.Builder()
-                .subject("1")
-                .issueTime(new Date())
-                .expirationTime(Date.from(Instant.now().plusSeconds(600)))
-                .build();
-        var jwt = new SignedJWT(new JWSHeader(JWSAlgorithm.HS256), claims);
-        jwt.sign(new MACSigner(secret.getBytes(StandardCharsets.UTF_8)));
-        return jwt.serialize();
     }
 
     private static HttpServer stub(List<String> hits, String name) throws IOException {
