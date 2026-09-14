@@ -1,16 +1,12 @@
 package com.seoulection.gateway;
 
-import com.nimbusds.jose.JWSAlgorithm;
-import com.nimbusds.jose.JWSHeader;
-import com.nimbusds.jose.crypto.MACSigner;
-import com.nimbusds.jwt.JWTClaimsSet;
-import com.nimbusds.jwt.SignedJWT;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
+import org.springframework.context.annotation.Import;
 import org.springframework.http.HttpHeaders;
 import org.springframework.test.context.DynamicPropertyRegistry;
 import org.springframework.test.context.DynamicPropertySource;
@@ -18,9 +14,7 @@ import org.springframework.test.web.servlet.MockMvc;
 
 import java.time.Instant;
 import java.time.temporal.ChronoUnit;
-import java.util.Date;
 
-import static java.nio.charset.StandardCharsets.UTF_8;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.header;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
@@ -34,6 +28,8 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
  */
 @SpringBootTest
 @AutoConfigureMockMvc
+// 유효 토큰 테스트가 취소·세대 조회까지 간다(T038o) — Redis 가 없으면 401 이 아니라 503 이 된다.
+@Import(TestcontainersConfiguration.class)
 class GatewayErrorFormatTest {
 
     @Autowired
@@ -76,8 +72,8 @@ class GatewayErrorFormatTest {
     @DisplayName("서명이 틀린 토큰 → 401 이고 본문이 ApiResponse 형식이다")
     void badSignatureReturnsApiResponse() throws Exception {
         mockMvc.perform(get("/api/v1/users/me")
-                        .header(HttpHeaders.AUTHORIZATION, "Bearer " + signedWith(
-                                "wrong-secret-but-long-enough-for-hs256!!", Instant.now().plusSeconds(600))))
+                        .header(HttpHeaders.AUTHORIZATION, "Bearer " + TestTokens.valid(
+                                "wrong-secret-but-long-enough-for-hs256!!")))
                 .andExpect(status().isUnauthorized())
                 .andExpect(jsonPath("$.success").value(false))
                 .andExpect(jsonPath("$.data").doesNotExist())
@@ -91,10 +87,12 @@ class GatewayErrorFormatTest {
     void expiredTokenIsRejected() throws Exception {
         // ⚠️ 만료를 1분 이내 과거로 잡으면 NimbusJwtDecoder 의 기본 시계 오차(60초)에 먹혀
         //    **통과해 버린다**(likely-mistakes #14b). 그래서 5분이다.
+        // ⚠️ 예전 토큰은 iat=지금·exp=5분 전이라 만료가 아니라 "expiresAt must be after issuedAt"(형식 오류)로
+        //    거부되고 있었다 — 엉뚱한 이유로 통과하던 테스트다. TestTokens 는 iat 를 exp 보다 앞에 둔다.
         Instant expired = Instant.now().minus(5, ChronoUnit.MINUTES);
 
         mockMvc.perform(get("/api/v1/users/me")
-                        .header(HttpHeaders.AUTHORIZATION, "Bearer " + signedWith(secret, expired)))
+                        .header(HttpHeaders.AUTHORIZATION, "Bearer " + TestTokens.expiringAt(secret, expired)))
                 .andExpect(status().isUnauthorized())
                 .andExpect(jsonPath("$.error.code").value("UNAUTHENTICATED"))
                 // 🔴 "Jwt expired at ..." 같은 사유가 헤더로 새면 안 된다.
@@ -106,9 +104,10 @@ class GatewayErrorFormatTest {
     void validTokenPassesVerification() throws Exception {
         // ⚠️ 이 테스트가 없으면 "모든 토큰을 거부하는" 구현도 위 두 테스트를 통과한다.
         //    라우팅 대상이 떠 있지 않으므로 401 이 아님만 본다.
+        // ⚠️ 한계: 토큰 저장소(Redis) 장애도 503 이고 본문까지 하류 도달 실패의 503 과 같다 — 여기서는 둘을 못 가른다.
+        //    "게이트웨이를 실제로 통과했다"의 증거는 스텁에 도달했는지를 보는 GatewayProxyTest 다.
         mockMvc.perform(get("/api/v1/users/me")
-                        .header(HttpHeaders.AUTHORIZATION,
-                                "Bearer " + signedWith(secret, Instant.now().plusSeconds(600))))
+                        .header(HttpHeaders.AUTHORIZATION, "Bearer " + TestTokens.valid(secret)))
                 .andExpect(status().is(org.hamcrest.Matchers.not(401)));
     }
 
@@ -121,17 +120,5 @@ class GatewayErrorFormatTest {
         mockMvc.perform(get("/api/v1/this-path-does-not-exist"))
                 .andExpect(status().isUnauthorized())
                 .andExpect(jsonPath("$.error.code").value("UNAUTHENTICATED"));
-    }
-
-    /** {@code exp} 를 지정해 HS256 으로 서명한 토큰. */
-    private String signedWith(String key, Instant expiresAt) throws Exception {
-        var claims = new JWTClaimsSet.Builder()
-                .subject("1")
-                .issueTime(new Date())
-                .expirationTime(Date.from(expiresAt))
-                .build();
-        var jwt = new SignedJWT(new JWSHeader(JWSAlgorithm.HS256), claims);
-        jwt.sign(new MACSigner(key.getBytes(UTF_8)));
-        return jwt.serialize();
     }
 }

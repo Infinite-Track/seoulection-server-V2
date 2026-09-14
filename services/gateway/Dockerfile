@@ -32,10 +32,12 @@ RUN ./gradlew :services:gateway:resolveDependencies --no-daemon
 # ─────────────────────────────────────────────────────────────────────────────
 # 3단계: 소스는 자기 의존 그래프에 있는 것만, 마지막에
 #
-# ⚠️ 게이트웨이가 쓰는 common 은 **web 하나**다(ApiResponse). security/persistence/experiment 는
-#    1단계가 남긴 빈 디렉터리로 충분하다. 의존을 추가하면 build.gradle.kts 와 같은 커밋에서 이 줄도 늘린다.
+# ⚠️ 게이트웨이가 쓰는 common 은 web(ApiResponse)·security(토큰 전체 검증, T038o)다.
+#    persistence/kafka 는 1단계가 남긴 빈 디렉터리로 충분하다. 의존을 추가하면 build.gradle.kts 와 같은 커밋에서 이 줄도 늘린다.
+#    🔴 security 를 빠뜨리면 이미지 빌드만 실패하고, compose 는 옛 컨테이너를 그대로 둔다(#31).
 COPY common/contract ./common/contract
 COPY common/web ./common/web
+COPY common/security ./common/security
 COPY services/gateway/src ./services/gateway/src
 
 # 🔴 `build`/`assemble` 을 돌리지 말 것 — *-plain.jar 가 하나 더 생겨 아래 *.jar 글로브가 깨진다.

@@ -1,6 +1,13 @@
 spring:
   application:
     name: gateway
+  # 토큰 취소(블랙리스트)·세대 조회용. 🔴 identity 와 **같은 Redis** 여야 한다 — 갈리면 로그아웃해도
+  #    게이트웨이는 모르고 통과시키는데, header 모드 서비스는 토큰을 보지 않으니 **아무도 막지 않는다.**
+  # ⚠️ 기본 포트 6680 은 로컬 compose 의 호스트 포트다(컨테이너 안에서는 REDIS_PORT=6379 로 덮는다).
+  data:
+    redis:
+      host: ${REDIS_HOST:localhost}
+      port: ${REDIS_PORT:6680}
   cloud:
     gateway:
       server:
@@ -84,6 +91,13 @@ server:
 #       게이트웨이가 모든 요청을 401 로 막는다.
 jwt:
   secret: ${JWT_SECRET}
+
+# 🔴 게이트웨이는 **반드시 token 모드**다 — 환경변수로 열어두지 않는다(identity 와 같은 방식).
+#    header 모드가 되면 HeaderAuthenticationFilter 가 켜져 **클라이언트가 보낸 신원 헤더를 그대로 믿는다**
+#    = 헤더 한 줄로 아무 사용자로나 가장할 수 있다. 토큰을 실제로 검증하는 곳이 사라진다.
+app:
+  auth:
+    mode: token
 
 logging:
   level:
