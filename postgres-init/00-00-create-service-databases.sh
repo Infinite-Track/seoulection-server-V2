@@ -9,9 +9,14 @@ set -eu
 #    단 docker-compose-local.yml 의 postgres healthcheck 밖(직접 띄운 Postgres 등)에서는 이 경로가 없으니
 #    그때는 직접 만든다:
 #      docker exec seoulection-v2-local-pg psql -U postgres -c 'CREATE DATABASE "notification-db"'
+#
+# 이름 규칙: **<주인>-db** — DB 하나에 스키마 주인(Flyway)은 하나다. 두 서비스가 각자 Flyway 로 한 DB 를
+# 나눠 쓰면 이력 테이블(flyway_schema_history)이 겹쳐 서로의 기동을 막는다(2026-09-14 실측: 옛 공용 DB "seoulection").
+# ⚠️ admin-server 는 DB 를 갖지 않는다 — 기존 데이터를 고치는 백오피스라 **주인의 DB 에 소비자로** 붙는다
+#    (product-db, ddl-auto=none — #16c). 사본 DB 를 따로 주면 admin 이 고친 값을 아무 서비스도 못 본다.
 psql --username "${POSTGRES_USER:-postgres}" --dbname postgres --set ON_ERROR_STOP=1 <<'SQL'
 SELECT format('CREATE DATABASE %I', name)
-FROM (VALUES ('product-db'), ('skin-db'), ('recommendation-db'), ('notification-db')) AS desired(name)
+FROM (VALUES ('identity-db'), ('product-db'), ('skin-db'), ('recommendation-db'), ('notification-db')) AS desired(name)
 WHERE NOT EXISTS (SELECT 1 FROM pg_database WHERE datname = desired.name)
 \gexec
 SQL
