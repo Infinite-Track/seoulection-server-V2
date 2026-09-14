@@ -63,8 +63,11 @@ class GatewayErrorFormatTest {
     static void unreachableDownstreams(DynamicPropertyRegistry registry) {
         // ⚠️ 서비스별 변수(SKIN·PRODUCT·RECOMMENDATION)는 MONOLITH 로 폴백하지만, 셸에 export 돼 있으면
         //    그 값이 이긴다. 라우트에 새 변수를 추가하면 여기에도 추가할 것.
+        // ⚠️ GATEWAY_NOTIFICATION_URI 는 MONOLITH 폴백조차 없다 — 빠뜨리면 기본값(localhost:8187)으로 가서
+        //    로컬 compose 의 진짜 notification 에 닿는다.
         for (String key : new String[] {"GATEWAY_IDENTITY_URI", "GATEWAY_MONOLITH_URI",
-                "GATEWAY_SKIN_URI", "GATEWAY_PRODUCT_URI", "GATEWAY_RECOMMENDATION_URI"}) {
+                "GATEWAY_SKIN_URI", "GATEWAY_PRODUCT_URI", "GATEWAY_RECOMMENDATION_URI",
+                "GATEWAY_NOTIFICATION_URI"}) {
             registry.add(key, () -> "http://127.0.0.1:1");
         }
     }

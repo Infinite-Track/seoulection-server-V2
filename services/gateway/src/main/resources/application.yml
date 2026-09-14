@@ -63,6 +63,16 @@ spring:
               predicates:
                 - Path=/api/v1/home
 
+            # ── notification-service
+            #    ⚠️ 모놀리스 폴백이 없다 — api-server 에 알림 경로가 있었던 적이 없다.
+            #       기본값은 로컬 compose 의 퍼블리시 포트(NOTIFICATION_HTTP_PORT 기본 8187)다.
+            #    🔴 공개 경로가 하나도 없다(GatewaySecurityConfig 에 추가하지 말 것) — 전부 본인 알림·기기다.
+            #    🔴 내부 API(/internal/v1/**)는 여기에 **라우팅하지 않는다** — 서비스 간 계약이다.
+            - id: notification
+              uri: ${GATEWAY_NOTIFICATION_URI:http://localhost:8187}
+              predicates:
+                - Path=/api/v1/notifications/**
+
 server:
   # ⚠️ 임시 포트다. 프론트 기본값은 8082(현재 api-server)이고, T023 에서 게이트웨이가 그 자리를
   #    승계한다 — 그래야 프론트를 한 줄도 안 고치고 전환된다(SC-001).

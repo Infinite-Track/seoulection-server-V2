@@ -23,9 +23,24 @@ dependencies {
     implementation("org.flywaydb:flyway-database-postgresql")
     runtimeOnly("org.postgresql:postgresql")
 
+    // 토큰 모드(app.auth.mode=token) — 게이트웨이가 신원 헤더를 주입하지 않으므로 토큰을 직접 검증한다.
+    // common:security 는 이 둘을 compileOnly 로만 갖는다 → **쓰는 서비스가 제공해야** NimbusTokenVerifier·
+    // Redis 취소/세대 저장소가 뜬다. 빠뜨리면 스캔 도중 NoClassDefFoundError 로 기동이 죽는다(#34).
+    // ⚠️ jjwt 를 쓰지 말 것 — Jackson 2 를 끌고 온다(#14). 추가 전후 runtimeClasspath 의 jackson 목록 동일(2026-09-11 확인).
+    implementation("org.springframework.boot:spring-boot-starter-data-redis")
+    implementation("org.springframework.security:spring-security-oauth2-jose")
+
     testImplementation("org.springframework.boot:spring-boot-starter-webmvc-test")
     testImplementation("org.springframework.boot:spring-boot-testcontainers")
     testImplementation("org.springframework.security:spring-security-test")
     testImplementation("org.testcontainers:testcontainers-junit-jupiter")
     testImplementation("org.testcontainers:testcontainers-postgresql")
+    // ⚠️ Redis 용 Testcontainers 모듈은 없다(#15) — GenericContainer("redis:8") + @ServiceConnection(name = "redis").
+}
+
+tasks.withType<Test> {
+    // 🔴 테스트 중에 스케줄러가 스스로 스캔을 돌리면, 테스트가 스텁한 피드·수신 대상을 **동시에** 소비해
+    //    "알림 1건" 단언이 순서에 따라 흔들린다. 첫 주기를 테스트가 끝날 때까지 미룬다.
+    //    src/test/resources/application.properties 로 주지 않는 이유: main 의 파일을 통째로 가린다(#34).
+    environment("NOTIFICATION_SCAN_INITIAL_DELAY", "PT24H")
 }

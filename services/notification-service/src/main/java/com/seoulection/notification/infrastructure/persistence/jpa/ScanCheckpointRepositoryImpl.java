@@ -25,9 +25,9 @@ public class ScanCheckpointRepositoryImpl implements ScanCheckpointRepository {
 
     @Override
     @Transactional
-    public void initializeIfAbsent(Instant now) {
+    public void initializeIfAbsent(Instant baseline) {
         if (jpaRepository.findById(NEW_PRODUCTS).isEmpty()) {
-            jpaRepository.save(new ScanCheckpointJpaEntity(NEW_PRODUCTS, now));
+            jpaRepository.save(new ScanCheckpointJpaEntity(NEW_PRODUCTS, baseline));
         }
     }
 

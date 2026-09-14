@@ -39,6 +39,7 @@ class GatewayRoutingTest {
             "monolith-products,        /api/v1/products/**",
             "monolith-recommendations, /api/v1/recommendations/**",
             "monolith-home,            /api/v1/home",
+            "notification,             /api/v1/notifications/**",
     })
     void everyContractPrefixHasARoute(String routeId, String expectedPath) {
         assertThat(routeIds()).as("계약의 접두사에 대응하는 라우트가 없다").contains(routeId);

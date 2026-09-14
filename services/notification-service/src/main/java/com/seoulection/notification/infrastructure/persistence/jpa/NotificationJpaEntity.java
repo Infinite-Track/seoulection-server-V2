@@ -45,8 +45,9 @@ public class NotificationJpaEntity extends BaseEntity {
     @Column(name = "target_type", length = 32)
     private NotificationTargetType targetType;
 
-    @Column(name = "target_id")
-    private Long targetId;
+    /** 문자열이다(V2) — 상품 식별자가 varchar 다. */
+    @Column(name = "target_id", length = 64)
+    private String targetId;
 
     /** 읽은 시각. null = 안 읽음. boolean 이 아닌 이유는 도메인 record 주석 참조. */
     @Column(name = "read_at")

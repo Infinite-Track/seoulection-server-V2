@@ -302,6 +302,7 @@ services:
       GATEWAY_SKIN_URI: http://skin-service:8080
       GATEWAY_PRODUCT_URI: http://product-service:8080
       GATEWAY_RECOMMENDATION_URI: http://recommendation-server:8000
+      GATEWAY_NOTIFICATION_URI: http://notification-service:8080
       # 🔴 identity·api-server 와 **같은 값**이어야 한다. 갈리면 게이트웨이가 멀쩡한 토큰을
       #    전부 401 로 막는다 — 로그인은 되는데 그 다음이 안 되는 형태로 나타난다.
       JWT_SECRET: "${JWT_SECRET:?JWT_SECRET 환경변수를 설정하세요 — export JWT_SECRET=$(openssl rand -base64 48)}"
@@ -309,6 +310,50 @@ services:
       - "8184:8084"
     depends_on:
       api-server:
+        condition: service_started
+      identity-service:
+        condition: service_started
+
+  # ── notification-service (2026-09-11 추가)
+  #    신규 상품을 product-service 내부 API 로 주기 조회하고, 수신 대상을 identity 내부 API 로 물어
+  #    알림을 만든다. 🔴 다른 서비스의 DB 를 직접 보지 않는다 — 자기 DB(notification-db)만 갖는다.
+  #    공개 API(/api/v1/notifications/**)는 게이트웨이를 거쳐 들어온다(GATEWAY_NOTIFICATION_URI).
+  #    ⚠️ actuator 가 없어 healthcheck 를 두지 않는다. 뜬 것처럼 보여도 로그를 볼 것(#31).
+  notification-service:
+    build:
+      # ⚠️ 컨텍스트는 저장소 루트다. notification 이 common/* 를 project(":...") 로 참조한다.
+      context: .
+      dockerfile: services/notification-service/Dockerfile
+    container_name: seoulection-v2-local-notification-service
+    environment:
+      # DB 는 postgres-init/00-00-create-service-databases.sh 가 만들고(healthy 전에 끝난다),
+      # 테이블은 이 서비스의 Flyway 가 만든다.
+      SPRING_DATASOURCE_URL: jdbc:postgresql://postgres:5432/notification-db
+      SPRING_DATASOURCE_USERNAME: postgres
+      SPRING_DATASOURCE_PASSWORD: ""
+      # 토큰 모드 — 게이트웨이가 신원 헤더를 주입하지 않으므로 토큰을 직접 검증한다.
+      # 취소·세대 판정에 Redis 가 필요하다(product·skin 과 같은 구성).
+      REDIS_HOST: redis
+      REDIS_PORT: 6379
+      APP_AUTH_MODE: token
+      # 🔴 identity·gateway 와 **같은 값**이어야 한다. 갈리면 게이트웨이는 통과하고 여기서 401 이 난다
+      #    (하류 로그의 `Invalid signature` 가 유일한 단서).
+      JWT_SECRET: "${JWT_SECRET:?JWT_SECRET 환경변수를 설정하세요}"
+      # ⚠️ 컨테이너끼리는 퍼블리시 포트가 아니라 **컨테이너 포트**로 통신한다.
+      PRODUCT_BASE_URL: http://product-service:8080
+      IDENTITY_BASE_URL: http://identity-service:8083
+      SERVER_PORT: 8080
+      NOTIFICATION_SCAN_INTERVAL: ${NOTIFICATION_SCAN_INTERVAL:-PT10M}
+    ports:
+      - "${NOTIFICATION_HTTP_PORT:-8187}:8080"
+    depends_on:
+      postgres:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+      # 호출 대상. service_started 는 "프로세스가 떴다"까지만 보장한다 — 첫 스캔이 그보다 빠르면
+      # 조회가 실패하고, 그때는 체크포인트를 옮기지 않으므로 다음 주기에 다시 시도된다.
+      product-service:
         condition: service_started
       identity-service:
         condition: service_started

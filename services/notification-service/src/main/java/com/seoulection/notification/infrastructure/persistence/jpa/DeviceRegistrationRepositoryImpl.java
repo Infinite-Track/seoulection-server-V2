@@ -59,4 +59,20 @@ public class DeviceRegistrationRepositoryImpl implements DeviceRegistrationRepos
     public void revoke(Long registrationId) {
         jpaRepository.findById(registrationId).ifPresent(entity -> entity.revoke(Instant.now()));
     }
+
+    /**
+     * ⚠️ 소유자·활성 여부를 <b>엔티티를 불러와</b> 확인한다(벌크 update 가 아니다) — 그래야 {@code updated_at} 이
+     * 감사 리스너로 갱신된다. 같은 토큰을 동시에 해제해도 결과가 같으므로(둘 다 "해제됨") 경합이 해롭지 않다.
+     */
+    @Override
+    @Transactional
+    public boolean revokeOwned(Long userId, String deviceToken) {
+        return jpaRepository.findByDeviceToken(deviceToken)
+                .filter(entity -> entity.isOwnedBy(userId) && entity.isActive())
+                .map(entity -> {
+                    entity.revoke(Instant.now());
+                    return true;
+                })
+                .orElse(false);
+    }
 }

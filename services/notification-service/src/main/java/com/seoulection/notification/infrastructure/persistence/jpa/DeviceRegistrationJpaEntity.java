@@ -52,4 +52,12 @@ public class DeviceRegistrationJpaEntity extends BaseEntity {
     void revoke(Instant at) {
         this.revokedAt = at;
     }
+
+    boolean isOwnedBy(Long otherUserId) {
+        return userId.equals(otherUserId);
+    }
+
+    boolean isActive() {
+        return revokedAt == null;
+    }
 }

@@ -1,6 +1,7 @@
 package com.seoulection.identity.legal.application;
 
 import com.seoulection.common.security.UnauthenticatedException;
+import com.seoulection.identity.legal.domain.ConsentNotWithdrawableException;
 import com.seoulection.identity.legal.domain.ConsentSource;
 import com.seoulection.identity.legal.domain.ConsentType;
 import com.seoulection.identity.legal.domain.UserConsent;
@@ -13,6 +14,7 @@ import org.springframework.transaction.annotation.Transactional;
 import java.time.Instant;
 import java.util.EnumMap;
 import java.util.EnumSet;
+import java.util.List;
 import java.util.Map;
 import java.util.Set;
 
@@ -29,10 +31,34 @@ public class ConsentService {
             ConsentType.TERMS_OF_SERVICE, "2026-08-15-v1",
             ConsentType.PRIVACY_COLLECTION_USE, "2026-08-15-v1",
             ConsentType.SENSITIVE_INFORMATION_PROCESSING, "2026-08-15-v1",
-            ConsentType.AI_ANALYSIS_DISCLAIMER, "2026-08-15-v1"
+            ConsentType.AI_ANALYSIS_DISCLAIMER, "2026-08-15-v1",
+            ConsentType.NOTIFICATION_RECEIVE, "2026-09-11-v1"
     );
 
-    public static final Set<ConsentType> SKIN_ANALYSIS_REQUIRED = Set.copyOf(EnumSet.allOf(ConsentType.class));
+    static {
+        // 🔴 버전이 없는 항목은 accept 에서 null 버전 insert(제약 위반), status 에서 NPE 가 된다 —
+        //    둘 다 요청 시점의 500 이다. 항목을 추가하고 여기를 빠뜨리면 기동 자체를 실패시킨다.
+        EnumSet<ConsentType> unversioned = EnumSet.allOf(ConsentType.class);
+        unversioned.removeAll(CURRENT_VERSIONS.keySet());
+        if (!unversioned.isEmpty()) {
+            throw new IllegalStateException("Consent types without a current document version: " + unversioned);
+        }
+    }
+
+    /**
+     * 피부 분석에 필요한 동의 — <b>명시 목록</b>이다.
+     *
+     * <p>🔴 {@code EnumSet.allOf(ConsentType.class)} 로 되돌리지 말 것. 선택 항목(알림 수신 등)이 추가되는 순간
+     * 피부 분석이 그것까지 요구하게 된다. skin-service 가 {@code allRequiredForSkinAnalysis} 를 읽어
+     * fail-closed 로 판정하므로, 그러면 <b>기존 사용자의 분석이 전부 거부된다.</b>
+     */
+    public static final Set<ConsentType> SKIN_ANALYSIS_REQUIRED = Set.of(
+            ConsentType.AGE_OVER_14,
+            ConsentType.TERMS_OF_SERVICE,
+            ConsentType.PRIVACY_COLLECTION_USE,
+            ConsentType.SENSITIVE_INFORMATION_PROCESSING,
+            ConsentType.AI_ANALYSIS_DISCLAIMER
+    );
 
     private final UserConsentRepository consentRepository;
     private final UserRepository userRepository;
@@ -74,6 +100,33 @@ public class ConsentService {
             if (!status.accepted(type)) missing.add(type);
         }
         if (!missing.isEmpty()) throw new ConsentRequiredException(missing);
+    }
+
+    /**
+     * 선택 동의를 철회한다. 필수 동의는 개별 철회를 받지 않는다(400).
+     *
+     * <p>멱등이다 — 이미 철회했거나 동의한 적이 없어도 성공으로 본다. 결과 상태("동의 없음")가 같기 때문이다.
+     * 재동의는 {@link #accept} 가 같은 버전의 행을 되살리는 것으로 처리된다.
+     */
+    @Transactional
+    public void withdraw(Long userId, ConsentType type) {
+        requireUser(userId);
+        if (!type.withdrawable()) {
+            throw new ConsentNotWithdrawableException(type);
+        }
+        consentRepository.withdraw(userId, type, Instant.now());
+    }
+
+    /**
+     * 알림을 받을 사용자 — <b>현재 버전</b>의 알림 수신 동의가 살아 있고 탈퇴하지 않은 사용자.
+     *
+     * <p>⚠️ 현재 버전만 센다. {@link #status} 가 옛 버전 동의를 "동의 안 함"으로 보여주므로, 여기서 옛 버전을
+     * 세면 화면은 꺼져 있는데 알림은 가는 상태가 된다. 문구가 바뀌어 버전을 올리면 재동의 전까지 발송 대상에서 빠진다.
+     */
+    @Transactional(readOnly = true)
+    public List<Long> notifiableUserIds() {
+        return consentRepository.findActiveUserIdsConsentedTo(
+                ConsentType.NOTIFICATION_RECEIVE, CURRENT_VERSIONS.get(ConsentType.NOTIFICATION_RECEIVE));
     }
 
     private void requireUser(Long userId) {
