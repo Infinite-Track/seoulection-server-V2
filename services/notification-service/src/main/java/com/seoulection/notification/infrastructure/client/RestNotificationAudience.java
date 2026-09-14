@@ -1,5 +1,6 @@
 package com.seoulection.notification.infrastructure.client;
 
+import com.seoulection.common.security.ServiceKeyFilter;
 import com.seoulection.notification.application.port.NotificationAudience;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.core.ParameterizedTypeReference;
@@ -20,12 +21,22 @@ public class RestNotificationAudience implements NotificationAudience {
 
     private final RestClient restClient;
 
+    /**
+     * @param serviceKey identity 의 내부 API 가 요구하는 서비스 키(ServiceKeyFilter). 비어 있으면 identity 가 403 을 준다 —
+     *                   그 실패는 아래 {@code retrieve()} 가 예외로 던져 "대상 없음"으로 뭉개지지 않는다.
+     */
     public RestNotificationAudience(@Value("${app.identity.base-url}") String baseUrl,
-                                    @Value("${app.identity.timeout:3s}") Duration timeout) {
+                                    @Value("${app.identity.timeout:3s}") Duration timeout,
+                                    @Value("${app.service-api-key:}") String serviceKey) {
         var factory = new SimpleClientHttpRequestFactory();
         factory.setConnectTimeout((int) timeout.toMillis());
         factory.setReadTimeout((int) timeout.toMillis());
-        this.restClient = RestClient.builder().baseUrl(baseUrl).requestFactory(factory).build();
+        this.restClient = RestClient.builder()
+                .baseUrl(baseUrl)
+                .requestFactory(factory)
+                // 헤더 이름은 받는 쪽 필터의 상수를 그대로 쓴다 — 문자열을 양쪽에 적으면 오타 하나로 403 이 난다.
+                .defaultHeader(ServiceKeyFilter.HEADER, serviceKey)
+                .build();
     }
 
     /**

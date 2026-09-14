@@ -1,5 +1,6 @@
 package com.seoulection.notification.infrastructure.client;
 
+import com.seoulection.common.security.ServiceKeyFilter;
 import com.fasterxml.jackson.annotation.JsonIgnoreProperties;
 import com.seoulection.notification.application.port.NewProductFeed;
 import org.springframework.beans.factory.annotation.Value;
@@ -26,12 +27,20 @@ public class RestNewProductFeed implements NewProductFeed {
     private final RestClient restClient;
 
     // ⚠️ RestClient.Builder 를 주입받지 말 것 — Boot 4 에서 그 빈이 항상 있지는 않다(2026-09-01 실측).
+    // serviceKey: product 의 내부 API(/internal/**)가 요구하는 서비스 키(ServiceKeyFilter). 비면 product 가 403 을 준다 —
+    // 그 실패는 createdAfter 가 예외로 던져 체크포인트가 전진하지 않는다(빈 결과로 삼키지 않는다).
     public RestNewProductFeed(@Value("${app.product.base-url}") String baseUrl,
-                              @Value("${app.product.timeout:3s}") Duration timeout) {
+                              @Value("${app.product.timeout:3s}") Duration timeout,
+                              @Value("${app.service-api-key:}") String serviceKey) {
         var factory = new SimpleClientHttpRequestFactory();
         factory.setConnectTimeout((int) timeout.toMillis());
         factory.setReadTimeout((int) timeout.toMillis());
-        this.restClient = RestClient.builder().baseUrl(baseUrl).requestFactory(factory).build();
+        this.restClient = RestClient.builder()
+                .baseUrl(baseUrl)
+                .requestFactory(factory)
+                // 헤더 이름은 받는 쪽 필터의 상수를 그대로 쓴다 — 문자열을 양쪽에 적으면 오타 하나로 403 이 난다.
+                .defaultHeader(ServiceKeyFilter.HEADER, serviceKey)
+                .build();
     }
 
     /**
