@@ -16,6 +16,9 @@ tasks.withType<Test> {
     //    마이그레이션이 틀려도 통과한다(likely-mistakes #26). 실제로 create-drop 에서는
     //    ON CONFLICT 가 기대는 유일 제약이 없어 동의 저장이 죽었다(2026-09-02).
     environment("SPRING_FLYWAY_ENABLED", "true")
+    // 내부 API(/internal/**)의 서비스 키 — 운영과 같은 주입 경로(환경변수)를 태운다. 테스트 전용 값.
+    // ⚠️ 빠뜨리면 내부 API 테스트가 전부 403 이 된다(ServiceKeyFilter 는 빈 키를 fail-closed 로 거부).
+    environment("SERVICE_API_KEY", "test-only-service-key")
 }
 
 dependencies {

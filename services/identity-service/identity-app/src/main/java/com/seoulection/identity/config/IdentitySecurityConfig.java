@@ -1,7 +1,9 @@
 package com.seoulection.identity.config;
 
 import com.seoulection.common.security.ApiResponseAuthenticationEntryPoint;
+import com.seoulection.common.security.ApiResponseErrorWriter;
 import com.seoulection.common.security.RequestIdentityFilter;
+import com.seoulection.common.security.ServiceKeyFilter;
 import lombok.RequiredArgsConstructor;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.context.annotation.Bean;
@@ -33,9 +35,14 @@ public class IdentitySecurityConfig {
 
     private final RequestIdentityFilter requestIdentityFilter;
     private final ApiResponseAuthenticationEntryPoint authenticationEntryPoint;
+    private final ApiResponseErrorWriter errorWriter;
 
     @Value("${app.cors.allowed-origins}")
     private List<String> allowedOrigins;
+
+    /** 내부 API 호출자가 보내야 하는 키. 비어 있으면 내부 API 가 전부 403 이다(ServiceKeyFilter, fail-closed). */
+    @Value("${app.service-api-key:}")
+    private String serviceApiKey;
 
     @Bean
     SecurityFilterChain identityFilterChain(HttpSecurity http) throws Exception {
@@ -55,11 +62,16 @@ public class IdentitySecurityConfig {
                                 "/api/v1/auth/google").permitAll()
                         // 약관 열람 — 가입 전에 읽을 수 있어야 한다
                         .requestMatchers(HttpMethod.GET, "/api/v1/legal/*").permitAll()
-                        // 🔴 내부 전용 경로. 게이트웨이에 라우팅하지 않는다 —
-                        //    외부에서 닿으면 임의 사용자의 동의 여부를 조회할 수 있다.
+                        // 내부 전용 경로 — 사용자 토큰은 요구하지 않는다(부르는 쪽이 사용자가 아니라 서비스다).
+                        // 🔴 대신 아래 ServiceKeyFilter 가 X-Service-Key 를 요구한다. 이 줄만 보고 "열려 있다"고
+                        //    판단하지 말 것 — 2026-09-14 까지는 정말 열려 있어 동의한 사용자 목록이 누구에게나 나갔다.
+                        //    게이트웨이에도 라우팅하지 않는다.
                         .requestMatchers("/internal/**").permitAll()
                         .anyRequest().authenticated())
                 .exceptionHandling(ex -> ex.authenticationEntryPoint(authenticationEntryPoint))
+                // 🔴 /internal/** 의 관문. 빈이 아니라 여기서 만든다 — common.security 를 스캔하는 다른 서비스에
+                //    조용히 걸리지 않게(ServiceKeyFilter 주석 참조).
+                .addFilterBefore(new ServiceKeyFilter(serviceApiKey, errorWriter), UsernamePasswordAuthenticationFilter.class)
                 .addFilterBefore(requestIdentityFilter, UsernamePasswordAuthenticationFilter.class)
                 .build();
     }
