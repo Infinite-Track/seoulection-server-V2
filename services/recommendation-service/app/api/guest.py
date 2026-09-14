@@ -1,7 +1,7 @@
 import httpx
-from fastapi import APIRouter, Request, Header
+from fastapi import APIRouter, Depends, Request, Header
 from pydantic import BaseModel, Field
-from app.core.auth import current_user
+from app.core.auth import Identity, optional_identity
 from app.core.config import settings
 from app.core.errors import ServiceError
 from app.services.guest_policy import check_experiment, consume_quota
@@ -31,17 +31,24 @@ class GuestDetailRequest(BaseModel):
     survey_categories: list[SkinCategorySnapshot] = Field(default_factory=list,max_length=30)
     final_score: float = 0
 
-def guard(request, authorization, distinct_id, detail_request=False):
-    if authorization:
-        current_user(authorization)
+def guard(request, identity, authorization, distinct_id, detail_request=False):
+    if identity is not None:
+        pass  # 회원 — 게이트웨이가 토큰을 받아들이고 신원을 붙였다. 실험 대상 검사를 건너뛴다.
+    elif authorization:
+        # 토큰을 보냈는데 신원이 없다 = 게이트웨이가 토큰을 **거부**했다(만료·위조·로그아웃). 이 경로는 공개라
+        # 게이트웨이가 막지 않고 신원 없이 넘긴다. 비회원으로 흘리면 막 만료된 회원이 401 대신 403(로그인 필요)을
+        # 받아 프론트가 토큰 갱신을 시도하지 않는다 → 스스로 검증하던 때와 같은 계약(401)을 유지한다.
+        # ⚠️ 한계: 게이트웨이의 토큰 저장소(Redis) 장애도 여기서는 401 로 보인다(503 을 구분할 신호가 없다).
+        raise ServiceError(401,"UNAUTHENTICATED","Please log in.")
     else:
         check_experiment(distinct_id)
     consume_quota(request.client.host if request.client else "unknown",detail_request)
 
 @router.post("/api/v1/products/guest-recommend")
-def recommend_guest(body: GuestRequest, request: Request, authorization: str = Header(default=""),
+def recommend_guest(body: GuestRequest, request: Request, identity: Identity | None = Depends(optional_identity),
+                    authorization: str = Header(default=""),
                     x_posthog_distinct_id: str | None = Header(default=None)):
-    guard(request,authorization,x_posthog_distinct_id)
+    guard(request,identity,authorization,x_posthog_distinct_id)
     category=normalize_category(body.category)
     try:
         if category != "all" and category not in PRODUCT_CATEGORY_KEYWORDS: raise ValueError()
@@ -58,14 +65,15 @@ def recommend_guest(body: GuestRequest, request: Request, authorization: str = H
         skin=response.json()
     except (httpx.HTTPError,ValueError):
         raise ServiceError(503,"SERVICE_UNAVAILABLE","Please try again shortly.")
-    results=RecommendationService(RemoteProductRepository(authorization),None).recommend(
+    results=RecommendationService(RemoteProductRepository(),None).recommend(
         user_id=None,skin_type_code=skin["skin_type_code"],
         categories=[SkinCategorySnapshot.model_validate(c) for c in skin["categories"]],
         limit=body.limit,match_algorithm=algorithm,category=category,avoidances=skin["avoidances"])
     return {"user_id":None,"algorithm":algorithm.version,"results":results,"survey_categories":skin["categories"]}
 
 @router.post("/api/v1/products/guest-recommend/detail")
-def guest_detail(body: GuestDetailRequest, request: Request, authorization: str = Header(default=""),
+def guest_detail(body: GuestDetailRequest, request: Request, identity: Identity | None = Depends(optional_identity),
+                 authorization: str = Header(default=""),
                  x_posthog_distinct_id: str | None = Header(default=None)):
-    guard(request,authorization,x_posthog_distinct_id,True)
-    return detail(body.model_dump(),[c.model_dump() for c in body.survey_categories],authorization)
+    guard(request,identity,authorization,x_posthog_distinct_id,True)
+    return detail(body.model_dump(),[c.model_dump() for c in body.survey_categories])

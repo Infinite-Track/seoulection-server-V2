@@ -4,8 +4,9 @@ from app.core.config import settings
 from app.services.service_clients import fetch
 
 
-def detail(snapshot, categories, token="", item_id=None):
-    product=fetch(f"{settings.product_base_url}/api/v1/products/{quote(snapshot['product_id'], safe='')}",token)
+def detail(snapshot, categories, item_id=None):
+    # 상품 상세는 공개 경로라 신원이 필요 없다.
+    product=fetch(f"{settings.product_base_url}/api/v1/products/{quote(snapshot['product_id'], safe='')}")
     purchase_links = product.get("purchase_links") or []
     primary_purchase_link = purchase_links[0] if purchase_links else {}
     analysis=product.get("analysis") or {}

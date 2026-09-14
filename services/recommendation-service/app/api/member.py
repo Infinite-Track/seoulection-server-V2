@@ -1,8 +1,8 @@
 import logging
 from redis.exceptions import RedisError
-from fastapi import APIRouter, Depends, Header, Query
+from fastapi import APIRouter, Depends, Query
 from pydantic import BaseModel, Field
-from app.core.auth import current_user
+from app.core.auth import Identity, current_identity, current_user
 from app.core.errors import ServiceError
 from app.db.postgres import get_connection
 from app.db.redis import get_redis
@@ -22,8 +22,10 @@ class MemberRequest(BaseModel):
     algorithm: str | None = None
     category: str = "all"
 
+# skin 을 부르는 엔드포인트는 user_id 가 아니라 Identity 전체를 받는다 — skin(header 모드)에 신원을 그대로 넘겨야 한다.
 @router.post("/api/v1/products/recommend")
-def recommend_member(body: MemberRequest, user_id: int = Depends(current_user), authorization: str = Header()):
+def recommend_member(body: MemberRequest, identity: Identity = Depends(current_identity)):
+    user_id = identity.user_id
     category = normalize_category(body.category)
     if category != "all" and category not in PRODUCT_CATEGORY_KEYWORDS:
         raise ServiceError(400,"INVALID_PRODUCT_QUERY","That category isn't valid.")
@@ -31,8 +33,8 @@ def recommend_member(body: MemberRequest, user_id: int = Depends(current_user), 
         algorithm = resolve_match_algorithm(body.algorithm)
     except ValueError:
         raise ServiceError(400,"INVALID_PRODUCT_QUERY","That algorithm isn't valid.")
-    skin = skin_input(body.skinReportId, authorization)
-    service = RecommendationService(RemoteProductRepository(authorization),
+    skin = skin_input(body.skinReportId, identity)
+    service = RecommendationService(RemoteProductRepository(),
         RecommendationExclusionRepository(get_redis(), settings.recommendation_exclusion_ttl_days))
     results = service.recommend(user_id=user_id, skin_type_code=skin["skin_type_code"],
         categories=[SkinCategorySnapshot.model_validate(c) for c in skin["categories"]],
@@ -51,9 +53,9 @@ def history(cursor: str | None = None, size: int = Query(default=20,ge=1,le=100)
         return HistoryRepository(connection).page(user_id,cursor,size)
 
 @router.get("/api/v1/recommendations/items/{item_id}")
-def item(item_id: int, user_id: int = Depends(current_user), authorization: str = Header()):
+def item(item_id: int, identity: Identity = Depends(current_identity)):
     with get_connection() as connection:
-        snapshot = HistoryRepository(connection).item(user_id,item_id)
+        snapshot = HistoryRepository(connection).item(identity.user_id,item_id)
     from app.services.detail import detail
-    skin = skin_input(snapshot["skin_report_id"], authorization)
-    return detail(snapshot, skin["categories"], authorization, item_id)
+    skin = skin_input(snapshot["skin_report_id"], identity)
+    return detail(snapshot, skin["categories"], item_id)
