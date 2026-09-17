@@ -21,8 +21,8 @@ import org.springframework.web.bind.annotation.*;
  * (NotificationSecurityConfig), 게이트웨이는 {@code /internal} 을 라우팅하지 않는다. 키가 곧 전권이다.
  *
  * <p>⚠️ 운영자 식별자({@value #OPERATOR_HEADER})는 필수다 — 서비스 키는 "어느 운영자인가"를 담지 않으므로
- * 이 헤더가 감사 로그의 유일한 출처다. {@code @RequestHeader} 의 필수 검사를 쓰지 않는 이유: 누락 예외
- * ({@code MissingRequestHeaderException})를 공통 핸들러가 몰라 catch-all 500 으로 샌다(#32).
+ * 이 헤더가 감사 로그의 유일한 출처다. 누락만이 아니라 <b>공백·100자 초과·제어 문자</b>도 거부해야 해서
+ * {@code @RequestHeader} 의 필수 검사 대신 {@link #requireOperator} 가 한 곳에서 판정한다.
  */
 @RestController
 @RequestMapping("/internal/v1/admin/notifications/devices")
