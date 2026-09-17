@@ -1,6 +1,7 @@
 package com.seoulection.identity.legal.application.service;
 
 import com.seoulection.identity.legal.application.port.in.AcceptConsentUseCase;
+import com.seoulection.identity.legal.application.port.in.CheckSkinAnalysisConsentUseCase;
 import com.seoulection.identity.legal.application.port.in.FindNotifiableUsersUseCase;
 import com.seoulection.identity.legal.application.port.in.GetConsentStatusUseCase;
 import com.seoulection.identity.legal.application.port.in.WithdrawConsentUseCase;
@@ -28,7 +29,7 @@ import java.util.Set;
 @Service
 @RequiredArgsConstructor
 public class ConsentService implements AcceptConsentUseCase, GetConsentStatusUseCase,
-        WithdrawConsentUseCase, FindNotifiableUsersUseCase {
+        WithdrawConsentUseCase, FindNotifiableUsersUseCase, CheckSkinAnalysisConsentUseCase {
 
     /**
      * 현재 화면에 노출하는 문서/문구 버전. 법률 문서나 요약 문구가 실질적으로 바뀌면
@@ -69,6 +70,16 @@ public class ConsentService implements AcceptConsentUseCase, GetConsentStatusUse
         types.forEach(type -> consentRepository.accept(
                 userId, type, CURRENT_VERSIONS.get(type), acceptedAt, source));
         return status(userId);
+    }
+
+    /** 없는 사용자는 false — {@link #status} 와 달리 401 을 던지지 않는다(호출자가 서비스다). */
+    @Override
+    @Transactional(readOnly = true)
+    public boolean allRequiredForSkinAnalysis(Long userId) {
+        if (userId == null || userRepository.findById(userId).isEmpty()) {
+            return false;
+        }
+        return status(userId).allRequiredForSkinAnalysis();
     }
 
     @Transactional(readOnly = true)

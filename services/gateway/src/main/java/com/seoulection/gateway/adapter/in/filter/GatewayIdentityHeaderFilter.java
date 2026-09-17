@@ -38,8 +38,9 @@ import java.util.TreeMap;
  * 보안 체인 밖에서 한 번 더 걸리는 경로가 생긴다. 설정 클래스가 {@code new} 로 만들어 체인 안에만 둔다.
  * 다른 패키지(config)에서 만들기 때문에 클래스는 public 이다 — public 이어도 빈이 아니면 자동 등록되지 않는다.
  *
- * <p>⚠️ {@code Authorization} 헤더는 <b>그대로 넘긴다.</b> skin 의 {@code RestConsentGate} 가 그 토큰을
- * identity 에 전달해 동의를 확인한다 — 지우면 피부 분석이 전부 거부된다.
+ * <p>⚠️ {@code Authorization} 헤더는 <b>그대로 넘긴다.</b> identity 는 token 모드라 그 토큰을 직접 검증한다 —
+ * 지우면 로그인 뒤의 identity API(내 정보·동의·로그아웃 등)가 전부 401 이 된다.
+ * (skin 은 2026-09-17 부터 사용자 토큰을 전달하지 않고 서비스 키로 identity 내부 API 를 부른다.)
  */
 public class GatewayIdentityHeaderFilter extends OncePerRequestFilter {
 

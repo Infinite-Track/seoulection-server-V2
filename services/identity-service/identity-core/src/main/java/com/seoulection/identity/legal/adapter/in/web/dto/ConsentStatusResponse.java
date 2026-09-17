@@ -6,8 +6,9 @@ import com.seoulection.identity.legal.domain.model.ConsentType;
 /**
  * 동의 현황.
  *
- * <p>⚠️ {@code allRequiredForSkinAnalysis} 는 skin-service 가 서비스 간 호출로 읽어 분석 허용을 판정한다
- * (skin {@code RestConsentGate}). 필드명·의미를 바꾸면 분석이 전부 거부된다.
+ * <p>⚠️ {@code allRequiredForSkinAnalysis} 는 프론트와 <b>api-server(운영)의 {@code RestConsentGate}</b> 가 읽는다
+ * (사용자 토큰으로 이 공개 API 를 부른다). 필드명·의미를 바꾸면 그쪽 분석이 전부 거부된다.
+ * skin-service 는 2026-09-17 부터 내부 API({@code InternalSkinAnalysisConsentController})로 묻는다.
  * {@code notificationReceive} 는 선택 동의라 그 판정에 들어가지 않는다.
  */
 public record ConsentStatusResponse(
