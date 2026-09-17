@@ -1,4 +1,4 @@
-package com.seoulection.gateway;
+package com.seoulection.gateway.adapter.in.filter;
 
 import com.seoulection.common.security.AuthenticatedUser;
 import com.seoulection.common.security.AuthenticationHeaders;
@@ -36,11 +36,12 @@ import java.util.TreeMap;
  *
  * <p>⚠️ <b>빈({@code @Component})으로 만들지 말 것.</b> Boot 는 {@code Filter} 빈을 서블릿 필터로도 자동 등록한다 —
  * 보안 체인 밖에서 한 번 더 걸리는 경로가 생긴다. 설정 클래스가 {@code new} 로 만들어 체인 안에만 둔다.
+ * 다른 패키지(config)에서 만들기 때문에 클래스는 public 이다 — public 이어도 빈이 아니면 자동 등록되지 않는다.
  *
  * <p>⚠️ {@code Authorization} 헤더는 <b>그대로 넘긴다.</b> skin 의 {@code RestConsentGate} 가 그 토큰을
  * identity 에 전달해 동의를 확인한다 — 지우면 피부 분석이 전부 거부된다.
  */
-class GatewayIdentityHeaderFilter extends OncePerRequestFilter {
+public class GatewayIdentityHeaderFilter extends OncePerRequestFilter {
 
     @Override
     protected void doFilterInternal(HttpServletRequest request, HttpServletResponse response,
@@ -73,7 +74,8 @@ class GatewayIdentityHeaderFilter extends OncePerRequestFilter {
         return Collections.unmodifiableMap(headers);
     }
 
-    static boolean isIdentityHeader(String name) {
+    /** 신원 헤더(접두사 기준, 대소문자 무시)인가. public 인 이유: 통합 테스트(루트 패키지)가 "하류에 새지 않았나"를 같은 판정으로 본다. */
+    public static boolean isIdentityHeader(String name) {
         String prefix = AuthenticationHeaders.PREFIX;
         return name != null && name.regionMatches(true, 0, prefix, 0, prefix.length());
     }

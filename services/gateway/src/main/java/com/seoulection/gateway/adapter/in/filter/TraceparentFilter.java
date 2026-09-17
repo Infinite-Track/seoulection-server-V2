@@ -1,4 +1,4 @@
-package com.seoulection.gateway;
+package com.seoulection.gateway.adapter.in.filter;
 
 import jakarta.servlet.FilterChain;
 import jakarta.servlet.ServletException;

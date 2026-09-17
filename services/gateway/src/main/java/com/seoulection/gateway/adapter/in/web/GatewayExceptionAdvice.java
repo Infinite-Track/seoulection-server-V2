@@ -1,4 +1,4 @@
-package com.seoulection.gateway;
+package com.seoulection.gateway.adapter.in.web;
 
 import com.seoulection.common.response.ApiResponse;
 import lombok.RequiredArgsConstructor;

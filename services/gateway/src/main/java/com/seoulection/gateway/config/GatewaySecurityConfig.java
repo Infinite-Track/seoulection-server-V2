@@ -1,5 +1,6 @@
-package com.seoulection.gateway;
+package com.seoulection.gateway.config;
 
+import com.seoulection.gateway.adapter.in.filter.GatewayIdentityHeaderFilter;
 import com.seoulection.common.security.ApiResponseAuthenticationEntryPoint;
 import com.seoulection.common.security.RequestIdentityFilter;
 import lombok.RequiredArgsConstructor;
