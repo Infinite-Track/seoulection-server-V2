@@ -17,6 +17,13 @@ out/
 .DS_Store
 **/.DS_Store
 
+# 🔴 자격증명 — Dockerfile 1단계의 `COPY . .` 가 컨텍스트 전체를 받으므로 여기서 빼지 않으면
+#    **모든 서비스의 이미지 빌드에 키 파일이 실려 간다**(최종 이미지엔 안 남아도 빌드 캐시엔 남는다).
+secrets/
+**/*firebase-adminsdk*.json
+.env
+.env.*
+
 # 빌드와 무관한 것들
 .dev/
 specs/

@@ -333,6 +333,15 @@ services:
       SERVICE_API_KEY: "${SERVICE_API_KEY:?루트 .env에 SERVICE_API_KEY를 설정하세요}"
       SERVER_PORT: 8080
       NOTIFICATION_SCAN_INTERVAL: ${NOTIFICATION_SCAN_INTERVAL:-PT10M}
+      # 푸시 발송기. logging(기본) = 로그만 남기고 안 보낸다 / fcm = 실제 발송.
+      # fcm 으로 켜려면: Firebase 서비스 계정 키를 ./secrets/firebase-service-account.json 에 두고
+      #   루트 .env 에 NOTIFICATION_PUSH_PROVIDER=fcm 한 줄. 🔴 키 파일이 없으면 이 서비스만 기동 실패한다.
+      NOTIFICATION_PUSH_PROVIDER: ${NOTIFICATION_PUSH_PROVIDER:-logging}
+      FIREBASE_CREDENTIALS_PATH: /app/secrets/firebase-service-account.json
+    volumes:
+      # ⚠️ 파일이 아니라 **디렉터리**를 마운트한다 — 없는 파일을 마운트하면 Docker 가 그 이름으로 빈 디렉터리를
+      #    만들어 버린다. compose 의 secrets: 도 쓰지 않는다 — 파일이 없으면 logging 모드에서도 스택 전체가 안 뜬다.
+      - ./secrets:/app/secrets:ro
     ports:
       # 🔴 127.0.0.1 에만 연다 — header 모드 우회 경로를 내 PC 로 한정한다(skin-service 주석 참조).
       - "127.0.0.1:${NOTIFICATION_HTTP_PORT:-8187}:8080"
