@@ -26,15 +26,15 @@ WORKDIR /workspace
 COPY --from=buildfiles /src .
 RUN chmod +x ./gradlew
 
-# ⚠️ 조립 모듈(identity-app)을 지정한다 — identity-user/auth/legal 은 그 의존으로 따라온다.
-RUN ./gradlew :services:identity-service:identity-app:resolveDependencies --no-daemon
+# ⚠️ 조립 모듈(identity-core)을 지정한다 — identity-auth 는 그 의존으로 따라온다.
+RUN ./gradlew :services:identity-service:identity-core:resolveDependencies --no-daemon
 
 # ─────────────────────────────────────────────────────────────────────────────
 # 3단계: 소스는 자기 의존 그래프에 있는 것만, 마지막에
 #
 # ⚠️ identity 는 common 셋을 다 쓴다: web(ApiResponse) · persistence(BaseEntity) ·
 #    security(토큰 검증·인증 필터). experiment 만 쓰지 않는다.
-# ⚠️ identity-service 는 4모듈이 서로 물려 있어 디렉터리째 가져온다 — 자기 서비스 안이므로
+# ⚠️ identity-service 는 2모듈이 서로 물려 있어 디렉터리째 가져온다 — 자기 서비스 안이므로
 #    남의 모듈 오염이 아니다(다른 서비스의 소스는 여전히 들어오지 않는다).
 COPY common/contract ./common/contract
 COPY common/web ./common/web
@@ -43,13 +43,13 @@ COPY common/persistence ./common/persistence
 COPY services/identity-service ./services/identity-service
 
 # 🔴 `build`/`assemble` 을 돌리지 말 것 — *-plain.jar 가 하나 더 생겨 아래 *.jar 글로브가 깨진다.
-RUN ./gradlew :services:identity-service:identity-app:bootJar --no-daemon
+RUN ./gradlew :services:identity-service:identity-core:bootJar --no-daemon
 
 FROM eclipse-temurin:25-jre
 
 WORKDIR /app
 
-COPY --from=builder /workspace/services/identity-service/identity-app/build/libs/*.jar app.jar
+COPY --from=builder /workspace/services/identity-service/identity-core/build/libs/*.jar app.jar
 
 EXPOSE 8083
 
