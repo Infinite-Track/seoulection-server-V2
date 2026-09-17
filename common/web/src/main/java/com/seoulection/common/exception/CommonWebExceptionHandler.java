@@ -13,6 +13,12 @@ import org.springframework.http.converter.HttpMessageNotReadableException;
 import org.springframework.web.bind.MethodArgumentNotValidException;
 import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.method.annotation.MethodArgumentTypeMismatchException;
+import org.springframework.web.HttpMediaTypeNotSupportedException;
+import org.springframework.web.HttpRequestMethodNotSupportedException;
+import org.springframework.web.bind.MissingRequestHeaderException;
+import org.springframework.web.bind.MissingServletRequestParameterException;
+import org.springframework.web.server.ResponseStatusException;
+import org.springframework.web.servlet.resource.NoResourceFoundException;
 
 /**
  * 컨트롤러 전역 예외 처리. 모든 에러를 {@link ApiResponse} 실패 포맷으로 통일한다.
@@ -110,6 +116,48 @@ public abstract class CommonWebExceptionHandler {
     public ResponseEntity<ApiResponse<Void>> handleMaxSize(MaxUploadSizeExceededException e) {
         return ResponseEntity.status(HttpStatus.CONTENT_TOO_LARGE) // 구 PAYLOAD_TOO_LARGE (Boot 4/Spring 7에서 개명·deprecated)
                 .body(ApiResponse.fail("FILE_TOO_LARGE", "That image is too large (5MB max)."));
+    }
+
+    // ── 상태코드를 이미 가진 스프링 예외들 ────────────────────────────────────────────────────────────────
+    // 🔴 이게 없으면 아래 catch-all 이 삼켜 **전부 500** 이 된다(likely-mistakes #32, 2026-09-17 수정).
+    // ⚠️ 서비스 advice 에 같은 예외 핸들러를 또 만들지 말 것 — 부모·자식에 둘이면 "Ambiguous @ExceptionHandler" 로 기동이 죽는다(#2).
+    //    (product·skin advice 에 있던 ResponseStatusException 핸들러는 그래서 이리로 올렸다.)
+
+    /**
+     * 컨트롤러가 직접 던진 상태코드 → 그 상태 그대로. 404 는 {@code RESOURCE_NOT_FOUND}, 그 밖은 {@code ACCESS_DENIED}.
+     * 사유 문자열은 내보내지 않는다(내부 사정이 섞일 수 있다).
+     */
+    @ExceptionHandler(ResponseStatusException.class)
+    public ResponseEntity<ApiResponse<Void>> handleHttpStatus(ResponseStatusException e) {
+        return ResponseEntity.status(e.getStatusCode()).body(ApiResponse.fail(
+                e.getStatusCode().value() == 404 ? "RESOURCE_NOT_FOUND" : "ACCESS_DENIED",
+                "The requested resource is unavailable."));
+    }
+
+    /** 없는 경로 → 404. (보호 경로는 인증이 먼저라, 토큰 없는 요청은 여기 오기 전에 401 이다.) */
+    @ExceptionHandler(NoResourceFoundException.class)
+    public ResponseEntity<ApiResponse<Void>> handleNoResource(NoResourceFoundException e) {
+        return ResponseEntity.status(HttpStatus.NOT_FOUND)
+                .body(ApiResponse.fail("RESOURCE_NOT_FOUND", "The requested resource is unavailable."));
+    }
+
+    @ExceptionHandler(HttpRequestMethodNotSupportedException.class)
+    public ResponseEntity<ApiResponse<Void>> handleMethodNotSupported(HttpRequestMethodNotSupportedException e) {
+        return ResponseEntity.status(HttpStatus.METHOD_NOT_ALLOWED)
+                .body(ApiResponse.fail("METHOD_NOT_ALLOWED", "That method isn't allowed for this address."));
+    }
+
+    @ExceptionHandler(HttpMediaTypeNotSupportedException.class)
+    public ResponseEntity<ApiResponse<Void>> handleMediaTypeNotSupported(HttpMediaTypeNotSupportedException e) {
+        return ResponseEntity.status(HttpStatus.UNSUPPORTED_MEDIA_TYPE)
+                .body(ApiResponse.fail("UNSUPPORTED_MEDIA_TYPE", "That content type isn't supported."));
+    }
+
+    /** 필수 쿼리 파라미터·헤더 누락 → 400. 어느 값인지는 알려주지 않는다(내부 API 헤더 이름이 새지 않게). */
+    @ExceptionHandler({MissingServletRequestParameterException.class, MissingRequestHeaderException.class})
+    public ResponseEntity<ApiResponse<Void>> handleMissingRequestValue(Exception e) {
+        return ResponseEntity.badRequest()
+                .body(ApiResponse.fail("INVALID_INPUT", "A required value is missing from the request."));
     }
 
     /** 예상치 못한 서버 오류 → 500 */
