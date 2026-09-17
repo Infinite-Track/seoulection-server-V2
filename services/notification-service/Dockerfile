@@ -34,7 +34,7 @@ RUN ./gradlew :services:notification-service:resolveDependencies --no-daemon
 # ─────────────────────────────────────────────────────────────────────────────
 # 3단계: 소스는 **자기 의존 그래프에 있는 것만**, 마지막에
 #
-# notification-service 의 build.gradle.kts 가 참조하는 것: common:web · common:security · common:persistence.
+# notification-service 의 build.gradle.kts 가 참조하는 것: notification-core · notification-admin · common:web · common:security · common:persistence.
 # common:contract 는 직접 참조하지 않지만 common:web 이 api(project(":common:contract")) 로 끌고 오므로 필요하다.
 # ⚠️ 의존을 추가하면 build.gradle.kts 와 **같은 커밋에서** 이 목록도 늘린다. 빠뜨리면 로컬 gradle 은
 #    소스가 다 있어 멀쩡하고 **이미지 안에서만** "cannot find symbol" 로 죽는다.
@@ -43,6 +43,9 @@ COPY common/web ./common/web
 COPY common/security ./common/security
 COPY common/persistence ./common/persistence
 COPY services/notification-service/src ./services/notification-service/src
+# ⚠️ 하위 모듈(core·admin)의 소스도 가져온다 — 부모 src 만 복사하면 이미지 안에서만 "cannot find symbol" 로 죽는다.
+COPY services/notification-service/notification-core/src ./services/notification-service/notification-core/src
+COPY services/notification-service/notification-admin/src ./services/notification-service/notification-admin/src
 
 # 🔴 여기서 `build`/`assemble` 을 돌리지 말 것 — `jar` 태스크가 *-plain.jar 를 하나 더 만들어
 #    아래 COPY 의 *.jar 글로브가 둘을 매치하고 "last argument is not a directory" 로 실패한다.

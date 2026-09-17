@@ -24,7 +24,12 @@ include("services:identity-service:identity-auth")
 include("services:identity-service:identity-legal")
 include("services:identity-service:identity-app")
 
+// 알림도 쓰기 관리자를 가른다(DB 는 하나 — 저장소를 나누지 않는 CQRS).
+//   notification-core   사용자 기능 전부 + 발송기
+//   notification-admin  운영자 쓰기(기기 토큰 강제 생성·삭제). 🔴 방향은 admin → core 한쪽뿐.
 include("services:notification-service")
+include("services:notification-service:notification-core")
+include("services:notification-service:notification-admin")
 
 include("api-server")
 
