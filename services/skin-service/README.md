@@ -6,8 +6,8 @@
 - PostgreSQL: skin-db, 이 서비스의 Flyway가 피부·설문 테이블만 관리한다.
 - MongoDB: skin-db, 분석 원본을 보관한다.
 - 인증: 루트 .env의 JWT_SECRET을 공유한다.
-- 동의 확인: 요청자의 Bearer 토큰을 Identity의 GET /api/v1/users/me/consents로 전달한다.
-  동의가 없으면 403, 확인할 수 없으면 503으로 분석을 중단한다. token 인증 모드를 사용한다.
+- 동의 확인: Identity 내부 API GET /internal/v1/users/{userId}/consents/skin-analysis를 X-Service-Key(루트 .env의 SERVICE_API_KEY)로 부른다.
+  사용자 토큰은 전달하지 않는다. 동의가 없으면 403, 확인할 수 없으면(키 불일치·장애·타임아웃 포함) 503으로 분석을 중단한다.
 
 저장소 루트에서 services/skin-service/run-local.sh로 실행한다.
 서비스별 설정은 .env.example을 참고해 .env.local에 둔다. 기본 포트는 8086, 관리 포트는 9096이다.

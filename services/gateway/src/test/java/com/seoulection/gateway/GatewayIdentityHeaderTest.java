@@ -140,7 +140,7 @@ class GatewayIdentityHeaderTest {
         assertThat(headers.get(AuthenticationHeaders.USER_ID)).containsExactly(String.valueOf(TestTokens.USER_ID));
         assertThat(headers.get(AuthenticationHeaders.TOKEN_ID)).containsExactly(jti);
         assertThat(headers.get(AuthenticationHeaders.TOKEN_EXPIRES_AT)).containsExactly(String.valueOf(exp));
-        // ⚠️ 원본 토큰도 그대로 넘어가야 한다 — skin 의 RestConsentGate 가 이걸 identity 에 전달한다.
+        // ⚠️ 원본 토큰도 그대로 넘어가야 한다 — token 모드인 identity 가 이걸로 직접 인증한다.
         assertThat(headers.getFirst(HttpHeaders.AUTHORIZATION)).isEqualTo("Bearer " + token);
     }
 
