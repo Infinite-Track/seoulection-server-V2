@@ -44,12 +44,13 @@ class LegalDocumentTest {
     }
 
     @Test
-    @DisplayName("⚠️ 모르는 문서 키는 기준 응답 그대로 500이다 — 404로 '개선'하지 않는다")
-    void unknownDocumentKeepsBaselineBehaviour() throws Exception {
-        // 컨트롤러는 404(ResponseStatusException)를 던지지만 공통 catch-all 이 삼켜 500 이 된다.
-        // 분리 이전과 같은 동작이며(baseline/index.tsv public_legal_terms=500),
-        // 고치는 것은 응답이 바뀌는 별도 결정이다 — 구조 변경과 같은 커밋에 섞지 않는다.
+    @DisplayName("모르는 문서 키는 404 RESOURCE_NOT_FOUND 다 — 500 으로 새지 않는다")
+    void unknownDocumentIs404() throws Exception {
+        // 컨트롤러는 404(ResponseStatusException)를 던진다. 예전에는 공통 catch-all 이 삼켜 500 이었고,
+        // 분리(006) 중에는 기준 응답(baseline/index.tsv public_legal_terms=500)을 지키려고 500 을 고정했었다.
+        // 2026-09-17 응답 변경을 별도 결정으로 내려 IdentityExceptionAdvice 가 잡게 했다(likely-mistakes #32).
         mockMvc.perform(get("/api/v1/legal/TERMS_OF_SERVICE"))
-                .andExpect(status().isInternalServerError());
+                .andExpect(status().isNotFound())
+                .andExpect(jsonPath("$.error.code").value("RESOURCE_NOT_FOUND"));
     }
 }

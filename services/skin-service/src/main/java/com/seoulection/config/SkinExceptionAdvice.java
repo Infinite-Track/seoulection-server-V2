@@ -85,12 +85,4 @@ public class SkinExceptionAdvice extends CommonWebExceptionHandler {
                 .header(HttpHeaders.RETRY_AFTER, String.valueOf(e.retryAfter().toSeconds()))
                 .body(ApiResponse.fail("RATE_LIMITED", e.userMessage()));
     }
-
-
-
-    @ExceptionHandler(org.springframework.web.server.ResponseStatusException.class)
-    public ResponseEntity<ApiResponse<Void>> handleHttpStatus(org.springframework.web.server.ResponseStatusException e) {
-        return ResponseEntity.status(e.getStatusCode()).body(ApiResponse.fail(
-            e.getStatusCode().value()==404 ? "RESOURCE_NOT_FOUND" : "ACCESS_DENIED", "The requested resource is unavailable."));
-    }
 }
