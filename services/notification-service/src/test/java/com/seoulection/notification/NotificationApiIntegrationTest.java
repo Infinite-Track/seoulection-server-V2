@@ -1,12 +1,12 @@
 package com.seoulection.notification;
 
 import com.nimbusds.jose.jwk.source.ImmutableSecret;
-import com.seoulection.notification.domain.entity.DeviceRegistration;
-import com.seoulection.notification.domain.entity.Notification;
-import com.seoulection.notification.domain.entity.NotificationTargetType;
-import com.seoulection.notification.domain.entity.NotificationType;
-import com.seoulection.notification.domain.repository.DeviceRegistrationRepository;
-import com.seoulection.notification.domain.repository.NotificationRepository;
+import com.seoulection.notification.domain.model.DeviceRegistration;
+import com.seoulection.notification.domain.model.Notification;
+import com.seoulection.notification.domain.model.NotificationTargetType;
+import com.seoulection.notification.domain.model.NotificationType;
+import com.seoulection.notification.application.port.out.DeviceRegistrationRepository;
+import com.seoulection.notification.application.port.out.NotificationRepository;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;

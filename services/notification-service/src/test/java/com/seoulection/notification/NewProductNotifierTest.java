@@ -1,14 +1,14 @@
 package com.seoulection.notification;
 
-import com.seoulection.notification.application.NewProductNotifier;
-import com.seoulection.notification.application.port.NewProductFeed;
-import com.seoulection.notification.application.port.NewProductFeed.NewProduct;
-import com.seoulection.notification.application.port.NewProductFeed.NewProductBatch;
-import com.seoulection.notification.application.port.NotificationAudience;
-import com.seoulection.notification.domain.entity.Notification;
-import com.seoulection.notification.domain.entity.NotificationTargetType;
-import com.seoulection.notification.domain.repository.NotificationRepository;
-import com.seoulection.notification.domain.repository.ScanCheckpointRepository;
+import com.seoulection.notification.application.service.NewProductNotifier;
+import com.seoulection.notification.application.port.out.NewProductFeed;
+import com.seoulection.notification.application.port.out.NewProductFeed.NewProduct;
+import com.seoulection.notification.application.port.out.NewProductFeed.NewProductBatch;
+import com.seoulection.notification.application.port.out.NotificationAudience;
+import com.seoulection.notification.domain.model.Notification;
+import com.seoulection.notification.domain.model.NotificationTargetType;
+import com.seoulection.notification.application.port.out.NotificationRepository;
+import com.seoulection.notification.application.port.out.ScanCheckpointRepository;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;

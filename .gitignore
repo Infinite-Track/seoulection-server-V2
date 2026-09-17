@@ -69,6 +69,12 @@ htmlcov/
 !.env.example
 !.env.*.example
 
+### Secrets ###
+# Firebase 서비스 계정 키 등 파일로 받는 자격증명. 로컬 compose 가 ./secrets 를 마운트한다.
+# 콘솔에서 받은 원래 이름(<project>-firebase-adminsdk-xxxxx-<hash>.json)으로 아무 데나 둬도 막는다.
+secrets/
+*firebase-adminsdk*.json
+
 ### FastAPI / local runtime ###
 *.log
 

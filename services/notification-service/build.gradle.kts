@@ -11,6 +11,9 @@ plugins {
     id("org.springframework.boot")
 }
 dependencies {
+    // 조립 지점 — 부트 애플리케이션·보안 설정·마이그레이션·통합 테스트만 여기 둔다. 도메인은 아래 두 모듈에 있다.
+    implementation(project(":services:notification-service:notification-core"))
+    implementation(project(":services:notification-service:notification-admin"))
     implementation(project(":common:web"))
     implementation(project(":common:security"))
     implementation(project(":common:persistence"))
@@ -43,4 +46,7 @@ tasks.withType<Test> {
     //    "알림 1건" 단언이 순서에 따라 흔들린다. 첫 주기를 테스트가 끝날 때까지 미룬다.
     //    src/test/resources/application.properties 로 주지 않는 이유: main 의 파일을 통째로 가린다(#34).
     environment("NOTIFICATION_SCAN_INITIAL_DELAY", "PT24H")
+    // 관리자 API(/internal/v1/admin/**)의 서비스 키(ServiceKeyFilter) — 운영과 같은 주입 경로(환경변수). 테스트 전용 값.
+    // ⚠️ 빠뜨리면 관리자 API 테스트가 전부 403 이 된다(필터는 빈 키를 fail-closed 로 거부).
+    environment("SERVICE_API_KEY", "test-only-service-key")
 }

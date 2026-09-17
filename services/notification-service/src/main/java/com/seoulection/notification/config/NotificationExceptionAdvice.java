@@ -2,7 +2,8 @@ package com.seoulection.notification.config;
 
 import com.seoulection.common.response.ApiResponse;
 import com.seoulection.common.exception.CommonWebExceptionHandler;
-import com.seoulection.notification.presentation.NotificationNotFoundException;
+import com.seoulection.notification.adapter.in.web.NotificationNotFoundException;
+import com.seoulection.notification.admin.adapter.in.web.AdminDeviceNotFoundException;
 import org.springframework.core.annotation.Order;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
@@ -23,5 +24,15 @@ public class NotificationExceptionAdvice extends CommonWebExceptionHandler {
     public ResponseEntity<ApiResponse<Void>> handleNotFound(NotificationNotFoundException e) {
         return ResponseEntity.status(HttpStatus.NOT_FOUND)
                 .body(ApiResponse.fail("NOTIFICATION_NOT_FOUND", "알림을 찾을 수 없습니다."));
+    }
+
+    /**
+     * 관리자 해제 대상 없음. ⚠️ admin 모듈에 advice 를 따로 두지 않는다 — 이 advice 가 상속한 catch-all 이
+     * {@code @Order(0)} 로 먼저 잡아 500 이 된다(#34). 매핑은 조립 지점 한 곳에 모은다.
+     */
+    @ExceptionHandler(AdminDeviceNotFoundException.class)
+    public ResponseEntity<ApiResponse<Void>> handleAdminDeviceNotFound(AdminDeviceNotFoundException e) {
+        return ResponseEntity.status(HttpStatus.NOT_FOUND)
+                .body(ApiResponse.fail("DEVICE_NOT_FOUND", "해제할 기기 등록이 없습니다."));
     }
 }

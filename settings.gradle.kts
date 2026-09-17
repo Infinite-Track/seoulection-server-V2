@@ -19,12 +19,19 @@ include("common:kafka")
 // 🔴 유일한 외부 진입점. 다른 서비스는 게이트웨이를 몰라도 된다(의존 없음).
 include("services:gateway")
 
-include("services:identity-service:identity-user")
+// identity: 토큰·자격증명(auth)과 그 밖의 전부(core = 사용자 프로필 + 법적 동의 + 조립)로 가른다.
+//   identity-auth  로그인·가입·구글·비밀번호·탈퇴·토큰. 사용자 저장소는 자기가 정의한 UserAccountPort 로만 본다.
+//   identity-core  사용자 데이터·프로필·동의 + 부트 조립(bootJar). UserAccountPort 를 구현한다.
+// 🔴 방향은 identity-core → identity-auth 한쪽뿐. auth 가 core 를 알면 순환이다(조립 지점이 core 라서).
 include("services:identity-service:identity-auth")
-include("services:identity-service:identity-legal")
-include("services:identity-service:identity-app")
+include("services:identity-service:identity-core")
 
+// 알림도 쓰기 관리자를 가른다(DB 는 하나 — 저장소를 나누지 않는 CQRS).
+//   notification-core   사용자 기능 전부 + 발송기
+//   notification-admin  운영자 쓰기(기기 토큰 강제 생성·삭제). 🔴 방향은 admin → core 한쪽뿐.
 include("services:notification-service")
+include("services:notification-service:notification-core")
+include("services:notification-service:notification-admin")
 
 include("api-server")
 
