@@ -13,6 +13,7 @@ rootProject.name = "seoulection"
 //    configuration:* Spring 자동 설정 — 의존만 걸면 붙는다. 기술 의존이 있는 공통 코드는 여기로.
 include("common")
 include("common:security")
+include("common:kafka")
 include("configuration:web")
 
 // ── 배포 단위(실행 가능한 앱). 의존을 하기만 한다.
