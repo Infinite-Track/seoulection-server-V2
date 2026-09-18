@@ -15,6 +15,7 @@ import lombok.NoArgsConstructor;
 
 import java.math.BigDecimal;
 import java.util.ArrayList;
+import java.util.Comparator;
 import java.util.List;
 
 @Entity
@@ -48,6 +49,11 @@ public class ProductCatalogJpaEntity {
 
     @Column(columnDefinition = "text")
     private String content;
+
+    private static final int MAX_PURCHASE_LINKS = 3;
+    private static final Comparator<ProductUrlJpaEntity> PURCHASE_LINK_ORDER = Comparator
+            .comparing(ProductUrlJpaEntity::displayOrder, Comparator.nullsLast(Comparator.naturalOrder()))
+            .thenComparing(ProductUrlJpaEntity::id);
 
     @OneToMany(mappedBy = "product", fetch = FetchType.LAZY, cascade = CascadeType.ALL)
     private List<ProductUrlJpaEntity> productUrls = new ArrayList<>();
@@ -115,8 +121,12 @@ public class ProductCatalogJpaEntity {
                 adRatio,
                 price,
                 content,
+                // 활성 링크를 노출 순서대로 최대 3개. 첫 링크가 대표 링크다(추천 상세의 url·domain 이 [0] 을 쓴다).
+                // display_order 가 null 인 활성 행(순서 도입 전 적재분)은 뒤로 보낸다.
                 productUrls.stream()
                         .filter(ProductUrlJpaEntity::active)
+                        .sorted(PURCHASE_LINK_ORDER)
+                        .limit(MAX_PURCHASE_LINKS)
                         .map(link -> new ProductUrl(link.url(), link.domain(), link.region()))
                         .toList()
         );
