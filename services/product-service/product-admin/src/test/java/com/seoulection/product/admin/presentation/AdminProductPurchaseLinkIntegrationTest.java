@@ -20,17 +20,17 @@ import java.util.UUID;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete;
-import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.patch;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
-import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 /**
  * 판매 링크 규칙(V1 #63) — 활성 링크는 상품당 최대 3개, display_order 는 1부터 빈틈 없이.
  *
  * <p>{@code @SpringBootTest} 인 이유: 규칙이 SQL 에 있고, 마이그레이션(V18 의 {@code display_order})이
- * 실제로 적용된 스키마 위에서 돌아야 한다(#26). 사용자 상세 응답의 순서까지 한 번에 본다.
+ * 실제로 적용된 스키마 위에서 돌아야 한다(#26). 이 모듈은 JPA 가 없어 기동 시 스키마 검사가 없으므로
+ * <b>이 테스트가 SQL 과 스키마가 맞는지의 유일한 검증</b>이다 — 스키마는 product-catalog 의 마이그레이션을 그대로 쓴다.
+ * 사용자 상세 응답의 노출 순서는 product-catalog 의 {@code ProductDetailPurchaseLinkOrderIntegrationTest} 가 본다.
  */
 @SpringBootTest
 @AutoConfigureMockMvc
@@ -141,24 +141,6 @@ class AdminProductPurchaseLinkIntegrationTest {
     }
 
     @Test
-    @DisplayName("★ 사용자 상세 응답의 purchase_links 는 노출 순서대로 최대 3개이고 숨긴 링크는 빠진다 — 순서 없는(null) 옛 행은 뒤로 간다")
-    void productDetail_returnsActiveLinksInDisplayOrder() throws Exception {
-        // 순서 도입 전에 들어온 활성 행(display_order null)과 숨긴 행을 직접 심는다.
-        insertLink("https://legacy.example/null-order", true, null);
-        insertLink("https://hidden.example/x", false, null);
-        insertLink("https://second.example/2", true, 2);
-        insertLink("https://first.example/1", true, 1);
-        insertLink("https://legacy.example/overflow", true, null);
-
-        mockMvc.perform(get("/api/v1/products/{id}", productId))
-                .andExpect(status().isOk())
-                .andExpect(jsonPath("$.purchase_links.length()").value(3))
-                .andExpect(jsonPath("$.purchase_links[0].url").value("https://first.example/1"))
-                .andExpect(jsonPath("$.purchase_links[1].url").value("https://second.example/2"))
-                .andExpect(jsonPath("$.purchase_links[2].url").value("https://legacy.example/null-order"));
-    }
-
-    @Test
     @DisplayName("없는 상품에는 링크를 달 수 없다(404)")
     void add_unknownProduct_is404() throws Exception {
         mockMvc.perform(post("/internal/admin/v1/products/{id}/purchase-links", "no-such-product")
@@ -182,13 +164,6 @@ class AdminProductPurchaseLinkIntegrationTest {
                 .andExpect(status().isCreated())
                 .andReturn().getResponse().getContentAsString();
         return ((Number) JsonPath.read(body, "$.id")).longValue();
-    }
-
-    private void insertLink(String url, boolean active, Integer displayOrder) {
-        jdbc.update("""
-                insert into products_url(product_id, url, domain, region, active, display_order)
-                values (?, ?, 'example', 'US', ?, ?)
-                """, productId, url, active, displayOrder);
     }
 
     private Integer displayOrderOf(long linkId) {

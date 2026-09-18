@@ -131,8 +131,7 @@ public class SecurityConfig {
                         // ── 서비스 간 내부 API. 사용자 토큰은 요구하지 않지만 **아래 ServiceKeyFilter 가 X-Service-Key 를 요구한다.**
                         //    두 겹이다: 키가 없으면 여기 오기 전에 403, 키가 있어도 여기 적힌 경로·메서드만 열린다(나머지 401).
                         //    게이트웨이는 /internal 을 라우팅하지 않는다.
-                        // 어드민(seoulection-admin)의 백오피스 호출.
-                        .requestMatchers("/internal/admin/**").permitAll()
+                        // ⚠️ /internal/admin/** 는 여기 없다 — 어드민 API 는 product-admin(별도 프로세스)이 연다.
                         // notification-service 의 신규 상품 피드(contracts/notification-feeds.md).
                         // ⚠️ /internal/** 로 넓히지 말 것 — 경로 하나·메서드 하나만 연다. 새 내부 API 는
                         //    여기에 명시적으로 추가해야 열린다(보호가 기본값인 원칙 그대로).

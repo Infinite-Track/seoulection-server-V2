@@ -22,4 +22,10 @@ unset shared_jwt_secret
 set +a
 
 cd "$repo_dir"
-exec ./gradlew :services:product-service:bootRun "$@"
+# 첫 인자로 실행 모듈을 고른다: catalog(기본) | admin
+module=product-catalog
+case "${1:-}" in
+    catalog) shift ;;
+    admin) module=product-admin; shift ;;
+esac
+exec ./gradlew ":services:product-service:${module}:bootRun" "$@"
