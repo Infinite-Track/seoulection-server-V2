@@ -29,10 +29,8 @@ import java.time.Instant;
  * </ul>
  * ⚠️ Hibernate 7이라 {@code @Where}(deprecated)가 아니라 {@code @SQLRestriction}이다.
  *
- * <p>이메일 unique 는 <b>활성 행에만</b> 걸린다(V4 의 부분 인덱스 {@code uk_users_email_active}) —
- * 탈퇴한 행은 제약을 점유하지 않으므로 같은 이메일로 재가입할 수 있다. 활성 행끼리의 중복은
+ * <p>이메일 unique 제약은 탈퇴 후에도 그 행이 점유한다 → 같은 이메일 재가입은
  * {@code UserService.signUp}의 {@code DataIntegrityViolationException} 경로가 "중복 이메일"로 처리한다.
- * ⚠️ 탈퇴 시점의 개인정보 익명화(V1 의 withdrawal anonymization)는 아직 포팅되지 않았다.
  */
 @Entity
 @Table(name = "users")

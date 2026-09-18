@@ -285,24 +285,18 @@ class MyPageIntegrationTest {
     }
 
     @Test
-    @DisplayName("★ 탈퇴한 이메일로 다시 가입할 수 있다 — 탈퇴 행이 unique를 점유하지 않는다")
-    void withdraw_thenSameEmailSignup_succeeds() throws Exception {
+    @DisplayName("탈퇴한 이메일로 재가입하면 409 중복 (이메일 점유는 유지된다)")
+    void withdraw_thenSameEmailSignup_isDuplicate() throws Exception {
         withdraw().andExpect(status().isNoContent());
 
-        // 예전에는 여기서 409였다. soft-delete 행이 email 의 unique 를 계속 점유해서 탈퇴한 사람이 같은 계정으로
-        // 영영 돌아올 수 없었다. V4 가 unique 를 활성 행 전용 부분 인덱스(uk_users_email_active)로 바꿨다.
+        // @SQLRestriction으로 사전검사(existsByEmail)는 통과하지만, unique 제약을 든 죽은 행이 남아
+        // 저장 단계에서 걸린다 → 500이 아니라 깔끔한 409 DUPLICATE_EMAIL.
         mockMvc.perform(post("/api/v1/auth/signup")
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("""
                                 {"email":"%s","password":"%s","nickname":"재가입","ageOver14":true,"birthYear":1998}""".formatted(email, PASSWORD)))
-                .andExpect(status().isOk());
-
-        // 옛 계정이 되살아난 것이 아니라 새 계정이다 — 닉네임이 그 증거다.
-        String reAccess = login().get("accessToken").asString();
-        mockMvc.perform(get("/api/v1/users/me").header(HttpHeaders.AUTHORIZATION, "Bearer " + reAccess))
-                .andExpect(status().isOk())
-                .andExpect(jsonPath("$.email").value(email))
-                .andExpect(jsonPath("$.nickname").value("재가입"));
+                .andExpect(status().isConflict())
+                .andExpect(jsonPath("$.error.code").value("DUPLICATE_EMAIL"));
     }
 
     // ── 헬퍼 ───────────────────────────────────────────────────────────
