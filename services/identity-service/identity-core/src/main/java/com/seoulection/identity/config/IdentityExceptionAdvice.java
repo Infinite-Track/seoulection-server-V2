@@ -1,7 +1,7 @@
 package com.seoulection.identity.config;
 
 import com.seoulection.common.response.ApiResponse;
-import com.seoulection.common.exception.CommonWebExceptionHandler;
+import com.seoulection.configuration.web.CommonWebExceptionHandler;
 import com.seoulection.identity.auth.domain.exception.AuthException;
 import com.seoulection.identity.legal.domain.exception.ConsentRequiredException;
 import org.slf4j.Logger;

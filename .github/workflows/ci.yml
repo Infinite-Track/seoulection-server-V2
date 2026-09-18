@@ -13,6 +13,7 @@ on:
       #    새 디렉터리를 만들 때 여기 추가를 빠뜨리면 테스트가 안 도는 채로 초록불처럼 보인다.
       - 'api-server/**'
       - 'common/**'
+      - 'configuration/**'
       - 'services/**'
       - 'services/recommendation-service/**'
       # Gradle 빌드 루트가 저장소 루트로 올라왔다(2026-09-01). 루트 빌드 파일도 감시 대상이다.
@@ -28,6 +29,7 @@ on:
       #    새 디렉터리를 만들 때 여기 추가를 빠뜨리면 테스트가 안 도는 채로 초록불처럼 보인다.
       - 'api-server/**'
       - 'common/**'
+      - 'configuration/**'
       - 'services/**'
       - 'services/recommendation-service/**'
       # Gradle 빌드 루트가 저장소 루트로 올라왔다(2026-09-01). 루트 빌드 파일도 감시 대상이다.
@@ -68,6 +70,7 @@ jobs:
             api:
               - 'api-server/**'
               - 'common/**'
+              - 'configuration/**'
               - 'services/**'
               - 'settings.gradle.kts'
               - 'build.gradle.kts'

@@ -8,14 +8,13 @@ group = "com.seoulection"
 version = "0.0.1-SNAPSHOT"
 
 dependencies {
-	// 공통 라이브러리(소스 의존). common:web 은 common:security 가 api 로 노출하므로 따로 안 적는다.
+	// 공통 라이브러리(소스 의존). configuration:web 은 예외 핸들러 부모 + BaseEntity/JPA 감사 자동 설정.
 	// 제품 도메인은 CQRS 로 갈렸다. 여기는 조립 지점이라 둘 다 의존한다.
 	implementation(project(":services:product-service:product-catalog"))
 	implementation(project(":services:product-service:product-admin"))
 	implementation("org.springframework.boot:spring-boot-starter-data-mongodb")
-	implementation(project(":common:web"))
+	implementation(project(":configuration:web"))
 	implementation(project(":common:security"))
-	implementation(project(":common:persistence"))
 	implementation("org.springdoc:springdoc-openapi-starter-webmvc-ui:2.8.6")
 	implementation("org.springframework.boot:spring-boot-starter-actuator")
 	// Prometheus 스크레이프 형식(/actuator/prometheus). runtimeOnly인 이유는 코드에서 import할 일이

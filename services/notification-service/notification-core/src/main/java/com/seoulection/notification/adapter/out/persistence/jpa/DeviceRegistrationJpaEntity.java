@@ -1,6 +1,6 @@
 package com.seoulection.notification.adapter.out.persistence.jpa;
 
-import com.seoulection.common.persistence.BaseEntity;
+import com.seoulection.configuration.persistence.BaseEntity;
 import com.seoulection.notification.domain.model.DevicePlatform;
 import com.seoulection.notification.domain.model.DeviceRegistration;
 import jakarta.persistence.*;

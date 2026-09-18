@@ -38,10 +38,9 @@ RUN ./gradlew :services:notification-service:resolveDependencies --no-daemon
 # common:contract 는 직접 참조하지 않지만 common:web 이 api(project(":common:contract")) 로 끌고 오므로 필요하다.
 # ⚠️ 의존을 추가하면 build.gradle.kts 와 **같은 커밋에서** 이 목록도 늘린다. 빠뜨리면 로컬 gradle 은
 #    소스가 다 있어 멀쩡하고 **이미지 안에서만** "cannot find symbol" 로 죽는다.
-COPY common/contract ./common/contract
-COPY common/web ./common/web
+COPY common/src ./common/src
+COPY configuration/web ./configuration/web
 COPY common/security ./common/security
-COPY common/persistence ./common/persistence
 COPY services/notification-service/src ./services/notification-service/src
 # ⚠️ 하위 모듈(core·admin)의 소스도 가져온다 — 부모 src 만 복사하면 이미지 안에서만 "cannot find symbol" 로 죽는다.
 COPY services/notification-service/notification-core/src ./services/notification-service/notification-core/src

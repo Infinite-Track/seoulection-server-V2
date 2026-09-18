@@ -5,9 +5,8 @@
 //    관리자 기능도 저장소는 core 의 out 포트(DeviceRegistrationRepository)를 그대로 쓴다 — 같은 DB 라 저장소를 따로 두지 않는다.
 plugins { `java-library` }
 dependencies {
-    api(project(":common:web"))
+    api(project(":configuration:web"))
     api(project(":common:security"))
-    api(project(":common:persistence"))
     // ⚠️ 스타터는 조립 모듈(notification-service)이 실제로 제공한다 — 여기서는 컴파일에만 쓴다.
     compileOnly("org.springframework.boot:spring-boot-starter-webmvc")
     compileOnly("org.springframework.boot:spring-boot-starter-validation")

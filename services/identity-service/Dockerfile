@@ -36,10 +36,9 @@ RUN ./gradlew :services:identity-service:identity-core:resolveDependencies --no-
 #    security(토큰 검증·인증 필터). experiment 만 쓰지 않는다.
 # ⚠️ identity-service 는 2모듈이 서로 물려 있어 디렉터리째 가져온다 — 자기 서비스 안이므로
 #    남의 모듈 오염이 아니다(다른 서비스의 소스는 여전히 들어오지 않는다).
-COPY common/contract ./common/contract
-COPY common/web ./common/web
+COPY common/src ./common/src
+COPY configuration/web ./configuration/web
 COPY common/security ./common/security
-COPY common/persistence ./common/persistence
 COPY services/identity-service ./services/identity-service
 
 # 🔴 `build`/`assemble` 을 돌리지 말 것 — *-plain.jar 가 하나 더 생겨 아래 *.jar 글로브가 깨진다.

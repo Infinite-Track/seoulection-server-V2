@@ -1,7 +1,7 @@
 package com.seoulection.config;
 
 import com.seoulection.common.response.ApiResponse;
-import com.seoulection.common.exception.CommonWebExceptionHandler;
+import com.seoulection.configuration.web.CommonWebExceptionHandler;
 
 import com.seoulection.like.domain.exception.ProductLikeException;
 import com.seoulection.product.domain.exception.ProductException;

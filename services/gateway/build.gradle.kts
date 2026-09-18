@@ -30,7 +30,7 @@ dependencies {
     implementation("org.springframework.cloud:spring-cloud-starter-gateway-server-webmvc")
     implementation("org.springframework.boot:spring-boot-starter-security")
     // 게이트웨이가 **직접 만드는** 오류 응답도 ApiResponse 형식이어야 한다(FR-003, T021).
-    implementation(project(":common:web"))
+    implementation(project(":common"))
     // 토큰 검증 — identity·api-server 와 **같은 구현**(NimbusTokenVerifier)을 쓴다.
     // 게이트웨이 전용 검증기를 따로 두면 두 구현이 조용히 어긋난다(취소 검사를 한쪽만 하는 식).
     implementation(project(":common:security"))

@@ -35,8 +35,8 @@ RUN ./gradlew :services:gateway:resolveDependencies --no-daemon
 # ⚠️ 게이트웨이가 쓰는 common 은 web(ApiResponse)·security(토큰 전체 검증, T038o)다.
 #    persistence/kafka 는 1단계가 남긴 빈 디렉터리로 충분하다. 의존을 추가하면 build.gradle.kts 와 같은 커밋에서 이 줄도 늘린다.
 #    🔴 security 를 빠뜨리면 이미지 빌드만 실패하고, compose 는 옛 컨테이너를 그대로 둔다(#31).
-COPY common/contract ./common/contract
-COPY common/web ./common/web
+COPY common/src ./common/src
+COPY configuration/web ./configuration/web
 COPY common/security ./common/security
 COPY services/gateway/src ./services/gateway/src
 

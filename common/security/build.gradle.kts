@@ -5,7 +5,7 @@
 plugins { `java-library` }
 
 dependencies {
-    api(project(":common:web"))
+    api(project(":common"))
 
     // api 인 이유: 이 모듈을 쓰는 서비스는 예외 없이 @AuthenticationPrincipal 로 AuthenticatedUser 를 받는다.
     // 소비자마다 다시 선언하게 두면 중복이고, 빠뜨리면 컴파일 에러로만 알게 된다.

@@ -10,9 +10,8 @@
 //    내부 방향: like → product, productevent (역방향 없음, 2026-09-08 확인).
 plugins { `java-library` }
 dependencies {
-    api(project(":common:web"))
+    api(project(":configuration:web"))
     api(project(":common:security"))
-    api(project(":common:persistence"))
     compileOnly("org.springframework.boot:spring-boot-starter-webmvc")
     compileOnly("org.springframework.boot:spring-boot-starter-validation")
     compileOnly("org.springframework.boot:spring-boot-starter-data-jpa")
