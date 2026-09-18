@@ -1,6 +1,6 @@
 package com.seoulection.identity.auth.application.service;
 
-import com.seoulection.common.security.UnauthenticatedException;
+import com.seoulection.configuration.security.UnauthenticatedException;
 import com.seoulection.identity.auth.application.dto.command.ChangePasswordCommand;
 import com.seoulection.identity.auth.application.dto.command.LoginCommand;
 import com.seoulection.identity.auth.application.dto.command.SignUpCommand;

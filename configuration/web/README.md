@@ -31,7 +31,7 @@ public class ProductExceptionAdvice extends CommonWebExceptionHandler {
 시각이 조용히 null 로 남았다). 서비스가 `AuditorAware` 를 함께 등록하려고 직접 `@EnableJpaAuditing` 을 두면
 자동 설정은 물러난다.
 
-이 모듈은 `common:security` 를 참조하지 않는다. 작성자·수정자 추적을 도입할 때도 `AuditorAware` 구현은
+이 모듈은 `configuration:security` 를 참조하지 않는다. 작성자·수정자 추적을 도입할 때도 `AuditorAware` 구현은
 실행 앱이 제공하고, 익명 요청·회원 가입·배치 작업의 감사 주체는 앱이 결정한다.
 
 `UserJpaEntity`(identity)는 도메인 객체로부터 영속 객체를 다시 만드는 저장 경로를 사용하므로 `BaseEntity`

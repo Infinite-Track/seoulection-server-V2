@@ -51,7 +51,7 @@ RUN ./gradlew :services:skin-service:resolveDependencies --no-daemon
 #
 COPY common/src ./common/src
 COPY configuration/web ./configuration/web
-COPY common/security ./common/security
+COPY configuration/security ./configuration/security
 COPY services/skin-service/src ./services/skin-service/src
 
 # 🔴 여기서 `build`/`assemble` 을 돌리지 말 것 — `jar` 태스크가 *-plain.jar 를 하나 더 만들어

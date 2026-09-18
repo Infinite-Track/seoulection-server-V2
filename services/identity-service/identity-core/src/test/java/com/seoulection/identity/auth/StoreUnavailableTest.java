@@ -1,9 +1,9 @@
 package com.seoulection.identity.auth;
 
-import com.seoulection.common.security.AccessTokenBlacklist;
+import com.seoulection.configuration.security.AccessTokenBlacklist;
 
 import com.seoulection.identity.TestcontainersConfiguration;
-import com.seoulection.common.security.AccessTokenBlacklist;
+import com.seoulection.configuration.security.AccessTokenBlacklist;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;

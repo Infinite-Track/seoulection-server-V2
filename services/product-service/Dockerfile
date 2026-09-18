@@ -51,7 +51,7 @@ RUN ./gradlew :services:product-service:resolveDependencies --no-daemon
 #
 COPY common/src ./common/src
 COPY configuration/web ./configuration/web
-COPY common/security ./common/security
+COPY configuration/security ./configuration/security
 COPY services/product-service/src ./services/product-service/src
 # ⚠️ 서브모듈 소스도 함께 복사해야 한다. product-service 는 product-catalog·product-admin 을
 #    project(":...") 로 참조하므로(build.gradle.kts), 이 둘이 빠지면 이미지 안에서만

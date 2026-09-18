@@ -37,7 +37,7 @@ RUN ./gradlew :services:gateway:resolveDependencies --no-daemon
 #    🔴 security 를 빠뜨리면 이미지 빌드만 실패하고, compose 는 옛 컨테이너를 그대로 둔다(#31).
 COPY common/src ./common/src
 COPY configuration/web ./configuration/web
-COPY common/security ./common/security
+COPY configuration/security ./configuration/security
 COPY services/gateway/src ./services/gateway/src
 
 # 🔴 `build`/`assemble` 을 돌리지 말 것 — *-plain.jar 가 하나 더 생겨 아래 *.jar 글로브가 깨진다.

@@ -7,7 +7,7 @@ import com.seoulection.identity.legal.application.port.in.GetConsentStatusUseCas
 import com.seoulection.identity.legal.application.port.in.WithdrawConsentUseCase;
 import com.seoulection.identity.legal.application.dto.ConsentStatus;
 import com.seoulection.identity.legal.domain.exception.ConsentRequiredException;
-import com.seoulection.common.security.UnauthenticatedException;
+import com.seoulection.configuration.security.UnauthenticatedException;
 import com.seoulection.identity.legal.domain.exception.ConsentNotWithdrawableException;
 import com.seoulection.identity.legal.domain.model.ConsentPolicy;
 import com.seoulection.identity.legal.domain.model.ConsentSource;

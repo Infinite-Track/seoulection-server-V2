@@ -8,13 +8,14 @@
 rootProject.name = "seoulection"
 
 // ── 배포되지 않는 공통 라이브러리. 의존을 받기만 한다.
-//    common          순수 Java(의존성 0) — 응답 봉투·에러 코드·도메인 예외. 도메인 계층이 import 해도 된다.
-//    common:security 인증 필터·토큰 검증(Spring 의존). 컴포넌트 스캔으로 붙는다 — 서비스의 scanBasePackages 참조.
-//    configuration:* Spring 자동 설정 — 의존만 걸면 붙는다. 기술 의존이 있는 공통 코드는 여기로.
+//    common                 순수 Java(의존성 0) — 응답 봉투·에러 코드·도메인 예외. 도메인 계층이 import 해도 된다.
+//    configuration:web      예외 핸들러 부모·BaseEntity·JPA 감사 — 자동 설정, 의존만 걸면 붙는다.
+//    configuration:security 인증 필터·토큰 검증. ⚠️ 아직 컴포넌트 스캔으로 붙는다 — 서비스의 scanBasePackages 참조.
+//    configuration:kafka    Kafka 자동 설정. 아직 쓰는 서비스는 없다.
 include("common")
-include("common:security")
-include("common:kafka")
 include("configuration:web")
+include("configuration:security")
+include("configuration:kafka")
 
 // ── 배포 단위(실행 가능한 앱). 의존을 하기만 한다.
 //    🔴 common → services 방향 의존이 생기면 그건 잘못된 것이다.

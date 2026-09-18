@@ -5,7 +5,7 @@ import java.time.Duration;
 /**
  * 호출 횟수 제한 <b>포트</b>. 구현(어댑터)은 {@code common.ratelimit.RedisRateLimiter}.
  *
- * <p><b>왜 {@code common}에 있나:</b> {@link com.seoulection.common.security.TokenVerifier}와 같은 이유다.
+ * <p><b>왜 {@code common}에 있나:</b> {@link com.seoulection.configuration.security.TokenVerifier}와 같은 이유다.
  * 횟수 제한은 특정 도메인의 개념이 아니라 여러 도메인이 필요로 하는 횡단 관심사다
  * (지금은 피부 분석·게스트 발급 둘이 쓴다). 어느 한 도메인에 두면 다른 도메인이 그 도메인을 import하게 된다.
  *

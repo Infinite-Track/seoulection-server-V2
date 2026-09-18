@@ -15,7 +15,7 @@ dependencies {
     implementation(project(":services:notification-service:notification-core"))
     implementation(project(":services:notification-service:notification-admin"))
     implementation(project(":configuration:web"))
-    implementation(project(":common:security"))
+    implementation(project(":configuration:security"))
 
     implementation("org.springframework.boot:spring-boot-starter-webmvc")
     implementation("org.springframework.boot:spring-boot-starter-data-jpa")
@@ -26,7 +26,7 @@ dependencies {
     runtimeOnly("org.postgresql:postgresql")
 
     // 토큰 모드(app.auth.mode=token) — 게이트웨이가 신원 헤더를 주입하지 않으므로 토큰을 직접 검증한다.
-    // common:security 는 이 둘을 compileOnly 로만 갖는다 → **쓰는 서비스가 제공해야** NimbusTokenVerifier·
+    // configuration:security 는 이 둘을 compileOnly 로만 갖는다 → **쓰는 서비스가 제공해야** NimbusTokenVerifier·
     // Redis 취소/세대 저장소가 뜬다. 빠뜨리면 스캔 도중 NoClassDefFoundError 로 기동이 죽는다(#34).
     // ⚠️ jjwt 를 쓰지 말 것 — Jackson 2 를 끌고 온다(#14). 추가 전후 runtimeClasspath 의 jackson 목록 동일(2026-09-11 확인).
     implementation("org.springframework.boot:spring-boot-starter-data-redis")

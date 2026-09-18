@@ -3,7 +3,7 @@ package com.seoulection.common;
 import com.seoulection.common.response.ApiResponse;
 import com.seoulection.common.exception.CommonWebExceptionHandler;
 
-import com.seoulection.common.security.UnauthenticatedException;
+import com.seoulection.configuration.security.UnauthenticatedException;
 import com.seoulection.common.ratelimit.RateLimitExceededException;
 import com.seoulection.like.domain.exception.ProductLikeException;
 import com.seoulection.product.domain.exception.ProductException;

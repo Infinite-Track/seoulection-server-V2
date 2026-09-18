@@ -38,7 +38,7 @@ RUN ./gradlew :services:identity-service:identity-core:resolveDependencies --no-
 #    남의 모듈 오염이 아니다(다른 서비스의 소스는 여전히 들어오지 않는다).
 COPY common/src ./common/src
 COPY configuration/web ./configuration/web
-COPY common/security ./common/security
+COPY configuration/security ./configuration/security
 COPY services/identity-service ./services/identity-service
 
 # 🔴 `build`/`assemble` 을 돌리지 말 것 — *-plain.jar 가 하나 더 생겨 아래 *.jar 글로브가 깨진다.

@@ -4,10 +4,10 @@ package com.seoulection.config;
 //    **서비스마다 다르다**. platform 에 두면 모든 서비스가 같은 경로 목록을 공유하게 된다.
 //    platform/security 가 제공하는 것은 "어떻게 인증하는가"이고, 여기가 정하는 것은
 //    "무엇을 열어둘 것인가"다.
-import com.seoulection.common.security.ApiResponseAuthenticationEntryPoint;
-import com.seoulection.common.security.ApiResponseErrorWriter;
-import com.seoulection.common.security.RequestIdentityFilter;
-import com.seoulection.common.security.ServiceKeyFilter;
+import com.seoulection.configuration.security.ApiResponseAuthenticationEntryPoint;
+import com.seoulection.configuration.security.ApiResponseErrorWriter;
+import com.seoulection.configuration.security.RequestIdentityFilter;
+import com.seoulection.configuration.security.ServiceKeyFilter;
 
 import lombok.RequiredArgsConstructor;
 import org.springframework.beans.factory.annotation.Value;
@@ -154,7 +154,7 @@ public class SecurityConfig {
                         .anyRequest().authenticated())
                 // 401 본문을 ApiResponse 형식으로 쓰게 한다. 이걸 빼면 Boot 기본 에러 JSON이 나간다.
                 .exceptionHandling(ex -> ex.authenticationEntryPoint(authenticationEntryPoint))
-                // 🔴 /internal/** 의 관문(키 검사). 빈이 아니라 여기서 만든다 — common.security 를 스캔하는 다른 서비스에
+                // 🔴 /internal/** 의 관문(키 검사). 빈이 아니라 여기서 만든다 — configuration.security 를 스캔하는 다른 서비스에
                 //    조용히 걸리지 않게(ServiceKeyFilter 주석 참조). 컨트롤러마다 복사하던 키 검사를 대신한다.
                 .addFilterBefore(new ServiceKeyFilter(serviceApiKey, errorWriter), UsernamePasswordAuthenticationFilter.class)
                 .addFilterBefore(requestIdentityFilter, UsernamePasswordAuthenticationFilter.class)

@@ -1,13 +1,13 @@
 package com.seoulection.identity.auth.adapter.out.token;
 
-import com.seoulection.common.security.TokenGenerationStore;
+import com.seoulection.configuration.security.TokenGenerationStore;
 
 
 import com.nimbusds.jose.jwk.source.ImmutableSecret;
-import com.seoulection.common.security.UnauthenticatedException;
-import com.seoulection.common.security.AccessTokenBlacklist;
+import com.seoulection.configuration.security.UnauthenticatedException;
+import com.seoulection.configuration.security.AccessTokenBlacklist;
 import com.seoulection.identity.auth.application.port.out.TokenIssuer;
-import com.seoulection.common.security.TokenGenerationStore;
+import com.seoulection.configuration.security.TokenGenerationStore;
 import com.seoulection.identity.auth.domain.model.IssuedToken;
 import com.seoulection.identity.auth.domain.model.TokenPair;
 import org.springframework.beans.factory.annotation.Value;

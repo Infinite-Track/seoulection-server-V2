@@ -1,6 +1,6 @@
 package com.seoulection.support;
 
-import com.seoulection.common.security.AuthenticationHeaders;
+import com.seoulection.configuration.security.AuthenticationHeaders;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.test.web.servlet.request.RequestPostProcessor;
 

@@ -1,7 +1,7 @@
 package com.seoulection.gateway;
 
 import com.nimbusds.jwt.SignedJWT;
-import com.seoulection.common.security.AuthenticationHeaders;
+import com.seoulection.configuration.security.AuthenticationHeaders;
 import com.seoulection.gateway.adapter.in.filter.GatewayIdentityHeaderFilter;
 import com.sun.net.httpserver.Headers;
 import com.sun.net.httpserver.HttpServer;

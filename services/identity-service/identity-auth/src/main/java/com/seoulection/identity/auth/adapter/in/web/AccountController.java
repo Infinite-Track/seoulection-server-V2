@@ -3,7 +3,7 @@ package com.seoulection.identity.auth.adapter.in.web;
 import com.seoulection.identity.auth.application.port.in.ChangePasswordUseCase;
 import com.seoulection.identity.auth.application.port.in.WithdrawUseCase;
 import com.seoulection.common.response.ApiResponse;
-import com.seoulection.common.security.AuthenticatedUser;
+import com.seoulection.configuration.security.AuthenticatedUser;
 import com.seoulection.identity.auth.application.dto.command.ChangePasswordCommand;
 import com.seoulection.identity.auth.adapter.in.web.dto.request.ChangePasswordRequest;
 import com.seoulection.identity.auth.adapter.in.web.dto.response.TokenResponse;

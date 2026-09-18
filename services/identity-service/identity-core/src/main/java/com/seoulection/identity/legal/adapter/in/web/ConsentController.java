@@ -1,7 +1,7 @@
 package com.seoulection.identity.legal.adapter.in.web;
 
 import com.seoulection.common.response.ApiResponse;
-import com.seoulection.common.security.AuthenticatedUser;
+import com.seoulection.configuration.security.AuthenticatedUser;
 import com.seoulection.identity.legal.application.port.in.AcceptConsentUseCase;
 import com.seoulection.identity.legal.application.port.in.GetConsentStatusUseCase;
 import com.seoulection.identity.legal.application.port.in.WithdrawConsentUseCase;

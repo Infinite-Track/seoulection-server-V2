@@ -6,7 +6,7 @@
 plugins { `java-library` }
 dependencies {
     api(project(":configuration:web"))
-    api(project(":common:security"))
+    api(project(":configuration:security"))
     // ⚠️ 스타터는 조립 모듈(notification-service)이 실제로 제공한다 — 여기서는 컴파일에만 쓴다.
     compileOnly("org.springframework.boot:spring-boot-starter-webmvc")
     compileOnly("org.springframework.boot:spring-boot-starter-validation")

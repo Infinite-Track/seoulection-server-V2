@@ -1,11 +1,11 @@
 package com.seoulection.identity.auth.application.service;
 
-import com.seoulection.common.security.TokenGenerationStore;
+import com.seoulection.configuration.security.TokenGenerationStore;
 
-import com.seoulection.common.security.AccessTokenBlacklist;
+import com.seoulection.configuration.security.AccessTokenBlacklist;
 
-import com.seoulection.common.security.UnauthenticatedException;
-import com.seoulection.common.security.AuthenticatedUser;
+import com.seoulection.configuration.security.UnauthenticatedException;
+import com.seoulection.configuration.security.AuthenticatedUser;
 import com.seoulection.identity.auth.application.port.in.ChangePasswordUseCase;
 import com.seoulection.identity.auth.application.port.in.GoogleLoginUseCase;
 import com.seoulection.identity.auth.application.port.in.LoginUseCase;

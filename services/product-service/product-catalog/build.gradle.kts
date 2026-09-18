@@ -11,7 +11,7 @@
 plugins { `java-library` }
 dependencies {
     api(project(":configuration:web"))
-    api(project(":common:security"))
+    api(project(":configuration:security"))
     compileOnly("org.springframework.boot:spring-boot-starter-webmvc")
     compileOnly("org.springframework.boot:spring-boot-starter-validation")
     compileOnly("org.springframework.boot:spring-boot-starter-data-jpa")

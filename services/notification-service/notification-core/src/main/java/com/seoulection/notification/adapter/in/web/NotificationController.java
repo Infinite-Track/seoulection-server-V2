@@ -1,7 +1,7 @@
 package com.seoulection.notification.adapter.in.web;
 
 import com.seoulection.common.response.ApiResponse;
-import com.seoulection.common.security.AuthenticatedUser;
+import com.seoulection.configuration.security.AuthenticatedUser;
 import com.seoulection.notification.application.port.in.GetMyNotificationsUseCase;
 import com.seoulection.notification.application.port.in.MarkNotificationReadUseCase;
 import com.seoulection.notification.domain.model.Notification;

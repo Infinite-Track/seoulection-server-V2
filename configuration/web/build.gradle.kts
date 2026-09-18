@@ -4,7 +4,7 @@
 //
 // ⚠️ springdoc 을 여기 넣지 말 것 — Jackson 2 를 전이로 끌고 와서(likely-mistakes #14a)
 //    한 서비스에 갇힌 오염이 **전 서비스로 번진다**(research.md R1).
-// ⚠️ 인증(common:security)에 의존하지 않는다 — AuditorAware 같은 인증 컨텍스트 조회는 실행 앱이 등록한다(명세 A-18).
+// ⚠️ 인증(configuration:security)에 의존하지 않는다 — AuditorAware 같은 인증 컨텍스트 조회는 실행 앱이 등록한다(명세 A-18).
 plugins { `java-library` }
 dependencies {
     api(project(":common"))

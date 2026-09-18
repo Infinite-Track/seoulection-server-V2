@@ -1,12 +1,12 @@
 package com.seoulection.skin.presentation;
 
-import com.seoulection.common.security.UnauthenticatedException;
-import com.seoulection.common.security.ApiResponseAuthenticationEntryPoint;
-import com.seoulection.common.security.ApiResponseErrorWriter;
-import com.seoulection.common.security.AuthenticatedUser;
-import com.seoulection.common.security.JwtAuthenticationFilter;
+import com.seoulection.configuration.security.UnauthenticatedException;
+import com.seoulection.configuration.security.ApiResponseAuthenticationEntryPoint;
+import com.seoulection.configuration.security.ApiResponseErrorWriter;
+import com.seoulection.configuration.security.AuthenticatedUser;
+import com.seoulection.configuration.security.JwtAuthenticationFilter;
 import com.seoulection.config.SecurityConfig;
-import com.seoulection.common.security.TokenVerifier;
+import com.seoulection.configuration.security.TokenVerifier;
 import com.seoulection.skin.application.ConsentGate;
 import com.seoulection.skin.application.SkinAnalysisService;
 import com.seoulection.skin.application.SkinScoreCombiner;

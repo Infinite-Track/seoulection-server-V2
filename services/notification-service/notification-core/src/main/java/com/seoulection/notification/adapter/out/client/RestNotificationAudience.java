@@ -1,6 +1,6 @@
 package com.seoulection.notification.adapter.out.client;
 
-import com.seoulection.common.security.ServiceKeyFilter;
+import com.seoulection.configuration.security.ServiceKeyFilter;
 import com.seoulection.notification.application.port.out.NotificationAudience;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.core.ParameterizedTypeReference;

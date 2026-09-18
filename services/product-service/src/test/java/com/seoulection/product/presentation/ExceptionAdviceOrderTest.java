@@ -1,6 +1,6 @@
 package com.seoulection.product.presentation;
 
-import com.seoulection.common.security.SecurityExceptionAdvice;
+import com.seoulection.configuration.security.SecurityExceptionAdvice;
 import com.seoulection.config.ProductExceptionAdvice;
 import org.junit.jupiter.api.Test;
 import org.springframework.core.annotation.Order;

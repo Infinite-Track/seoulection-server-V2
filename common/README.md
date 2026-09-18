@@ -17,6 +17,7 @@ import 해도 되는 유일한 공유 코드다(`build.gradle.kts` 에 의존성
 | --- | --- | --- |
 | 응답 봉투·에러 코드·도메인 예외 | `common` | import |
 | 예외 핸들러 부모, BaseEntity, JPA 감사 | `configuration:web` | 자동 설정(의존만 걸면 됨) |
-| 인증 필터·토큰 검증 | `common:security` | 컴포넌트 스캔(서비스의 `scanBasePackages`) |
+| 인증 필터·토큰 검증 | `configuration:security` | 컴포넌트 스캔(서비스의 `scanBasePackages`) — 자동 설정 전환은 다음 작업 |
+| Kafka 설정 | `configuration:kafka` | 자동 설정 |
 
 서비스별 업무 예외와 오류 정책은 각 서비스가 소유한다.

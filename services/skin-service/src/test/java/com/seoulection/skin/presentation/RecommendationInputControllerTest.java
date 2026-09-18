@@ -1,6 +1,6 @@
 package com.seoulection.skin.presentation;
 
-import com.seoulection.common.security.AuthenticatedUser;
+import com.seoulection.configuration.security.AuthenticatedUser;
 import com.seoulection.skin.application.SkinScoreCombiner;
 import com.seoulection.skin.domain.entity.SkinReport;
 import com.seoulection.skin.domain.repository.SkinReportRepository;
