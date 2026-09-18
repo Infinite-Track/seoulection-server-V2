@@ -38,6 +38,7 @@ RUN ./gradlew :services:identity-service:identity-core:resolveDependencies --no-
 #    남의 모듈 오염이 아니다(다른 서비스의 소스는 여전히 들어오지 않는다).
 COPY common/src ./common/src
 COPY configuration/web ./configuration/web
+COPY configuration/persistence ./configuration/persistence
 COPY configuration/security ./configuration/security
 COPY services/identity-service ./services/identity-service
 

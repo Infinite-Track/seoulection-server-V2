@@ -51,6 +51,7 @@ RUN ./gradlew :services:skin-service:resolveDependencies --no-daemon
 #
 COPY common/src ./common/src
 COPY configuration/web ./configuration/web
+COPY configuration/persistence ./configuration/persistence
 COPY configuration/security ./configuration/security
 COPY services/skin-service/src ./services/skin-service/src
 

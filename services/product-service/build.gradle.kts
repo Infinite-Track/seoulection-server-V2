@@ -8,12 +8,13 @@ group = "com.seoulection"
 version = "0.0.1-SNAPSHOT"
 
 dependencies {
-	// 공통 라이브러리(소스 의존). configuration:web 은 예외 핸들러 부모 + BaseEntity/JPA 감사 자동 설정.
+	// 공통 설정(소스 의존). web=예외 핸들러 부모(webmvc 포함), persistence=BaseEntity·JPA 감사(data-jpa 포함).
 	// 제품 도메인은 CQRS 로 갈렸다. 여기는 조립 지점이라 둘 다 의존한다.
 	implementation(project(":services:product-service:product-catalog"))
 	implementation(project(":services:product-service:product-admin"))
 	implementation("org.springframework.boot:spring-boot-starter-data-mongodb")
 	implementation(project(":configuration:web"))
+	implementation(project(":configuration:persistence"))
 	implementation(project(":configuration:security"))
 	implementation("org.springdoc:springdoc-openapi-starter-webmvc-ui:2.8.6")
 	implementation("org.springframework.boot:spring-boot-starter-actuator")
@@ -24,7 +25,6 @@ dependencies {
 	// ✅ 이 의존성은 Jackson 2를 끌고 오지 않는다 — runtimeClasspath의 jackson 목록을
 	//    추가 전후로 비교해 동일함을 확인했다(#14·#14a로 두 번 당한 함정이라 매번 확인한다).
 	runtimeOnly("io.micrometer:micrometer-registry-prometheus")
-	implementation("org.springframework.boot:spring-boot-starter-data-jpa")
 	// 스키마는 이제 db/migration/*.sql 이 유일한 출처다(ddl-auto=validate).
 	// ⚠️ Flyway 10+ 는 DB별 모듈이 분리돼 있다 — flyway-core 만 넣으면 런타임에
 	//    "No database found to handle jdbc:postgresql" 로 실패한다.
@@ -33,7 +33,6 @@ dependencies {
 	implementation("org.springframework.boot:spring-boot-starter-data-redis")
 	implementation("org.springframework.boot:spring-boot-starter-security")
 	implementation("org.springframework.boot:spring-boot-starter-validation")
-	implementation("org.springframework.boot:spring-boot-starter-webmvc")
 	// JWT 발급·검증. ⚠️ io.jsonwebtoken(jjwt)를 쓰지 말 것 — jjwt-jackson이 Jackson 2를 끌고 와
 	// 이 프로젝트(Jackson 3, tools.jackson.*)의 클래스패스를 오염시킨다. 근거: specs/002-jwt-auth/research.md R1.
 	implementation("org.springframework.security:spring-security-oauth2-jose")

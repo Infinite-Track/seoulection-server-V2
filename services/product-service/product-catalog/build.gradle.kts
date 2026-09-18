@@ -11,10 +11,9 @@
 plugins { `java-library` }
 dependencies {
     api(project(":configuration:web"))
+    api(project(":configuration:persistence"))
     api(project(":configuration:security"))
-    compileOnly("org.springframework.boot:spring-boot-starter-webmvc")
     compileOnly("org.springframework.boot:spring-boot-starter-validation")
-    compileOnly("org.springframework.boot:spring-boot-starter-data-jpa")
     compileOnly("org.springframework.boot:spring-boot-starter-data-redis")
     compileOnly("org.springdoc:springdoc-openapi-starter-webmvc-ui:2.8.6")
 }

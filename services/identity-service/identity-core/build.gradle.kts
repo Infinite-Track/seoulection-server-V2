@@ -26,12 +26,11 @@ tasks.withType<Test> {
 
 dependencies {
     implementation(project(":services:identity-service:identity-auth"))
-    // common·configuration:security 는 auth 가 api 로 물려준다. configuration:web(예외 핸들러 부모·BaseEntity·JPA 감사)은 직접 쓴다.
+    // common·configuration:security 는 auth 가 api 로 물려준다. configuration:web(예외 핸들러 부모)·persistence(BaseEntity·JPA 감사)는 직접 쓴다.
     implementation(project(":configuration:web"))
+    implementation(project(":configuration:persistence"))
     // ⚠️ auth 가 compileOnly 로 선언한 스타터는 여기서 실제로 제공해야 한다.
     //    빠뜨리면 컴파일은 되고 런타임에 NoClassDefFoundError 가 난다.
-    implementation("org.springframework.boot:spring-boot-starter-webmvc")
-    implementation("org.springframework.boot:spring-boot-starter-data-jpa")
     implementation("org.springframework.boot:spring-boot-starter-data-redis")
     implementation("org.springframework.boot:spring-boot-starter-security")
     implementation("org.springframework.boot:spring-boot-starter-validation")

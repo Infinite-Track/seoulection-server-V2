@@ -40,6 +40,7 @@ RUN ./gradlew :services:notification-service:resolveDependencies --no-daemon
 #    소스가 다 있어 멀쩡하고 **이미지 안에서만** "cannot find symbol" 로 죽는다.
 COPY common/src ./common/src
 COPY configuration/web ./configuration/web
+COPY configuration/persistence ./configuration/persistence
 COPY configuration/security ./configuration/security
 COPY services/notification-service/src ./services/notification-service/src
 # ⚠️ 하위 모듈(core·admin)의 소스도 가져온다 — 부모 src 만 복사하면 이미지 안에서만 "cannot find symbol" 로 죽는다.

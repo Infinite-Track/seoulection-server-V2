@@ -9,11 +9,14 @@ rootProject.name = "seoulection"
 
 // ── 배포되지 않는 공통 라이브러리. 의존을 받기만 한다.
 //    common                 순수 Java(의존성 0) — 응답 봉투·에러 코드·도메인 예외. 도메인 계층이 import 해도 된다.
-//    configuration:web      예외 핸들러 부모·BaseEntity·JPA 감사 — 자동 설정, 의존만 걸면 붙는다.
-//    configuration:security 인증 필터·토큰 검증. ⚠️ 아직 컴포넌트 스캔으로 붙는다 — 서비스의 scanBasePackages 참조.
-//    configuration:kafka    Kafka 자동 설정. 아직 쓰는 서비스는 없다.
+//    configuration:*  기술 하나 = 모듈 하나. 의존한다 = 그 기술을 쓴다(스타터가 api 로 따라온다).
+//      web          예외 핸들러 부모(webmvc)
+//      persistence  BaseEntity·JPA 감사 자동 설정(data-jpa)
+//      security     인증 필터·토큰 검증. ⚠️ 아직 컴포넌트 스캔으로 붙는다 — 서비스의 scanBasePackages 참조.
+//      kafka        Kafka 자동 설정. 아직 쓰는 서비스는 없다.
 include("common")
 include("configuration:web")
+include("configuration:persistence")
 include("configuration:security")
 include("configuration:kafka")
 
