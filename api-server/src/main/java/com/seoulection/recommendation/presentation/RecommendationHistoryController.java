@@ -1,6 +1,6 @@
 package com.seoulection.recommendation.presentation;
 
-import com.seoulection.common.security.AuthenticatedUser;
+import com.seoulection.configuration.security.AuthenticatedUser;
 import com.seoulection.recommendation.application.RecommendationHistoryService;
 import com.seoulection.recommendation.presentation.dto.RecommendationHistoryPageResponse;
 import lombok.RequiredArgsConstructor;

@@ -1,7 +1,7 @@
 package com.seoulection.skin.presentation;
 
 import com.seoulection.common.response.ApiResponse;
-import com.seoulection.common.security.AuthenticatedUser;
+import com.seoulection.configuration.security.AuthenticatedUser;
 import com.seoulection.skin.application.ConsentGate;
 import com.seoulection.skin.application.SkinAnalysisService;
 import com.seoulection.skin.application.dto.result.SkinAnalysisReportResult;

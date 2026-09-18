@@ -1,7 +1,7 @@
 package com.seoulection.identity.auth.adapter.in.web;
 
 import com.seoulection.common.response.ApiResponse;
-import com.seoulection.common.security.AuthenticatedUser;
+import com.seoulection.configuration.security.AuthenticatedUser;
 import com.seoulection.identity.auth.application.port.in.GoogleLoginUseCase;
 import com.seoulection.identity.auth.application.port.in.LoginUseCase;
 import com.seoulection.identity.auth.application.port.in.LogoutUseCase;

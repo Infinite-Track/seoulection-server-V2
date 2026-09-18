@@ -4,7 +4,7 @@
 //    그 판단이 서비스의 판단과 갈리는 날이 오고, 어느 쪽이 옳은지 아무도 모르게 된다.
 // 🔴 토큰의 **전체 검증**(서명·만료·취소·세대)을 여기서 한다(research.md R3, T038o).
 //    header 모드 서비스(skin·product·notification)는 토큰을 보지 않고 게이트웨이가 붙인 신원 헤더를 믿는다.
-//    → 게이트웨이가 빠뜨린 검사는 **어디서도 다시 하지 않는다.** 검증 구현은 common:security 하나만 쓴다.
+//    → 게이트웨이가 빠뜨린 검사는 **어디서도 다시 하지 않는다.** 검증 구현은 configuration:security 하나만 쓴다.
 plugins {
     id("org.springframework.boot")
     // 🔴 이 줄은 루트 subprojects 와 중복처럼 보이지만 **지우면 빌드 스크립트가 컴파일 실패**한다.
@@ -30,11 +30,11 @@ dependencies {
     implementation("org.springframework.cloud:spring-cloud-starter-gateway-server-webmvc")
     implementation("org.springframework.boot:spring-boot-starter-security")
     // 게이트웨이가 **직접 만드는** 오류 응답도 ApiResponse 형식이어야 한다(FR-003, T021).
-    implementation(project(":common:web"))
+    implementation(project(":common"))
     // 토큰 검증 — identity·api-server 와 **같은 구현**(NimbusTokenVerifier)을 쓴다.
     // 게이트웨이 전용 검증기를 따로 두면 두 구현이 조용히 어긋난다(취소 검사를 한쪽만 하는 식).
-    implementation(project(":common:security"))
-    // ⚠️ common:security 는 아래 둘을 compileOnly 로만 갖는다 — **쓰는 쪽이 제공**해야 한다(#34).
+    implementation(project(":configuration:security"))
+    // ⚠️ configuration:security 는 아래 둘을 compileOnly 로만 갖는다 — **쓰는 쪽이 제공**해야 한다(#34).
     //    빠뜨리면 컴파일은 되고 기동 시 NoClassDefFoundError 가 난다.
     //    jose: 서명·만료 검사(Nimbus). 🔴 jjwt 를 쓰지 말 것 — Jackson 2 를 끌고 온다(#14).
     //    redis: 블랙리스트(로그아웃)·세대(비밀번호 변경) 조회. identity 와 **같은 Redis** 여야 한다.

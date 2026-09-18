@@ -1,6 +1,6 @@
 package com.seoulection.notification.adapter.out.persistence.jpa;
 
-import com.seoulection.common.persistence.BaseEntity;
+import com.seoulection.configuration.persistence.BaseEntity;
 import com.seoulection.notification.domain.model.Notification;
 import com.seoulection.notification.domain.model.NotificationTargetType;
 import com.seoulection.notification.domain.model.NotificationType;

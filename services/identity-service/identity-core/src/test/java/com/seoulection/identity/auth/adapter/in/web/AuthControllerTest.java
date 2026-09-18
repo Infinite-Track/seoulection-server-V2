@@ -1,11 +1,11 @@
 package com.seoulection.identity.auth.adapter.in.web;
 
-import com.seoulection.common.security.UnauthenticatedException;
-import com.seoulection.common.security.ApiResponseAuthenticationEntryPoint;
-import com.seoulection.common.security.ApiResponseErrorWriter;
-import com.seoulection.common.security.JwtAuthenticationFilter;
+import com.seoulection.configuration.security.UnauthenticatedException;
+import com.seoulection.configuration.security.ApiResponseAuthenticationEntryPoint;
+import com.seoulection.configuration.security.ApiResponseErrorWriter;
+import com.seoulection.configuration.security.JwtAuthenticationFilter;
 import com.seoulection.identity.config.IdentitySecurityConfig;
-import com.seoulection.common.security.TokenVerifier;
+import com.seoulection.configuration.security.TokenVerifier;
 import com.seoulection.identity.auth.application.service.AuthService;
 import com.seoulection.identity.auth.application.service.AccountService;
 import com.seoulection.identity.auth.application.dto.result.LoginResult;

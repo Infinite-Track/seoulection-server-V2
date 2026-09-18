@@ -1,6 +1,6 @@
 package com.seoulection.identity.auth.adapter.out.token;
 
-import com.seoulection.common.security.UnauthenticatedException;
+import com.seoulection.configuration.security.UnauthenticatedException;
 import com.seoulection.identity.auth.application.port.out.SocialIdTokenVerifier;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;

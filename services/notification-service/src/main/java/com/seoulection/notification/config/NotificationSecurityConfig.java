@@ -1,9 +1,9 @@
 package com.seoulection.notification.config;
 
-import com.seoulection.common.security.ApiResponseAuthenticationEntryPoint;
-import com.seoulection.common.security.ApiResponseErrorWriter;
-import com.seoulection.common.security.RequestIdentityFilter;
-import com.seoulection.common.security.ServiceKeyFilter;
+import com.seoulection.configuration.security.ApiResponseAuthenticationEntryPoint;
+import com.seoulection.configuration.security.ApiResponseErrorWriter;
+import com.seoulection.configuration.security.RequestIdentityFilter;
+import com.seoulection.configuration.security.ServiceKeyFilter;
 import lombok.RequiredArgsConstructor;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.context.annotation.Bean;
@@ -58,7 +58,7 @@ public class NotificationSecurityConfig {
                         .requestMatchers("/internal/v1/admin/**").permitAll()
                         .anyRequest().authenticated())
                 .exceptionHandling(ex -> ex.authenticationEntryPoint(authenticationEntryPoint))
-                // 🔴 빈이 아니라 여기서 만든다 — common.security 를 스캔하는 다른 서비스에 조용히 걸리지 않게(ServiceKeyFilter 주석).
+                // 🔴 빈이 아니라 여기서 만든다 — configuration.security 를 스캔하는 다른 서비스에 조용히 걸리지 않게(ServiceKeyFilter 주석).
                 .addFilterBefore(new ServiceKeyFilter(serviceApiKey, errorWriter), UsernamePasswordAuthenticationFilter.class)
                 .addFilterBefore(requestIdentityFilter, UsernamePasswordAuthenticationFilter.class)
                 .build();

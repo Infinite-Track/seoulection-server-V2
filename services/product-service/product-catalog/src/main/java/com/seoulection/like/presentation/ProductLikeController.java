@@ -1,6 +1,6 @@
 package com.seoulection.like.presentation;
 
-import com.seoulection.common.security.AuthenticatedUser;
+import com.seoulection.configuration.security.AuthenticatedUser;
 import com.seoulection.like.application.ProductLikeService;
 import com.seoulection.like.presentation.dto.ProductLikeStatusResponse;
 import lombok.RequiredArgsConstructor;

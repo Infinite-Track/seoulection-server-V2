@@ -1,8 +1,8 @@
 package com.seoulection.gateway.config;
 
 import com.seoulection.gateway.adapter.in.filter.GatewayIdentityHeaderFilter;
-import com.seoulection.common.security.ApiResponseAuthenticationEntryPoint;
-import com.seoulection.common.security.RequestIdentityFilter;
+import com.seoulection.configuration.security.ApiResponseAuthenticationEntryPoint;
+import com.seoulection.configuration.security.RequestIdentityFilter;
 import lombok.RequiredArgsConstructor;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
@@ -24,7 +24,7 @@ import org.springframework.security.web.authentication.UsernamePasswordAuthentic
  * <b>서비스에만 추가하고 여기를 빠뜨리면</b> 그 경로가 게이트웨이에서 401 로 막힌다(증상: 서비스에
  * 직접 부르면 되는데 게이트웨이를 거치면 안 된다).
  *
- * <p><b>인증 방식은 여기서 정하지 않는다</b> — identity·api-server 와 같은 {@code common.security} 구현을 쓴다
+ * <p><b>인증 방식은 여기서 정하지 않는다</b> — identity·api-server 와 같은 {@code configuration.security} 구현을 쓴다
  * ({@code app.auth.mode=token} 이라 {@code JwtAuthenticationFilter} 가 주입된다). 예전의 게이트웨이 전용
  * 검증기(서명·만료만)는 취소를 못 봐서, header 모드 서비스 앞에 두면 <b>로그아웃이 무효</b>가 된다(T038o).
  */

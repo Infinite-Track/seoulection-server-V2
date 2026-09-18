@@ -1,6 +1,6 @@
 package com.seoulection.notification.adapter.in.web;
 
-import com.seoulection.common.security.AuthenticatedUser;
+import com.seoulection.configuration.security.AuthenticatedUser;
 import com.seoulection.notification.application.port.in.RegisterDeviceUseCase;
 import com.seoulection.notification.application.port.in.UnregisterDeviceUseCase;
 import com.seoulection.notification.domain.model.DevicePlatform;

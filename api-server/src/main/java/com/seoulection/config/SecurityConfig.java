@@ -4,8 +4,8 @@ package com.seoulection.config;
 //    **서비스마다 다르다**. platform 에 두면 모든 서비스가 같은 경로 목록을 공유하게 된다.
 //    platform/security 가 제공하는 것은 "어떻게 인증하는가"이고, 여기가 정하는 것은
 //    "무엇을 열어둘 것인가"다.
-import com.seoulection.common.security.ApiResponseAuthenticationEntryPoint;
-import com.seoulection.common.security.RequestIdentityFilter;
+import com.seoulection.configuration.security.ApiResponseAuthenticationEntryPoint;
+import com.seoulection.configuration.security.RequestIdentityFilter;
 
 import lombok.RequiredArgsConstructor;
 import org.springframework.beans.factory.annotation.Value;

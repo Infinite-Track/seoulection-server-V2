@@ -1,7 +1,7 @@
 package com.seoulection.survey.presentation;
 
 import com.seoulection.common.response.ApiResponse;
-import com.seoulection.common.security.AuthenticatedUser;
+import com.seoulection.configuration.security.AuthenticatedUser;
 import com.seoulection.survey.application.SurveyService;
 import com.seoulection.survey.application.dto.command.SubmitSurveyCommand;
 import com.seoulection.survey.application.dto.result.MySurveyResult;

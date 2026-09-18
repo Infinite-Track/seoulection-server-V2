@@ -1,6 +1,6 @@
 package com.seoulection.skin.infrastructure.consent;
 
-import com.seoulection.common.security.ServiceKeyFilter;
+import com.seoulection.configuration.security.ServiceKeyFilter;
 import com.seoulection.skin.application.ConsentGate;
 import com.seoulection.skin.domain.exception.ConsentNotSatisfiedException;
 import org.slf4j.Logger;

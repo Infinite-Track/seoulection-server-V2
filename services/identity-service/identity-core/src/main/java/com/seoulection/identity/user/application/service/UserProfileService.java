@@ -1,6 +1,6 @@
 package com.seoulection.identity.user.application.service;
 
-import com.seoulection.common.security.UnauthenticatedException;
+import com.seoulection.configuration.security.UnauthenticatedException;
 import com.seoulection.identity.user.application.dto.UserProfileResult;
 import com.seoulection.identity.user.application.port.in.GetMyProfileUseCase;
 import com.seoulection.identity.user.application.port.in.UpdateNicknameUseCase;

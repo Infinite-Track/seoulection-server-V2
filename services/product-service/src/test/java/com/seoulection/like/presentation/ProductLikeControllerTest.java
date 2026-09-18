@@ -1,11 +1,11 @@
 package com.seoulection.like.presentation;
 
-import com.seoulection.common.security.ApiResponseAuthenticationEntryPoint;
-import com.seoulection.common.security.ApiResponseErrorWriter;
-import com.seoulection.common.security.AuthenticatedUser;
-import com.seoulection.common.security.JwtAuthenticationFilter;
+import com.seoulection.configuration.security.ApiResponseAuthenticationEntryPoint;
+import com.seoulection.configuration.security.ApiResponseErrorWriter;
+import com.seoulection.configuration.security.AuthenticatedUser;
+import com.seoulection.configuration.security.JwtAuthenticationFilter;
 import com.seoulection.config.SecurityConfig;
-import com.seoulection.common.security.TokenVerifier;
+import com.seoulection.configuration.security.TokenVerifier;
 import com.seoulection.like.application.ProductLikeService;
 import com.seoulection.like.application.dto.ProductLikeStatusResult;
 import org.junit.jupiter.api.DisplayName;

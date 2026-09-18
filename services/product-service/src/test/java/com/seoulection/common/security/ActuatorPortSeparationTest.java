@@ -1,4 +1,4 @@
-package com.seoulection.common.security;
+package com.seoulection.configuration.security;
 
 import com.seoulection.TestcontainersConfiguration;
 import org.junit.jupiter.api.DisplayName;

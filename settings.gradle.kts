@@ -8,11 +8,17 @@
 rootProject.name = "seoulection"
 
 // ── 배포되지 않는 공통 라이브러리. 의존을 받기만 한다.
-include("common:web")
-include("common:contract")
-include("common:security")
-include("common:persistence")
-include("common:kafka")
+//    common                 순수 Java(의존성 0) — 응답 봉투·에러 코드·도메인 예외. 도메인 계층이 import 해도 된다.
+//    configuration:*  기술 하나 = 모듈 하나. 의존한다 = 그 기술을 쓴다(스타터가 api 로 따라온다).
+//      web          예외 핸들러 부모(webmvc)
+//      persistence  BaseEntity·JPA 감사 자동 설정(data-jpa)
+//      security     인증 필터·토큰 검증. ⚠️ 아직 컴포넌트 스캔으로 붙는다 — 서비스의 scanBasePackages 참조.
+//      kafka        Kafka 자동 설정. 아직 쓰는 서비스는 없다.
+include("common")
+include("configuration:web")
+include("configuration:persistence")
+include("configuration:security")
+include("configuration:kafka")
 
 // ── 배포 단위(실행 가능한 앱). 의존을 하기만 한다.
 //    🔴 common → services 방향 의존이 생기면 그건 잘못된 것이다.
@@ -33,7 +39,9 @@ include("services:notification-service")
 include("services:notification-service:notification-core")
 include("services:notification-service:notification-admin")
 
-include("api-server")
+// ⚠️ legacy api-server 는 빌드에서 뺐다(2026-09-18). 이제 없는 :common:web·:common:persistence 를 참조해서
+//    포함해 두면 Gradle 설정 단계에서 전체 빌드가 깨진다. 코드는 운영 전환이 끝날 때까지 참고용으로 남긴다.
+// include("api-server")
 
 // 제품만 CQRS 로 가른다(피부·알림 등 나머지는 그대로).
 //   product-catalog  읽기 — 사용자 조회. PostgreSQL

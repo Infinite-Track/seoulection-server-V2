@@ -1,4 +1,4 @@
-package com.seoulection.common.security;
+package com.seoulection.configuration.security;
 
 import com.seoulection.config.SecurityConfig;
 

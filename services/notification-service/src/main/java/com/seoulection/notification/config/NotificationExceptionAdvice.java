@@ -1,7 +1,7 @@
 package com.seoulection.notification.config;
 
 import com.seoulection.common.response.ApiResponse;
-import com.seoulection.common.exception.CommonWebExceptionHandler;
+import com.seoulection.configuration.web.CommonWebExceptionHandler;
 import com.seoulection.notification.adapter.in.web.NotificationNotFoundException;
 import com.seoulection.notification.admin.adapter.in.web.AdminDeviceNotFoundException;
 import org.springframework.core.annotation.Order;

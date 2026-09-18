@@ -8,9 +8,9 @@ group = "com.seoulection"
 version = "0.0.1-SNAPSHOT"
 
 dependencies {
-	// 공통 라이브러리(소스 의존). common:web 은 common:security 가 api 로 노출하므로 따로 안 적는다.
+	// 공통 라이브러리(소스 의존). common:web 은 configuration:security 가 api 로 노출하므로 따로 안 적는다.
 	implementation(project(":common:web"))
-	implementation(project(":common:security"))
+	implementation(project(":configuration:security"))
 	implementation(project(":common:persistence"))
 	implementation("org.springdoc:springdoc-openapi-starter-webmvc-ui:2.8.6")
 	implementation("org.springframework.boot:spring-boot-starter-actuator")

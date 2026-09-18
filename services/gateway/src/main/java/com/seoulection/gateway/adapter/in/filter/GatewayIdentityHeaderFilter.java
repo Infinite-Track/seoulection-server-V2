@@ -1,7 +1,7 @@
 package com.seoulection.gateway.adapter.in.filter;
 
-import com.seoulection.common.security.AuthenticatedUser;
-import com.seoulection.common.security.AuthenticationHeaders;
+import com.seoulection.configuration.security.AuthenticatedUser;
+import com.seoulection.configuration.security.AuthenticationHeaders;
 import jakarta.servlet.FilterChain;
 import jakarta.servlet.ServletException;
 import jakarta.servlet.http.HttpServletRequest;

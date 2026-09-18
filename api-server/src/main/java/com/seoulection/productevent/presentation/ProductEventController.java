@@ -1,6 +1,6 @@
 package com.seoulection.productevent.presentation;
 
-import com.seoulection.common.security.AuthenticatedUser;
+import com.seoulection.configuration.security.AuthenticatedUser;
 import com.seoulection.productevent.application.ProductEventService;
 import com.seoulection.productevent.domain.ProductEventSource;
 import com.seoulection.productevent.domain.ProductEventType;

@@ -1,6 +1,6 @@
 package com.seoulection.identity.auth.application.port.in;
 
-import com.seoulection.common.security.AuthenticatedUser;
+import com.seoulection.configuration.security.AuthenticatedUser;
 import com.seoulection.identity.auth.application.dto.command.ChangePasswordCommand;
 import com.seoulection.identity.auth.domain.model.TokenPair;
 

@@ -1,6 +1,6 @@
 package com.seoulection.product.presentation;
 
-import com.seoulection.common.security.AuthenticatedUser;
+import com.seoulection.configuration.security.AuthenticatedUser;
 import com.seoulection.experiment.GuestRecommendationExperiment;
 import com.seoulection.product.application.service.ProductService;
 import com.seoulection.product.domain.exception.ProductException;

@@ -1,6 +1,6 @@
 package com.seoulection.notification.adapter.out.client;
 
-import com.seoulection.common.security.ServiceKeyFilter;
+import com.seoulection.configuration.security.ServiceKeyFilter;
 import com.fasterxml.jackson.annotation.JsonIgnoreProperties;
 import com.seoulection.notification.application.port.out.NewProductFeed;
 import org.springframework.beans.factory.annotation.Value;

@@ -1,16 +1,16 @@
 package com.seoulection.identity.auth.adapter.out.token;
 
-import com.seoulection.common.security.TokenGenerationStore;
+import com.seoulection.configuration.security.TokenGenerationStore;
 
-import com.seoulection.common.security.AccessTokenBlacklist;
-import com.seoulection.common.security.NimbusTokenVerifier;
+import com.seoulection.configuration.security.AccessTokenBlacklist;
+import com.seoulection.configuration.security.NimbusTokenVerifier;
 
 import com.nimbusds.jose.jwk.source.ImmutableSecret;
-import com.seoulection.common.security.UnauthenticatedException;
-import com.seoulection.common.security.AuthenticatedUser;
-import com.seoulection.common.security.AccessTokenBlacklist;
-import com.seoulection.common.security.NimbusTokenVerifier;
-import com.seoulection.common.security.TokenGenerationStore;
+import com.seoulection.configuration.security.UnauthenticatedException;
+import com.seoulection.configuration.security.AuthenticatedUser;
+import com.seoulection.configuration.security.AccessTokenBlacklist;
+import com.seoulection.configuration.security.NimbusTokenVerifier;
+import com.seoulection.configuration.security.TokenGenerationStore;
 import com.seoulection.identity.auth.domain.model.TokenPair;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;

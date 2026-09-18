@@ -1,10 +1,10 @@
 package com.seoulection.product.presentation;
 
-import com.seoulection.common.security.ApiResponseAuthenticationEntryPoint;
-import com.seoulection.common.security.ApiResponseErrorWriter;
-import com.seoulection.common.security.JwtAuthenticationFilter;
+import com.seoulection.configuration.security.ApiResponseAuthenticationEntryPoint;
+import com.seoulection.configuration.security.ApiResponseErrorWriter;
+import com.seoulection.configuration.security.JwtAuthenticationFilter;
 import com.seoulection.config.SecurityConfig;
-import com.seoulection.common.security.TokenVerifier;
+import com.seoulection.configuration.security.TokenVerifier;
 import com.seoulection.product.application.dto.HomeResult;
 import com.seoulection.product.application.dto.HomeSectionResult;
 import com.seoulection.product.application.dto.ProductCatalogItemResult;

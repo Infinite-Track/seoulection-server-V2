@@ -1,6 +1,6 @@
 package com.seoulection.identity.legal.adapter.out.persistence.jpa;
 
-import com.seoulection.common.persistence.BaseEntity;
+import com.seoulection.configuration.persistence.BaseEntity;
 
 import com.seoulection.identity.legal.domain.model.ConsentSource;
 import com.seoulection.identity.legal.domain.model.ConsentType;

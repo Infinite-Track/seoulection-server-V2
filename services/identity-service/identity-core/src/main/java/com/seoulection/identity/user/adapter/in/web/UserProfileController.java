@@ -1,7 +1,7 @@
 package com.seoulection.identity.user.adapter.in.web;
 
 import com.seoulection.common.response.ApiResponse;
-import com.seoulection.common.security.AuthenticatedUser;
+import com.seoulection.configuration.security.AuthenticatedUser;
 import com.seoulection.identity.user.adapter.in.web.dto.request.UpdateNicknameRequest;
 import com.seoulection.identity.user.adapter.in.web.dto.response.UserProfileResponse;
 import com.seoulection.identity.user.application.port.in.GetMyProfileUseCase;

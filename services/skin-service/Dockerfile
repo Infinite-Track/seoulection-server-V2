@@ -49,10 +49,10 @@ RUN ./gradlew :services:skin-service:resolveDependencies --no-daemon
 # ─────────────────────────────────────────────────────────────────────────────
 # 3단계: 소스는 **자기 의존 그래프에 있는 것만**, 마지막에
 #
-COPY common/contract ./common/contract
-COPY common/web ./common/web
-COPY common/security ./common/security
-COPY common/persistence ./common/persistence
+COPY common/src ./common/src
+COPY configuration/web ./configuration/web
+COPY configuration/persistence ./configuration/persistence
+COPY configuration/security ./configuration/security
 COPY services/skin-service/src ./services/skin-service/src
 
 # 🔴 여기서 `build`/`assemble` 을 돌리지 말 것 — `jar` 태스크가 *-plain.jar 를 하나 더 만들어

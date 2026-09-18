@@ -1,6 +1,6 @@
 package com.seoulection.identity.auth.application.port.out;
 
-import com.seoulection.common.security.TokenGenerationStore;
+import com.seoulection.configuration.security.TokenGenerationStore;
 
 import com.seoulection.identity.auth.domain.model.TokenPair;
 
