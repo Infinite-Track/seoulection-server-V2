@@ -35,7 +35,6 @@ specs/
 _workspace/
 _workspace_prev/
 monitoring/
-deploy/
 postgres-init/
 recommendation-server/
 .github/
