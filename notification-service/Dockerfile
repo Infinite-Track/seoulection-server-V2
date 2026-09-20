@@ -21,15 +21,15 @@ RUN find . -type d -name src -prune -exec rm -rf {} + \
 # 2단계: 의존성을 레이어에 굽는다
 #
 # ⚠️ 빌드 컨텍스트는 이 디렉터리가 아니라 **저장소 루트**다 — notification-service 가 common/* 를
-#    project(":...") 로 참조한다. compose 는 context: "." · dockerfile: "services/notification-service/Dockerfile".
+#    project(":...") 로 참조한다. compose 는 context: "." · dockerfile: "notification-service/Dockerfile".
 FROM eclipse-temurin:25-jdk AS builder
 WORKDIR /workspace
 COPY --from=buildfiles /src .
 RUN chmod +x ./gradlew
 
 # ⚠️ 캐시 마운트(--mount=type=cache)로 바꾸지 말 것 — 마운트 내용물은 레이어에 남지 않아 CI 에서 효과가 0이다.
-# ⚠️ 모듈 경로(:services:notification-service:)를 빼고 부르지 말 것 — 전 서브프로젝트의 의존성을 다 받는다.
-RUN ./gradlew :services:notification-service:resolveDependencies --no-daemon
+# ⚠️ 모듈 경로(:notification-service:)를 빼고 부르지 말 것 — 전 서브프로젝트의 의존성을 다 받는다.
+RUN ./gradlew :notification-service:resolveDependencies --no-daemon
 
 # ─────────────────────────────────────────────────────────────────────────────
 # 3단계: 소스는 **자기 의존 그래프에 있는 것만**, 마지막에
@@ -42,20 +42,20 @@ COPY common/src ./common/src
 COPY configuration/web ./configuration/web
 COPY configuration/persistence ./configuration/persistence
 COPY configuration/security ./configuration/security
-COPY services/notification-service/src ./services/notification-service/src
+COPY notification-service/src ./notification-service/src
 # ⚠️ 하위 모듈(core·admin)의 소스도 가져온다 — 부모 src 만 복사하면 이미지 안에서만 "cannot find symbol" 로 죽는다.
-COPY services/notification-service/notification-core/src ./services/notification-service/notification-core/src
-COPY services/notification-service/notification-admin/src ./services/notification-service/notification-admin/src
+COPY notification-service/notification-core/src ./notification-service/notification-core/src
+COPY notification-service/notification-admin/src ./notification-service/notification-admin/src
 
 # 🔴 여기서 `build`/`assemble` 을 돌리지 말 것 — `jar` 태스크가 *-plain.jar 를 하나 더 만들어
 #    아래 COPY 의 *.jar 글로브가 둘을 매치하고 "last argument is not a directory" 로 실패한다.
-RUN ./gradlew :services:notification-service:bootJar --no-daemon
+RUN ./gradlew :notification-service:bootJar --no-daemon
 
 FROM eclipse-temurin:25-jre
 
 WORKDIR /app
 
-COPY --from=builder /workspace/services/notification-service/build/libs/*.jar app.jar
+COPY --from=builder /workspace/notification-service/build/libs/*.jar app.jar
 
 EXPOSE 8080
 

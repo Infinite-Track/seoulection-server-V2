@@ -9,7 +9,7 @@
 - 동의 확인: Identity 내부 API GET /internal/v1/users/{userId}/consents/skin-analysis를 X-Service-Key(루트 .env의 SERVICE_API_KEY)로 부른다.
   사용자 토큰은 전달하지 않는다. 동의가 없으면 403, 확인할 수 없으면(키 불일치·장애·타임아웃 포함) 503으로 분석을 중단한다.
 
-저장소 루트에서 services/skin-service/run-local.sh로 실행한다.
+호스트에서 직접 실행: 저장소 루트에서 `./gradlew :skin-service:bootRun`(환경변수는 셸·IntelliJ 가 준다).
 서비스별 설정은 .env.example을 참고해 .env.local에 둔다. 기본 포트는 8086, 관리 포트는 9096이다.
 Docker 실행은 docker compose -f docker-compose-local.yml up --build skin-service.
 

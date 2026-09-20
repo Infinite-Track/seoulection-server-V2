@@ -2,8 +2,7 @@
 # 1단계: 빌드 파일만 추린다 (캐시 판정 지점을 옮기는 장치)
 #
 # 🔴 **세 Dockerfile(api-server · gateway · identity-service)에 같은 1·2단계가 복붙되어 있다.**
-#    한 곳을 고치면 나머지도 같이 고칠 것. Dockerfile 에는 include 가 없어 이 중복을 피할 수 없다
-#    (루트 Dockerfile 하나 + ARG 로 합치는 안은 검토했고, 서비스가 6개를 넘으면 그때 옮긴다).
+#    한 곳을 고치면 나머지도 같이 고칠 것. Dockerfile 에는 include 가 없어 이 중복을 피할 수 없다.
 #    **전체 근거와 실측치는 `api-server/Dockerfile` 의 주석에 있다 — 고치기 전에 그것을 읽을 것.**
 #
 # 요약: 이 스테이지 없이 `COPY services` 를 바로 하면 남의 모듈 소스 한 줄에도 의존성 전체가
@@ -19,36 +18,39 @@ RUN find . -type d -name src -prune -exec rm -rf {} + \
 # ─────────────────────────────────────────────────────────────────────────────
 # 2단계: 의존성을 레이어에 굽는다
 #
-# ⚠️ 빌드 컨텍스트는 이 디렉터리가 아니라 **저장소 루트**다 — 게이트웨이가 common:web 을
-#    project(":...") 로 참조한다. compose·CI 는 context: "." · dockerfile: "services/gateway/Dockerfile".
+# ⚠️ 빌드 컨텍스트는 이 디렉터리가 아니라 **저장소 루트**다 — identity 가 common/* 를
+#    project(":...") 로 참조한다.
+#    compose·CI 는 context: "." · dockerfile: "identity-service/Dockerfile".
 FROM eclipse-temurin:25-jdk AS builder
 WORKDIR /workspace
 COPY --from=buildfiles /src .
 RUN chmod +x ./gradlew
 
-# ⚠️ 모듈 경로를 빼고 부르지 말 것 — 전 서브프로젝트의 의존성을 다 받는다.
-RUN ./gradlew :services:gateway:resolveDependencies --no-daemon
+# ⚠️ 조립 모듈(identity-core)을 지정한다 — identity-auth 는 그 의존으로 따라온다.
+RUN ./gradlew :identity-service:identity-core:resolveDependencies --no-daemon
 
 # ─────────────────────────────────────────────────────────────────────────────
 # 3단계: 소스는 자기 의존 그래프에 있는 것만, 마지막에
 #
-# ⚠️ 게이트웨이가 쓰는 common 은 web(ApiResponse)·security(토큰 전체 검증, T038o)다.
-#    persistence/kafka 는 1단계가 남긴 빈 디렉터리로 충분하다. 의존을 추가하면 build.gradle.kts 와 같은 커밋에서 이 줄도 늘린다.
-#    🔴 security 를 빠뜨리면 이미지 빌드만 실패하고, compose 는 옛 컨테이너를 그대로 둔다(#31).
+# ⚠️ identity 는 common 셋을 다 쓴다: web(ApiResponse) · persistence(BaseEntity) ·
+#    security(토큰 검증·인증 필터). experiment 만 쓰지 않는다.
+# ⚠️ identity-service 는 2모듈이 서로 물려 있어 디렉터리째 가져온다 — 자기 서비스 안이므로
+#    남의 모듈 오염이 아니다(다른 서비스의 소스는 여전히 들어오지 않는다).
 COPY common/src ./common/src
 COPY configuration/web ./configuration/web
+COPY configuration/persistence ./configuration/persistence
 COPY configuration/security ./configuration/security
-COPY services/gateway/src ./services/gateway/src
+COPY identity-service ./identity-service
 
 # 🔴 `build`/`assemble` 을 돌리지 말 것 — *-plain.jar 가 하나 더 생겨 아래 *.jar 글로브가 깨진다.
-RUN ./gradlew :services:gateway:bootJar --no-daemon
+RUN ./gradlew :identity-service:identity-core:bootJar --no-daemon
 
 FROM eclipse-temurin:25-jre
 
 WORKDIR /app
 
-COPY --from=builder /workspace/services/gateway/build/libs/*.jar app.jar
+COPY --from=builder /workspace/identity-service/identity-core/build/libs/*.jar app.jar
 
-EXPOSE 8084
+EXPOSE 8083
 
 ENTRYPOINT ["java", "-jar", "app.jar"]

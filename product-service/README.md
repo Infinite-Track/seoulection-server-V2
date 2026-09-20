@@ -32,12 +32,12 @@ Flyway가 스키마를 생성하고 Hibernate는 `validate`로 검사한다.
 저장소 루트에서 필요한 DB/Redis와 JWT 환경변수를 지정한 후:
 
 ```sh
-./gradlew :services:product-service:product-catalog:bootJar
-./gradlew :services:product-service:product-admin:bootJar
-./services/product-service/run-local.sh            # catalog (기본)
-./services/product-service/run-local.sh admin      # admin
-docker build -f services/product-service/Dockerfile --build-arg MODULE=product-catalog -t seoulection-product-catalog .
-docker build -f services/product-service/Dockerfile --build-arg MODULE=product-admin   -t seoulection-product-admin .
+./gradlew :product-service:product-catalog:bootJar
+./gradlew :product-service:product-admin:bootJar
+./gradlew :product-service:product-catalog:bootRun   # 호스트에서 직접 실행(환경변수는 셸·IntelliJ 가 준다)
+./gradlew :product-service:product-admin:bootRun
+docker build -f product-service/Dockerfile --build-arg MODULE=product-catalog -t seoulection-product-catalog .
+docker build -f product-service/Dockerfile --build-arg MODULE=product-admin   -t seoulection-product-admin .
 ```
 
 인증 기본 모드는 기존과 동일한 token이다. 신뢰할 수 있는 게이트웨이 뒤에서만
@@ -95,16 +95,9 @@ Compose는 루트 `.env`를 읽어 각 서비스에 같은 키를 전달한다.
 서비스 `.env.example`과 `.env.local`에는 Product DB·Redis·포트 설정만 둔다.
 `.env`와 `.env.local`은 Git에서 제외된다.
 
-호스트에서 실행할 때는 아래 스크립트가 루트 `.env`와 서비스 `.env.local`을 읽고
-루트 JWT 키를 Product에 주입한다. 터미널의 환경변수는 변경하지 않는다.
-
-```sh
-./services/product-service/run-local.sh
-```
-
-IntelliJ에서 Java main을 직접 실행할 경우 Run Configuration의 환경변수 파일 로드 기능이
-지원되면 루트 `.env`와 서비스 `.env.local`을 함께 지정한다. 지원되지 않으면 위 스크립트를
-IntelliJ 터미널에서 실행한다. Spring Boot 자체는 dotenv 파일을 자동으로 읽지 않는다.
+호스트에서 직접 실행할 때(IntelliJ 의 Java main · `bootRun`)는 Run Configuration 의 환경변수 파일 로드 기능으로
+루트 `.env`와 서비스 `.env.local`을 함께 지정한다. Spring Boot 자체는 dotenv 파일을 자동으로 읽지 않는다.
+(2026-09-21 이전에는 `run-local.sh` 가 이 일을 했다 — 서비스 셋에만 있고 실제 로컬 실행은 compose 라 지웠다.)
 Compose용 DB 주소는 `postgres:5432`, 서비스 `.env.local`은 호스트용 `localhost:5433`이다.
 
 셸에 별도로 export한 `JWT_SECRET`이 있으면 Compose는 `.env`보다 그 값을 우선한다.

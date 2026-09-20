@@ -3,9 +3,9 @@ services:
     image: postgres:17
     container_name: seoulection-v2-local-pg
     environment:
-      # ⚠️ POSTGRES_DB 를 두지 않는다 — 기본 DB "postgres" 만 생긴다. 서비스 DB(<주인>-db)는 00-00 스크립트가 만든다.
+      # ⚠️ POSTGRES_DB 를 두지 않는다 — 기본 DB "postgres" 만 생긴다. 서비스 DB(<주인>-db)는 create-service-databases.sh가 만든다.
       #    2026-09-14 이전에는 POSTGRES_DB=seoulection 하나를 api-server·identity·admin 이 나눠 썼다
-      #    → Flyway 이력이 겹쳐 identity 가 기동하지 못해 주인별로 쪼갰다(00-00 스크립트 주석 참조).
+      #    → Flyway 이력이 겹쳐 identity 가 기동하지 못해 주인별로 쪼갰다(create-service-databases.sh 주석 참조).
       POSTGRES_USER: postgres
       POSTGRES_HOST_AUTH_METHOD: trust
     ports:
@@ -16,15 +16,15 @@ services:
       #    새로 가입한 1번 사용자가 옛 1번의 리포트·좋아요를 물려받는다. 이름을 올려 모두 새 볼륨에서 시작하게 했다.
       #    옛 볼륨(…_local-pgdata-v2)은 지워지지 않는다 — 필요 없으면 docker volume rm 으로 직접 정리.
       - local-pgdata-v3:/var/lib/postgresql/data
-      # 초기화는 DB 생성(00-00) 하나뿐이다(빈 볼륨에서 한 번만 돈다 — #16c). 테이블은 전부 각 서비스의 Flyway 가 만든다.
+      # 초기화는 DB 생성(create-service-databases.sh) 하나뿐이다(빈 볼륨에서 한 번만 돈다 — #16c). 테이블은 전부 각 서비스의 Flyway 가 만든다.
       # DB 만 만든다. 상품 데이터는 product-db-seed 가 덤프로 넣는다(local-db-init/).
-      - ./postgres-init/00-00-create-service-databases.sh:/docker-entrypoint-initdb.d/00-00-create-service-databases.sh:ro
+      - ./local-db-init/create-service-databases.sh:/docker-entrypoint-initdb.d/00-create-service-databases.sh:ro
     healthcheck:
       # 로컬 개발용 준비 검사: 기존 볼륨에도 누락된 DB를 생성한 뒤 healthy로 표시한다.
       # 이미 존재하는 DB는 조회만 하므로 반복 실행해도 데이터를 변경하지 않는다.
       test:
         - CMD-SHELL
-        - pg_isready -h 127.0.0.1 -U postgres -d postgres && PGHOST=127.0.0.1 sh /docker-entrypoint-initdb.d/00-00-create-service-databases.sh
+        - pg_isready -h 127.0.0.1 -U postgres -d postgres && PGHOST=127.0.0.1 sh /docker-entrypoint-initdb.d/00-create-service-databases.sh
       interval: 5s
       timeout: 20s
       retries: 10
@@ -33,7 +33,7 @@ services:
   skin-service:
     build:
       context: .
-      dockerfile: services/skin-service/Dockerfile
+      dockerfile: skin-service/Dockerfile
     environment:
       SPRING_DATASOURCE_URL: ${SKIN_DATASOURCE_URL:-jdbc:postgresql://postgres:5432/skin-db}
       SPRING_DATASOURCE_USERNAME: ${SKIN_DB_USERNAME:-postgres}
@@ -72,7 +72,7 @@ services:
   product-service:
     build:
       context: .
-      dockerfile: services/product-service/Dockerfile
+      dockerfile: product-service/Dockerfile
       args:
         MODULE: product-catalog
     container_name: seoulection-v2-local-product-service
@@ -116,7 +116,7 @@ services:
   product-admin:
     build:
       context: .
-      dockerfile: services/product-service/Dockerfile
+      dockerfile: product-service/Dockerfile
       args:
         MODULE: product-admin
     container_name: seoulection-v2-local-product-admin
@@ -146,7 +146,7 @@ services:
         condition: service_healthy
 
   # 로컬 상품 시드 — 한 번 돌고 끝난다. V1 과 같은 방식: 저장소에 데이터를 두지 않고 덤프를 적재한다.
-  #   덤프 만들기: ./scripts/export-product-dump.sh  → local-db-init/product-dump.sql (gitignore)
+  #   덤프 만들기: ./local-db-init/product-seed.sh export  → local-db-init/product-dump.sql (gitignore)
   #   덤프가 없으면 건너뛴다(exit 0) — 빈 product-db 로도 서비스는 뜬다.
   product-db-seed:
     image: postgres:17
@@ -158,7 +158,7 @@ services:
       PRODUCT_DUMP_FILE: /import/product-dump.sql
     volumes:
       - ./local-db-init:/import:ro
-    entrypoint: ["/bin/bash", "/import/seed-product-db.sh"]
+    entrypoint: ["/bin/bash", "/import/product-seed.sh", "load"]
     restart: "no"
     depends_on:
       # 🔴 healthy 까지 기다린다 — Flyway 가 끝나기 전에 넣으면 없는 테이블에 COPY 하다 실패한다.
@@ -241,7 +241,7 @@ services:
 
   recommendation-server:
     build:
-      context: ./services/recommendation-service
+      context: ./recommendation-service
       dockerfile: Dockerfile
     container_name: seoulection-v2-local-recommendation-server
     command: ["sh", "-c", "python -m app.migrate && exec uvicorn app.main:app --host 0.0.0.0 --port 8000"]
@@ -278,7 +278,7 @@ services:
     build:
       # ⚠️ 컨텍스트는 저장소 루트다. identity 가 common/* 를 project(":...") 로 참조한다.
       context: .
-      dockerfile: services/identity-service/Dockerfile
+      dockerfile: identity-service/Dockerfile
     container_name: seoulection-v2-local-identity
     environment:
       # identity 혼자 쓰는 DB 다 — 그래서 Flyway 기본 설정(이력 테이블 flyway_schema_history, baseline 없음)으로 충분하다.
@@ -317,7 +317,7 @@ services:
   gateway:
     build:
       context: .
-      dockerfile: services/gateway/Dockerfile
+      dockerfile: gateway/Dockerfile
     container_name: seoulection-v2-local-gateway
     environment:
       # ⚠️ 컨테이너끼리는 퍼블리시 포트가 아니라 **컨테이너 포트**로 통신한다.
@@ -351,10 +351,10 @@ services:
     build:
       # ⚠️ 컨텍스트는 저장소 루트다. notification 이 common/* 를 project(":...") 로 참조한다.
       context: .
-      dockerfile: services/notification-service/Dockerfile
+      dockerfile: notification-service/Dockerfile
     container_name: seoulection-v2-local-notification-service
     environment:
-      # DB 는 postgres-init/00-00-create-service-databases.sh 가 만들고(healthy 전에 끝난다),
+      # DB 는 local-db-init/create-service-databases.sh 가 만들고(healthy 전에 끝난다),
       # 테이블은 이 서비스의 Flyway 가 만든다.
       SPRING_DATASOURCE_URL: jdbc:postgresql://postgres:5432/notification-db
       SPRING_DATASOURCE_USERNAME: postgres

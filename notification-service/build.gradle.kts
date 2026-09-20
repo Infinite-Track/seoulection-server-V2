@@ -12,8 +12,8 @@ plugins {
 }
 dependencies {
     // 조립 지점 — 부트 애플리케이션·보안 설정·마이그레이션·통합 테스트만 여기 둔다. 도메인은 아래 두 모듈에 있다.
-    implementation(project(":services:notification-service:notification-core"))
-    implementation(project(":services:notification-service:notification-admin"))
+    implementation(project(":notification-service:notification-core"))
+    implementation(project(":notification-service:notification-admin"))
     implementation(project(":configuration:web"))
     implementation(project(":configuration:persistence"))
     implementation(project(":configuration:security"))

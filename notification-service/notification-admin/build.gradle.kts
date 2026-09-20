@@ -6,7 +6,7 @@
 // 방향: notification-admin → notification-core 한쪽뿐.
 plugins { `java-library` }
 dependencies {
-    api(project(":services:notification-service:notification-core"))
+    api(project(":notification-service:notification-core"))
     compileOnly("org.springframework.boot:spring-boot-starter-webmvc")
     compileOnly("org.springframework.boot:spring-boot-starter-validation")
 }

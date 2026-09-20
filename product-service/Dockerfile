@@ -19,7 +19,7 @@
 # ⚠️ 새 종류의 빌드 입력 파일(버전 카탈로그 gradle/libs.versions.toml 등)이 생기면 위 목록에
 #    포함되는지 확인할 것. 빠지면 **조용히 지워져** "로컬은 되는데 이미지만 이상하다"가 된다.
 # ⚠️ 이 구조는 `.dockerignore` 에 기대고 있다. 거기서 `build/` 를 빼면 컨텍스트가 1MB → 100MB 대로
-#    뛰어 이 스테이지 비용이 수십 배가 된다(services/skin-service/build 만 82MB).
+#    뛰어 이 스테이지 비용이 수십 배가 된다(product-service/build 만 82MB).
 #
 # 실측(2026-09-03): 컨텍스트 1.01MB · 이 스테이지 ~1.2초 · 남는 것 파일 17 + 디렉터리 44.
 FROM eclipse-temurin:25-jdk AS buildfiles
@@ -32,10 +32,13 @@ RUN find . -type d -name src -prune -exec rm -rf {} + \
 # ─────────────────────────────────────────────────────────────────────────────
 # 2단계: 의존성을 레이어에 굽는다
 #
-# ⚠️ 빌드 컨텍스트는 services/skin-service/ 가 아니라 **저장소 루트**다(2026-09-01 변경).
-#    Gradle 빌드 루트가 루트로 올라갔고 services/skin-service 는 common/* 를 project(":...") 로 참조한다.
-#    → compose·CI 의 context 를 "." 로, dockerfile 을 "services/skin-service/Dockerfile" 로 지정한다.
+# ⚠️ 빌드 컨텍스트는 product-service/ 가 아니라 **저장소 루트**다(2026-09-01 변경).
+#    Gradle 빌드 루트가 루트로 올라갔고 product-service 는 common/* 를 project(":...") 로 참조한다.
+#    → compose·CI 의 context 를 "." 로, dockerfile 을 "product-service/Dockerfile" 로 지정한다.
 FROM eclipse-temurin:25-jdk AS builder
+# 어느 실행 모듈을 만들지 — product-catalog(사용자 조회) 또는 product-admin(어드민 쓰기).
+# compose·CI 가 build.args 로 준다. 두 모듈은 Dockerfile 을 공유하고 이미지만 다르다.
+ARG MODULE=product-catalog
 WORKDIR /workspace
 COPY --from=buildfiles /src .
 RUN chmod +x ./gradlew
@@ -43,8 +46,8 @@ RUN chmod +x ./gradlew
 # 컨테이너 안에는 ~/.gradle 이 비어 있다. 이 RUN 이 만든 레이어에 그것을 구워야만 다음 빌드까지 남는다.
 # ⚠️ 캐시 마운트(--mount=type=cache)로 바꾸지 말 것 — 마운트 내용물은 레이어에 남지 않고
 #    BuildKit 의 캐시 exporter 도 그것만은 내보내지 않아, 매번 새 러너인 CI 에서는 효과가 0이다.
-# ⚠️ 모듈 경로(:services:skin-service:)를 빼고 부르지 말 것 — 전 서브프로젝트의 의존성을 다 받는다.
-RUN ./gradlew :services:skin-service:resolveDependencies --no-daemon
+# ⚠️ 모듈 경로(:product-service:)를 빼고 부르지 말 것 — 전 서브프로젝트의 의존성을 다 받는다.
+RUN ./gradlew :product-service:${MODULE}:resolveDependencies --no-daemon
 
 # ─────────────────────────────────────────────────────────────────────────────
 # 3단계: 소스는 **자기 의존 그래프에 있는 것만**, 마지막에
@@ -53,17 +56,20 @@ COPY common/src ./common/src
 COPY configuration/web ./configuration/web
 COPY configuration/persistence ./configuration/persistence
 COPY configuration/security ./configuration/security
-COPY services/skin-service/src ./services/skin-service/src
+# ⚠️ 만들 모듈의 소스만 복사한다. 두 실행 모듈은 서로 참조하지 않으므로(settings.gradle.kts) 상대 소스는 필요 없다 —
+#    복사하면 상대 모듈을 고칠 때마다 이 이미지의 캐시가 깨진다.
+COPY product-service/${MODULE}/src ./product-service/${MODULE}/src
 
 # 🔴 여기서 `build`/`assemble` 을 돌리지 말 것 — `jar` 태스크가 *-plain.jar 를 하나 더 만들어
 #    아래 COPY 의 *.jar 글로브가 둘을 매치하고 "last argument is not a directory" 로 실패한다.
-RUN ./gradlew :services:skin-service:bootJar --no-daemon
+RUN ./gradlew :product-service:${MODULE}:bootJar --no-daemon
 
 FROM eclipse-temurin:25-jre
+ARG MODULE=product-catalog
 
 WORKDIR /app
 
-COPY --from=builder /workspace/services/skin-service/build/libs/*.jar app.jar
+COPY --from=builder /workspace/product-service/${MODULE}/build/libs/*.jar app.jar
 
 EXPOSE 8080
 

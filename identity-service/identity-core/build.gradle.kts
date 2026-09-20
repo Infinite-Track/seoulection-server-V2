@@ -25,7 +25,7 @@ tasks.withType<Test> {
 }
 
 dependencies {
-    implementation(project(":services:identity-service:identity-auth"))
+    implementation(project(":identity-service:identity-auth"))
     // common·configuration:security 는 auth 가 api 로 물려준다. configuration:web(예외 핸들러 부모)·persistence(BaseEntity·JPA 감사)는 직접 쓴다.
     implementation(project(":configuration:web"))
     implementation(project(":configuration:persistence"))

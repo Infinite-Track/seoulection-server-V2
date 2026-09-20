@@ -1,6 +1,6 @@
 # Recommendation service (FastAPI)
 
-기존 recommendation-server를 services/recommendation-service로 이동했다. Python 서비스이므로
+기존 recommendation-server를 recommendation-service로 이동했다. Python 서비스이므로
 Gradle settings에 등록하지 않는다. 기존 점수 계산 엔진에 회원·비회원 API와 추천 이력 소유권을 추가했다.
 Java 추천 실행 서비스는 추가하지 않는다.
 
@@ -8,8 +8,8 @@ Java 추천 실행 서비스는 추가하지 않는다.
 
 Python 가상환경에 requirements-dev.txt를 설치한다. .env.example을 .env.local로 복사하고
 저장소 루트 .env에 SERVICE_API_KEY를 설정한다(JWT_SECRET은 필요 없다 — 아래 "인증" 참조).
-run-local.sh는 루트의 공통 키와 서비스 .env.local을 읽고 마이그레이션 후 127.0.0.1:8000으로 실행한다.
-PYTHON_BIN으로 가상환경 Python 경로를 지정할 수 있다.
+호스트에서 직접 띄울 때는 환경변수를 준 뒤 마이그레이션 → 서버 순으로 실행한다:
+`python -m app.migrate && python -m uvicorn app.main:app --host 127.0.0.1 --port 8000`
 
 Docker: 저장소 루트에서 docker compose -f docker-compose-local.yml up --build skin-service product-service recommendation-server gateway.
 기존 Compose 서비스명/DNS와 GHCR 이미지명 recommendation-server는 배포 호환성을 위해 유지한다.
@@ -35,10 +35,10 @@ Docker: 저장소 루트에서 docker compose -f docker-compose-local.yml up --b
   운영 Compose에는 ports를 두지 않는다. 우회 경로가 있으면 헤더 한 줄로 아무 사용자로나 가장할 수 있다.
 - 비회원 경로에 토큰은 있는데 신원 헤더가 없으면 게이트웨이가 토큰을 거부한 것이므로 401을 준다
   (비회원으로 처리하면 막 만료된 회원이 토큰 갱신 기회를 잃는다).
-실패 응답은 common/contract의 error-response.schema.json 구조를 따른다(Java JAR 의존 없음).
+실패 응답은 common 의 error-response.schema.json 구조를 따른다(Java JAR 의존 없음).
 PostHog control/false는 비회원 요청을 거부하며, 비활성·평가 장애 시 허용하는 기존 QA 정책을 유지한다.
 Docker Compose에서는 저장소 루트 `.env`에 `POSTHOG_ENABLED=false`를 설정한다.
-`run-local.sh`로 직접 실행할 때는 이 서비스의 `.env.local`에 설정한다.
+호스트에서 직접 실행할 때는 셸 환경변수(또는 이 서비스의 `.env.local` 을 읽어 들인 셸)로 설정한다.
 활성화하려면 `POSTHOG_ENABLED=true`와 `POSTHOG_PROJECT_TOKEN`을 함께 설정한다.
 API 근거: https://posthog.com/tutorials/api-feature-flags
 

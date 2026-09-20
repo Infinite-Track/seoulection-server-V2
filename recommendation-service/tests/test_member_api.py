@@ -11,7 +11,7 @@ from app.core.errors import ServiceError
 client = TestClient(app)
 
 # 게이트웨이가 붙이는 신원 헤더 한 벌. ⚠️ 토큰 검증(서명·만료·로그아웃·세대)은 이 서비스가 아니라 게이트웨이의 일이다 —
-# 그 검사는 services/gateway 의 GatewayIdentityHeaderTest 가 지킨다. 여기서는 "헤더를 올바르게 읽고 넘기는가"만 본다.
+# 그 검사는 gateway 의 GatewayIdentityHeaderTest 가 지킨다. 여기서는 "헤더를 올바르게 읽고 넘기는가"만 본다.
 GATEWAY_IDENTITY = {"X-Seoulection-User-Id":"7","X-Seoulection-Token-Id":"jti-7","X-Seoulection-Token-Expires-At":"9999999999"}
 
 def test_unauthenticated_history_is_contract_error():
