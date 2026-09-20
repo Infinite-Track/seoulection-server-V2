@@ -57,3 +57,22 @@ def current_identity(identity: Identity | None = Depends(optional_identity)) -> 
 
 def current_user(identity: Identity = Depends(current_identity)) -> int:
     return identity.user_id
+
+
+SERVICE_KEY_HEADER = "X-Service-Key"
+
+
+def require_service_key(service_key: str = Header(default="", alias=SERVICE_KEY_HEADER)) -> None:
+    """내부 API(/internal/**)의 관문 — Java ServiceKeyFilter 와 같은 규칙이다.
+
+    🔴 fail-closed: 서버에 키가 설정되지 않았으면(빈 문자열) 어떤 값을 보내도 403 이다. 키 없이 열리는 상태를 만들지 않는다.
+    상수 시간 비교를 쓴다 — 일반 비교는 첫 불일치에서 멈춰 응답 시간으로 키를 한 글자씩 알아낼 수 있다.
+    게이트웨이는 /internal 을 라우팅하지 않는다. 호출자는 compose 네트워크 안의 다른 서비스뿐이다.
+    """
+    import hmac
+    from app.core.config import settings
+    from app.core.errors import ServiceError
+    expected = settings.service_api_key or ""
+    if not expected or not hmac.compare_digest(expected.encode(), (service_key or "").encode()):
+        raise ServiceError(403, "ACCESS_DENIED", "The requested resource is unavailable.")
+

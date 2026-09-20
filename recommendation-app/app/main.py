@@ -17,6 +17,8 @@ async def validation_error(request, error):
 app.include_router(member_router)
 from app.api.guest import router as guest_router
 app.include_router(guest_router)
+from app.api.internal import router as internal_router
+app.include_router(internal_router)
 if settings.enable_legacy_engine_api:
     app.include_router(recommend_router)
 

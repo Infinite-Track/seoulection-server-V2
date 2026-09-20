@@ -8,14 +8,14 @@ import java.util.List;
 public record HomeSectionResponse(
         @JsonProperty("section_id") String sectionId,
         String title,
-        List<ProductCatalogItemResponse> items
+        List<HomeProductItemResponse> items
 ) {
     public static HomeSectionResponse from(HomeSectionResult result) {
         return new HomeSectionResponse(
                 result.sectionId(),
                 result.title(),
                 result.items().stream()
-                        .map(ProductCatalogItemResponse::from)
+                        .map(HomeProductItemResponse::from)
                         .toList()
         );
     }
