@@ -14,7 +14,12 @@ import com.seoulection.product.domain.vo.ProductCatalogSort;
 import com.seoulection.product.domain.vo.ProductUrl;
 import com.seoulection.product.infrastructure.persistence.jpa.ProductReviewJpaRepository;
 import com.seoulection.product.infrastructure.persistence.jpa.YoutuberReviewJpaRepository;
-import com.seoulection.product.domain.repository.ProductInciAnalysisRepository;
+import com.seoulection.product.domain.entity.ProductAnalysis;
+import com.seoulection.product.domain.entity.ProductEfficacyEffect;
+import com.seoulection.product.domain.entity.ProductInciIngredients;
+import com.seoulection.product.domain.entity.ProductIngredientAnalysis;
+import com.seoulection.product.domain.repository.ProductAnalysisRepository;
+import com.seoulection.product.infrastructure.persistence.jpa.ReviewKeywordJpaRepository;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.InjectMocks;
@@ -41,7 +46,9 @@ class ProductServiceTest {
     @Mock
     YoutuberReviewJpaRepository youtuberReviewJpaRepository;
     @Mock
-    ProductInciAnalysisRepository productInciAnalysisRepository;
+    ProductAnalysisRepository productAnalysisRepository;
+    @Mock
+    ReviewKeywordJpaRepository reviewKeywordJpaRepository;
     @InjectMocks
     ProductService productService;
 
@@ -121,10 +128,16 @@ class ProductServiceTest {
                 .willReturn(List.of());
         given(youtuberReviewJpaRepository.findAllByProductIdOrderByIdAsc("product-1"))
                 .willReturn(List.of());
-        given(productInciAnalysisRepository.findByProductId(new ProductId("product-1")))
-                .willReturn(Optional.empty());
+        given(productAnalysisRepository.findByProductId(new ProductId("product-1")))
+                .willReturn(new ProductAnalysis(null, List.of()));
+        given(reviewKeywordJpaRepository.findAllByProductIdOrderByMultipleDescKeywordAsc("product-1"))
+                .willReturn(List.of());
 
         ProductDetailResult result = productService.getProduct("product-1");
+
+        // 성분도 효능도 없으면 analysis 는 빈 객체가 아니라 null 이다 — 화면이 분석 영역을 그리지 않는 신호.
+        assertThat(result.analysis()).isNull();
+        assertThat(result.reviewKeywords()).isEmpty();
 
         assertThat(result.productName()).isEqualTo("calming serum");
         assertThat(result.mentionCount()).isEqualTo(25L);
@@ -133,6 +146,40 @@ class ProductServiceTest {
         assertThat(result.purchaseLinks()).containsExactly(
                 new com.seoulection.product.application.dto.PurchaseLinkResult(
                         "https://shop.example/products/1", "shop.example", "US"));
+    }
+
+    @Test
+    void getProduct_withAnalysis() {
+        ProductCatalog product = new ProductCatalog(
+                "product-1", "calming serum", "P.CALM", "Serum", null, 25L,
+                BigDecimal.ZERO, null, "상품 상세 설명", List.of());
+        given(productCatalogRepository.findById(new ProductId("product-1")))
+                .willReturn(Optional.of(product));
+        given(productReviewJpaRepository.findAllByProductIdOrderByIdAsc("product-1")).willReturn(List.of());
+        given(youtuberReviewJpaRepository.findAllByProductIdOrderByIdAsc("product-1")).willReturn(List.of());
+        given(reviewKeywordJpaRepository.findAllByProductIdOrderByMultipleDescKeywordAsc("product-1"))
+                .willReturn(List.of());
+        given(productAnalysisRepository.findByProductId(new ProductId("product-1")))
+                .willReturn(new ProductAnalysis(
+                        new ProductInciIngredients(
+                                List.of("Water", "Niacinamide"),
+                                List.of(new ProductIngredientAnalysis(
+                                        "Niacinamide", 1, "low", false, List.of(), 0, "low", true, true))),
+                        // 효능 이름은 DB 의 content 를 사람이 읽는 형태로 바꾼 값이다("skin_barrier" → "Barrier Repair").
+                        List.of(new ProductEfficacyEffect(
+                                "Barrier Repair", 1, List.of("Niacinamide"), "moderate", "clinical"))));
+
+        var analysis = productService.getProduct("product-1").analysis();
+
+        assertThat(analysis.declaredIngredients()).containsExactly("Water", "Niacinamide");
+        assertThat(analysis.analyzedIngredients()).singleElement()
+                .satisfies(ingredient -> assertThat(ingredient.inciName()).isEqualTo("Niacinamide"));
+        assertThat(analysis.effects()).singleElement().satisfies(effect -> {
+            assertThat(effect.target()).isEqualTo("Barrier Repair");
+            // ★ 설명 사전의 키는 snake_case 다 — 표시용 이름("Barrier Repair")으로도 찾아져야 한다(V1 #59).
+            assertThat(effect.description()).isNotNull();
+            assertThat(effect.contributingIngredients()).containsExactly("Niacinamide");
+        });
     }
 
     @Test

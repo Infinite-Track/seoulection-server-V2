@@ -7,19 +7,21 @@ import com.seoulection.product.application.dto.ProductDetailResult;
 import com.seoulection.product.application.dto.ProductDetailAnalysisResult;
 import com.seoulection.product.application.dto.ProductReviewResult;
 import com.seoulection.product.application.dto.ProductReviewSummaryResult;
+import com.seoulection.product.application.dto.ReviewKeywordResult;
 import com.seoulection.product.application.dto.YoutuberReviewResult;
 import com.seoulection.product.domain.entity.EffectDescriptions;
 import com.seoulection.product.domain.entity.ProductCatalog;
-import com.seoulection.product.domain.entity.ProductInciAnalysis;
+import com.seoulection.product.domain.entity.ProductAnalysis;
 import com.seoulection.product.domain.entity.ProductCatalogSummary;
 import com.seoulection.product.domain.exception.ProductException;
 import com.seoulection.product.domain.repository.ProductCatalogRepository;
-import com.seoulection.product.domain.repository.ProductInciAnalysisRepository;
+import com.seoulection.product.domain.repository.ProductAnalysisRepository;
 import com.seoulection.product.domain.vo.ProductCatalogCursor;
 import com.seoulection.product.domain.vo.ProductCatalogSearchCondition;
 import com.seoulection.product.domain.vo.ProductCatalogSort;
 import com.seoulection.product.domain.vo.ProductId;
 import com.seoulection.product.infrastructure.persistence.jpa.ProductReviewJpaRepository;
+import com.seoulection.product.infrastructure.persistence.jpa.ReviewKeywordJpaRepository;
 import com.seoulection.product.infrastructure.persistence.jpa.YoutuberReviewJpaRepository;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
@@ -39,7 +41,8 @@ public class ProductService {
     private final ProductCatalogCursorCodec productCatalogCursorCodec;
     private final ProductReviewJpaRepository productReviewJpaRepository;
     private final YoutuberReviewJpaRepository youtuberReviewJpaRepository;
-    private final ProductInciAnalysisRepository productInciAnalysisRepository;
+    private final ProductAnalysisRepository productAnalysisRepository;
+    private final ReviewKeywordJpaRepository reviewKeywordJpaRepository;
 
     public ProductCatalogSliceResult getProducts(
             String name,
@@ -108,14 +111,16 @@ public class ProductService {
                 .findAllByProductIdOrderByIdAsc(productId)
                 .stream().map(entity -> entity.toResult()).toList());
         ProductReviewSummaryResult reviewSummary = summarizeReviews(productReviews, youtuberReviews);
-        ProductDetailAnalysisResult analysis = productInciAnalysisRepository
-                .findByProductId(new ProductId(productId))
-                .map(this::toDetailAnalysis)
-                .orElse(null);
+        ProductDetailAnalysisResult analysis = toDetailAnalysis(
+                productAnalysisRepository.findByProductId(new ProductId(productId)));
+        List<ReviewKeywordResult> reviewKeywords = reviewKeywordJpaRepository
+                .findAllByProductIdOrderByMultipleDescKeywordAsc(productId)
+                .stream().map(entity -> entity.toResult()).toList();
         return new ProductDetailResult(
                 base.productId(), base.productName(), base.brand(), base.category(),
                 base.thumbnailUrl(), base.mentionCount(), base.adRatio(), base.price(), base.content(),
-                base.purchaseLinks(), base.images(), productReviews, youtuberReviews, reviewSummary, analysis
+                base.purchaseLinks(), base.images(), productReviews, youtuberReviews, reviewSummary, analysis,
+                reviewKeywords
         );
     }
 
@@ -155,10 +160,18 @@ public class ProductService {
         return List.copyOf(distinct.values());
     }
 
-    private ProductDetailAnalysisResult toDetailAnalysis(ProductInciAnalysis analysis) {
+    /**
+     * 상세의 성분 분석은 product_ingredient(성분별 INCI 분석)와 product_efficacies(효능 + 기여 성분 연결)로만 만든다.
+     * 옛 product_inci_analysis(jsonb 한 덩어리)는 V21 에서 없앴다 — 상품 단위 요약값(overallSafetyScore·inciCoverage)도
+     * 같이 사라졌다(V1 #60 과 같은 계약).
+     *
+     * @return 성분도 효능도 없으면 null — 응답의 analysis 가 null 이면 화면은 분석 영역을 그리지 않는다.
+     */
+    private ProductDetailAnalysisResult toDetailAnalysis(ProductAnalysis analysis) {
+        if (analysis.isEmpty()) {
+            return null;
+        }
         return new ProductDetailAnalysisResult(
-                analysis.overallSafetyScore(),
-                analysis.inciCoverage(),
                 analysis.ingredients().declared(),
                 analysis.ingredients().parsed().stream()
                         .map(ingredient -> new ProductDetailAnalysisResult.Ingredient(

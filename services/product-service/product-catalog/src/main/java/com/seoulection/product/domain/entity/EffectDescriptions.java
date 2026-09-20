@@ -29,6 +29,8 @@ public final class EffectDescriptions {
 
     /** 알려지지 않은 target이면 null을 반환한다(화면에서는 라벨만 보여주면 된다). */
     public static String describe(String target) {
-        return target == null ? null : DESCRIPTIONS.get(target);
+        if (target == null) return null;
+        String key = target.trim().toLowerCase().replace(' ', '_').replace('-', '_');
+        return DESCRIPTIONS.get(key);
     }
 }

@@ -61,10 +61,27 @@ def test_guest_with_token_but_no_identity_is_401():
     experiment.assert_not_called()
 
 def test_detail_keeps_ingredient_and_effect_contract():
-    product={"product_id":"p","analysis":{"overallSafetyScore":90,"effects":[{"target":"hydration","description":"hydration","compositeStrength":"strong","bestEvidenceLevel":"A","contributingIngredients":["water"]}],"analyzedIngredients":[{"inciName":"Water","isAllergen":False}]}}
+    # product-catalog 의 실제 응답 모양: 효능 이름은 표시용("Hydration"), 상품 단위 요약값(overallSafetyScore)은 없다.
+    product={"product_id":"p","review_keywords":[{"keyword":"moisturizing","multiple":2.1}],
+             "analysis":{"effects":[{"target":"Hydration","description":"hydration","compositeStrength":"strong","bestEvidenceLevel":"A","contributingIngredients":["water"]}],"analyzedIngredients":[{"inciName":"Water","isAllergen":False}]}}
     snapshot={"product_id":"p","matched_features":["water"],"feature_contributions":[{"feature":"water","targets":["hydration"],"contribution":.4}]}
     with patch("app.services.detail.fetch",return_value=product):
         response=detail(snapshot,[{"key":"water_score","score":.2}],item_id=9)
     assert response["item_id"]==9
+    # 🔴 "Hydration"(표시용)과 "hydration"(CONCERN_TARGETS)이 같은 효능으로 매칭돼야 한다.
     assert response["top_features"][0]["effects"][0]["strength"]=="strong"
+    assert response["top_features"][0]["effects"][0]["target"]=="Hydration"
     assert response["ingredients"]["analyzed"][0]["inci_name"]=="Water"
+    assert response["review_keywords"]==[{"keyword":"moisturizing","multiple":2.1}]
+    assert "overall_safety_score" not in response and "inci_coverage" not in response
+
+
+def test_detail_matches_multi_word_effect_targets():
+    """여러 단어 효능("Barrier Repair")도 snake_case 타깃(barrier_repair)과 매칭된다. 매칭된 특징이 없을 때의 추론 경로도 같이 본다."""
+    product={"product_id":"p","analysis":{"effects":[{"target":"Barrier Repair","compositeStrength":"moderate"}]}}
+    snapshot={"product_id":"p","matched_features":[],"feature_contributions":[]}
+    with patch("app.services.detail.fetch",return_value=product):
+        response=detail(snapshot,[])
+    inferred=[f for f in response["top_features"] if any(e["target"]=="Barrier Repair" for e in f["effects"])]
+    assert inferred, response["top_features"]
+    assert response["review_keywords"]==[]
