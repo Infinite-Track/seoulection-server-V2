@@ -13,12 +13,12 @@ on:
       #    새 디렉터리를 만들 때 여기 추가를 빠뜨리면 테스트가 안 도는 채로 초록불처럼 보인다.
       - 'common/**'
       - 'configuration/**'
-      - 'gateway/**'
-      - 'identity-service/**'
-      - 'notification-service/**'
-      - 'product-service/**'
-      - 'skin-service/**'
-      - 'recommendation-service/**'
+      - 'gateway-app/**'
+      - 'identity-app/**'
+      - 'notification-app/**'
+      - 'product-app/**'
+      - 'skin-app/**'
+      - 'recommendation-app/**'
       # Gradle 빌드 루트가 저장소 루트로 올라왔다(2026-09-01). 루트 빌드 파일도 감시 대상이다.
       - 'settings.gradle.kts'
       - 'build.gradle.kts'
@@ -32,12 +32,12 @@ on:
       #    새 디렉터리를 만들 때 여기 추가를 빠뜨리면 테스트가 안 도는 채로 초록불처럼 보인다.
       - 'common/**'
       - 'configuration/**'
-      - 'gateway/**'
-      - 'identity-service/**'
-      - 'notification-service/**'
-      - 'product-service/**'
-      - 'skin-service/**'
-      - 'recommendation-service/**'
+      - 'gateway-app/**'
+      - 'identity-app/**'
+      - 'notification-app/**'
+      - 'product-app/**'
+      - 'skin-app/**'
+      - 'recommendation-app/**'
       # Gradle 빌드 루트가 저장소 루트로 올라왔다(2026-09-01). 루트 빌드 파일도 감시 대상이다.
       - 'settings.gradle.kts'
       - 'build.gradle.kts'
@@ -76,17 +76,17 @@ jobs:
             api:
                       - 'common/**'
               - 'configuration/**'
-              - 'gateway/**'
-      - 'identity-service/**'
-      - 'notification-service/**'
-      - 'product-service/**'
-      - 'skin-service/**'
+              - 'gateway-app/**'
+      - 'identity-app/**'
+      - 'notification-app/**'
+      - 'product-app/**'
+      - 'skin-app/**'
               - 'settings.gradle.kts'
               - 'build.gradle.kts'
               - 'gradle/**'
               - 'gradlew'
             recommendation:
-              - 'recommendation-service/**'
+              - 'recommendation-app/**'
 
   test:
     name: 서버 테스트
@@ -133,7 +133,7 @@ jobs:
 
       - name: recommendation-server 테스트
         if: needs.changes.outputs.recommendation == 'true'
-        working-directory: recommendation-service
+        working-directory: recommendation-app
         env:
           DATABASE_URL: postgresql://postgres:postgres@localhost:5432/seoulection
           REDIS_URL: redis://localhost:6379/0
@@ -199,7 +199,7 @@ jobs:
         if: needs.changes.outputs.recommendation == 'true'
         uses: docker/build-push-action@v7
         with:
-          context: ./recommendation-service
+          context: ./recommendation-app
           push: ${{ github.event_name == 'push' }}
           tags: ${{ steps.recommendation-meta.outputs.tags }}
           labels: ${{ steps.recommendation-meta.outputs.labels }}

@@ -23,27 +23,27 @@ include("configuration:kafka")
 // ── 배포 단위(실행 가능한 앱). 의존을 하기만 한다.
 //    🔴 common·configuration → 서비스 방향 의존이 생기면 그건 잘못된 것이다.
 // 🔴 유일한 외부 진입점. 다른 서비스는 게이트웨이를 몰라도 된다(의존 없음).
-include("gateway")
+include("gateway-app")
 
 // identity: 토큰·자격증명(auth)과 그 밖의 전부(core = 사용자 프로필 + 법적 동의 + 조립)로 가른다.
 //   identity-auth  로그인·가입·구글·비밀번호·탈퇴·토큰. 사용자 저장소는 자기가 정의한 UserAccountPort 로만 본다.
 //   identity-core  사용자 데이터·프로필·동의 + 부트 조립(bootJar). UserAccountPort 를 구현한다.
 // 🔴 방향은 identity-core → identity-auth 한쪽뿐. auth 가 core 를 알면 순환이다(조립 지점이 core 라서).
-include("identity-service:identity-auth")
-include("identity-service:identity-core")
+include("identity-app:identity-auth")
+include("identity-app:identity-core")
 
 // 알림도 쓰기 관리자를 가른다(DB 는 하나 — 저장소를 나누지 않는 CQRS).
 //   notification-core   사용자 기능 전부 + 발송기
 //   notification-admin  운영자 쓰기(기기 토큰 강제 생성·삭제). 🔴 방향은 admin → core 한쪽뿐.
-include("notification-service")
-include("notification-service:notification-core")
-include("notification-service:notification-admin")
+include("notification-app")
+include("notification-app:notification-core")
+include("notification-app:notification-admin")
 
 // 제품만 CQRS 로 가르고 **프로세스도 둘로 띄운다**(피부·알림 등 나머지는 실행 모듈 하나).
 //   product-catalog  읽기 — 사용자 조회·like·event. PostgreSQL. product-db 의 스키마 주인(Flyway).
 //   product-admin    쓰기 — 어드민 검수·판매 링크·성분. MongoDB + PostgreSQL(쓰기만, Flyway 없음).
 // 🔴 두 모듈은 서로 의존하지 않는다. 공유하는 것은 product-db 스키마뿐이다.
-//    (product-service 디렉터리는 묶음일 뿐 Gradle 모듈이 아니다 — 조립용 root 모듈을 없앴다, 2026-09-18.)
-include("product-service:product-catalog")
-include("product-service:product-admin")
-include("skin-service")
+//    (product-app 디렉터리는 묶음일 뿐 Gradle 모듈이 아니다 — 조립용 root 모듈을 없앴다, 2026-09-18.)
+include("product-app:product-catalog")
+include("product-app:product-admin")
+include("skin-app")
