@@ -39,10 +39,6 @@ include("services:notification-service")
 include("services:notification-service:notification-core")
 include("services:notification-service:notification-admin")
 
-// ⚠️ legacy api-server 는 빌드에서 뺐다(2026-09-18). 이제 없는 :common:web·:common:persistence 를 참조해서
-//    포함해 두면 Gradle 설정 단계에서 전체 빌드가 깨진다. 코드는 운영 전환이 끝날 때까지 참고용으로 남긴다.
-// include("api-server")
-
 // 제품만 CQRS 로 가른다(피부·알림 등 나머지는 그대로).
 //   product-catalog  읽기 — 사용자 조회. PostgreSQL
 //   product-admin    쓰기 — 어드민 검수. MongoDB

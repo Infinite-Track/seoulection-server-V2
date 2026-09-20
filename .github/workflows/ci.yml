@@ -11,7 +11,6 @@ on:
     paths:
       # ⚠️ 이 필터에 안 걸리면 워크플로가 "스킵"되는 게 아니라 **아예 생성되지 않는다.**
       #    새 디렉터리를 만들 때 여기 추가를 빠뜨리면 테스트가 안 도는 채로 초록불처럼 보인다.
-      - 'api-server/**'
       - 'common/**'
       - 'configuration/**'
       - 'services/**'
@@ -27,7 +26,6 @@ on:
     paths:
       # ⚠️ 이 필터에 안 걸리면 워크플로가 "스킵"되는 게 아니라 **아예 생성되지 않는다.**
       #    새 디렉터리를 만들 때 여기 추가를 빠뜨리면 테스트가 안 도는 채로 초록불처럼 보인다.
-      - 'api-server/**'
       - 'common/**'
       - 'configuration/**'
       - 'services/**'
@@ -68,8 +66,7 @@ jobs:
         with:
           filters: |
             api:
-              - 'api-server/**'
-              - 'common/**'
+                      - 'common/**'
               - 'configuration/**'
               - 'services/**'
               - 'settings.gradle.kts'
@@ -172,35 +169,9 @@ jobs:
       # 태그 두 개를 붙인다:
       #   sha-<커밋7자리>  불변. 롤백과 "지금 뜬 게 어느 커밋인가" 추적용
       #   latest          main에서만. 움직이는 포인터라 compose에서 쓰기 편하다
-      - name: 이미지 이름·태그 계산
-        id: meta
-        if: needs.changes.outputs.api == 'true'
-        uses: docker/metadata-action@v6
-        with:
-          images: ghcr.io/${{ github.repository_owner }}/seoulection-api-server
-          tags: |
-            type=sha,prefix=sha-,format=short
-            type=raw,value=latest,enable={{is_default_branch}}
-
-      - name: 빌드 (main이면 push)
-        if: needs.changes.outputs.api == 'true'
-        uses: docker/build-push-action@v7
-        with:
-          # ⚠️ 컨텍스트는 저장소 루트다(2026-09-01). api-server 가 common/* 를 참조하므로
-          #    그 소스가 컨텍스트 안에 있어야 한다. Dockerfile 위치는 file 로 지정한다.
-          context: .
-          file: api-server/Dockerfile
-          push: ${{ github.event_name == 'push' }}
-          tags: ${{ steps.meta.outputs.tags }}
-          labels: ${{ steps.meta.outputs.labels }}
-          # ⚠️ EC2가 x86_64다. 맥(arm64)에서 만든 이미지는 거기서 exec format error로 안 뜬다.
-          #    러너가 어차피 amd64지만, 나중에 arm64 인스턴스(t4g)로 바꾸면 여기를 고쳐야 한다.
-          platforms: linux/amd64
-          # 레이어 캐시를 Actions 캐시에 export/import한다. 러너는 매번 새로 뜨므로
-          # 이게 없으면 Dockerfile의 의존성 레이어가 매 실행 무효가 된다.
-          # (캐시 마운트는 export되지 않아 여기서 효과가 없다 — Dockerfile 주석 참조.)
-          cache-from: type=gha
-          cache-to: type=gha,mode=max
+      # ⚠️ Java 서비스 이미지는 아직 CI 에서 만들지 않는다 — legacy api-server 는 저장소에서 지웠고(2026-09-21),
+      #    V2 서비스(gateway·identity·product-catalog·product-admin·skin·notification)의 이미지 빌드는
+      #    운영 전환 작업에서 추가한다.
 
       - name: 추천 서버 이미지 이름·태그 계산
         id: recommendation-meta
