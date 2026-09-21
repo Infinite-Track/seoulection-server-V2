@@ -112,6 +112,9 @@ public interface ProductCatalogJpaRepository
      * <p>포함 성분({@code requireIngredients})은 "전부 들어 있어야 한다"다 — 고른 이름 중 이 상품에 든 것의
      * 가짓수가 고른 개수({@code requiredCount})와 같은지로 판정한다.
      *
+     * <p>가격 범위({@code hasMinPrice}·{@code hasMaxPrice})도 세 쿼리가 같은 조건을 갖는다 — 정렬만 바꿨는데
+     * 결과 구성이 달라지면 안 된다. 가격이 null 인 상품은 비교가 참이 아니라 범위를 걸면 빠진다.
+     *
      * <p>{@code excludedInciNames}·{@code requiredInciNames}는 필터가 꺼져 있어도 비어 있으면 안 된다
      * ({@code in ()}은 문법 오류) — 호출부가 자리 채움 값을 넣어 보낸다.
      */
@@ -138,6 +141,8 @@ public interface ProductCatalogJpaRepository
                 where required.productId = c.id
                 and lower(trim(coalesce(required.inciName, required.rawName))) in :requiredInciNames
             ) = :requiredCount)
+            and (:hasMinPrice = false or c.price >= :minPrice)
+            and (:hasMaxPrice = false or c.price <= :maxPrice)
             and (:cursorProductId = '' or c.id > :cursorProductId)
             order by c.id asc
             """)
@@ -150,6 +155,10 @@ public interface ProductCatalogJpaRepository
             @Param("requireIngredients") boolean requireIngredients,
             @Param("requiredInciNames") Collection<String> requiredInciNames,
             @Param("requiredCount") long requiredCount,
+            @Param("hasMinPrice") boolean hasMinPrice,
+            @Param("minPrice") BigDecimal minPrice,
+            @Param("hasMaxPrice") boolean hasMaxPrice,
+            @Param("maxPrice") BigDecimal maxPrice,
             @Param("cursorProductId") String cursorProductId,
             Pageable pageable
     );
@@ -187,6 +196,8 @@ public interface ProductCatalogJpaRepository
                 where required.product_id = catalog.id
                   and lower(trim(coalesce(required.inci_name, required.raw_name))) in (:requiredInciNames)
               ) = :requiredCount)
+              and (:hasMinPrice = false or catalog.price >= cast(:minPrice as numeric))
+              and (:hasMaxPrice = false or catalog.price <= cast(:maxPrice as numeric))
               and (
                 :cursorProductId = ''
                 or coalesce(catalog.price, cast(:nullPriceKey as numeric)) > cast(:cursorSortKey as numeric)
@@ -207,6 +218,10 @@ public interface ProductCatalogJpaRepository
             @Param("requireIngredients") boolean requireIngredients,
             @Param("requiredInciNames") Collection<String> requiredInciNames,
             @Param("requiredCount") long requiredCount,
+            @Param("hasMinPrice") boolean hasMinPrice,
+            @Param("minPrice") BigDecimal minPrice,
+            @Param("hasMaxPrice") boolean hasMaxPrice,
+            @Param("maxPrice") BigDecimal maxPrice,
             @Param("cursorSortKey") BigDecimal cursorSortKey,
             @Param("cursorProductId") String cursorProductId,
             @Param("nullPriceKey") BigDecimal nullPriceKey,
@@ -237,6 +252,8 @@ public interface ProductCatalogJpaRepository
                 where required.product_id = catalog.id
                   and lower(trim(coalesce(required.inci_name, required.raw_name))) in (:requiredInciNames)
               ) = :requiredCount)
+              and (:hasMinPrice = false or catalog.price >= cast(:minPrice as numeric))
+              and (:hasMaxPrice = false or catalog.price <= cast(:maxPrice as numeric))
               and (
                 :cursorProductId = ''
                 or coalesce(catalog.price, cast(:nullPriceKey as numeric)) < cast(:cursorSortKey as numeric)
@@ -257,6 +274,10 @@ public interface ProductCatalogJpaRepository
             @Param("requireIngredients") boolean requireIngredients,
             @Param("requiredInciNames") Collection<String> requiredInciNames,
             @Param("requiredCount") long requiredCount,
+            @Param("hasMinPrice") boolean hasMinPrice,
+            @Param("minPrice") BigDecimal minPrice,
+            @Param("hasMaxPrice") boolean hasMaxPrice,
+            @Param("maxPrice") BigDecimal maxPrice,
             @Param("cursorSortKey") BigDecimal cursorSortKey,
             @Param("cursorProductId") String cursorProductId,
             @Param("nullPriceKey") BigDecimal nullPriceKey,

@@ -6,6 +6,7 @@ import com.seoulection.product.adapter.in.web.dto.ProductDetailResponse;
 import lombok.RequiredArgsConstructor;
 import com.seoulection.product.application.service.AvoidIngredientService;
 import com.seoulection.product.domain.vo.ProductIngredientFilter;
+import com.seoulection.product.domain.vo.ProductPriceRange;
 import com.seoulection.product.adapter.in.web.dto.AvoidIngredientGroupsResponse;
 import com.seoulection.product.adapter.in.web.dto.AvoidIngredientSuggestionsResponse;
 import org.springframework.util.MultiValueMap;
@@ -15,6 +16,8 @@ import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
+import java.math.BigDecimal;
+
 
 @RestController
 @RequestMapping("/api/v1/products")
@@ -23,18 +26,27 @@ public class ProductController {
     private final ProductService productService;
     private final AvoidIngredientService avoidIngredientService;
 
+    /**
+     * <p>{@code minPrice}·{@code maxPrice}: 가격 범위(달러, 양 끝 포함, 한쪽만 줘도 됨). 정렬과 따로 조합된다.
+     * 음수이거나 {@code minPrice > maxPrice}면 {@code INVALID_PRODUCT_QUERY}(400). 범위를 걸면 가격 없는 상품은 빠진다.
+     */
     @GetMapping
     public ProductCatalogSliceResponse getProducts(
             @RequestParam(required = false) String name,
             @RequestParam(required = false) String brand,
             @RequestParam(required = false) String category,
+            @RequestParam(required = false) BigDecimal minPrice,
+            @RequestParam(required = false) BigDecimal maxPrice,
             @RequestParam(required = false) String sort,
             @RequestParam(required = false) String cursor,
             @RequestParam(required = false) Integer size,
             @RequestParam MultiValueMap<String, String> parameters
     ) {
         return ProductCatalogSliceResponse.from(
-                productService.getProducts(name, brand, category, sort, cursor, size, ingredientFilter(parameters))
+                productService.getProducts(
+                        name, brand, category, sort, cursor, size,
+                        ingredientFilter(parameters), new ProductPriceRange(minPrice, maxPrice)
+                )
         );
     }
 

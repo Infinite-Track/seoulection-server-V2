@@ -7,6 +7,8 @@ import com.seoulection.product.application.port.out.ProductCatalogRepository;
 import com.seoulection.product.domain.vo.ProductCatalogCursor;
 import com.seoulection.product.domain.vo.ProductCatalogSearchCondition;
 import com.seoulection.product.domain.vo.ProductCatalogSort;
+import com.seoulection.product.domain.vo.ProductIngredientFilter;
+import com.seoulection.product.domain.vo.ProductPriceRange;
 import com.seoulection.product.domain.vo.ProductId;
 import com.seoulection.product.domain.vo.ProductUrl;
 import jakarta.persistence.EntityManager;
@@ -132,6 +134,75 @@ class JpaProductCatalogRepositoryTest {
 
         assertThat(sorted).extracting(item -> item.id())
                 .containsExactly("product-4", "product-1", "product-2", "product-3");
+    }
+
+    @Test
+    @DisplayName("가격 범위는 양 끝을 포함하고, 범위를 걸면 가격이 없는 상품은 빠진다 — 세 정렬 모두 같은 구성")
+    void search_priceRangeInclusiveAcrossSorts() {
+        saveCatalog("product-1", "low edge", "Brand", "Serum", "10.00");
+        saveCatalog("product-2", "inside", "Brand", "Serum", "19.99");
+        saveCatalog("product-3", "high edge", "Brand", "Serum", "30.00");
+        saveCatalog("product-4", "too cheap", "Brand", "Serum", "9.99");
+        saveCatalog("product-5", "too pricey", "Brand", "Serum", "30.01");
+        saveCatalog("product-6", "unpriced", "Brand", "Serum", null);
+        ProductCatalogSearchCondition condition = new ProductCatalogSearchCondition(
+                "", "", "", ProductIngredientFilter.NONE,
+                new ProductPriceRange(new BigDecimal("10"), new BigDecimal("30"))
+        );
+
+        assertThat(productCatalogRepository.search(condition, ProductCatalogSort.DEFAULT, null, 20))
+                .extracting(item -> item.id())
+                .containsExactly("product-1", "product-2", "product-3");
+        assertThat(productCatalogRepository.search(condition, ProductCatalogSort.PRICE_ASC, null, 20))
+                .extracting(item -> item.id())
+                .containsExactly("product-1", "product-2", "product-3");
+        assertThat(productCatalogRepository.search(condition, ProductCatalogSort.PRICE_DESC, null, 20))
+                .extracting(item -> item.id())
+                .containsExactly("product-3", "product-2", "product-1");
+    }
+
+    @Test
+    @DisplayName("가격 범위는 한쪽만 줘도 된다")
+    void search_priceRangeOneSided() {
+        saveCatalog("product-1", "cheap", "Brand", "Serum", "4.80");
+        saveCatalog("product-2", "mid", "Brand", "Serum", "19.99");
+        saveCatalog("product-3", "unpriced", "Brand", "Serum", null);
+
+        assertThat(productCatalogRepository.search(
+                new ProductCatalogSearchCondition("", "", "", ProductIngredientFilter.NONE,
+                        new ProductPriceRange(new BigDecimal("5"), null)),
+                ProductCatalogSort.DEFAULT, null, 20
+        )).extracting(item -> item.id()).containsExactly("product-2");
+        assertThat(productCatalogRepository.search(
+                new ProductCatalogSearchCondition("", "", "", ProductIngredientFilter.NONE,
+                        new ProductPriceRange(null, new BigDecimal("5"))),
+                ProductCatalogSort.PRICE_ASC, null, 20
+        )).extracting(item -> item.id()).containsExactly("product-1");
+    }
+
+    @Test
+    @DisplayName("가격 범위를 건 채 가격 정렬 커서로 이어 읽어도 범위 밖 상품이 섞이지 않는다")
+    void search_priceRangeWithCursor() {
+        saveCatalog("product-1", "a", "Brand", "Serum", "12.00");
+        saveCatalog("product-2", "b", "Brand", "Serum", "15.00");
+        saveCatalog("product-3", "c", "Brand", "Serum", "18.00");
+        saveCatalog("product-4", "d", "Brand", "Serum", "40.00");
+        ProductCatalogSearchCondition condition = new ProductCatalogSearchCondition(
+                "", "", "", ProductIngredientFilter.NONE,
+                new ProductPriceRange(new BigDecimal("10"), new BigDecimal("20"))
+        );
+
+        List<ProductCatalogSummary> first = productCatalogRepository.search(condition, ProductCatalogSort.PRICE_ASC, null, 2);
+        ProductCatalogSummary last = first.get(first.size() - 1);
+        List<ProductCatalogSummary> next = productCatalogRepository.search(
+                condition,
+                ProductCatalogSort.PRICE_ASC,
+                new ProductCatalogCursor(last.id(), ProductCatalogSort.PRICE_ASC.sortKeyOf(last.price())),
+                10
+        );
+
+        assertThat(first).extracting(item -> item.id()).containsExactly("product-1", "product-2");
+        assertThat(next).extracting(item -> item.id()).containsExactly("product-3");
     }
 
     @Test

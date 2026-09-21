@@ -8,6 +8,7 @@ import com.seoulection.product.domain.vo.ProductCatalogSearchCondition;
 import com.seoulection.product.domain.vo.ProductCatalogSort;
 import com.seoulection.product.domain.vo.ProductIngredientFilter;
 import com.seoulection.product.domain.vo.ProductId;
+import com.seoulection.product.domain.vo.ProductPriceRange;
 import lombok.RequiredArgsConstructor;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.stereotype.Repository;
@@ -78,6 +79,11 @@ public class ProductCatalogRepositoryImpl implements ProductCatalogRepository {
                 filter.excludesIngredients() ? filter.excludedInciNames() : List.of("");
         Collection<String> requiredInciNames =
                 filter.requiresIngredients() ? filter.requiredInciNames() : List.of("");
+        // 가격 조건이 없어도 바인딩할 값은 있어야 한다(null 숫자는 네이티브 쿼리에서 타입을 못 정한다).
+        // 플래그가 false 면 쿼리가 먼저 통과시키므로 이 자리 채움 값은 쓰이지 않는다.
+        ProductPriceRange price = condition.priceRange();
+        BigDecimal minPrice = price.hasMin() ? price.minPrice() : BigDecimal.ZERO;
+        BigDecimal maxPrice = price.hasMax() ? price.maxPrice() : BigDecimal.ZERO;
         return toSummaries(switch (sort) {
             case DEFAULT -> productCatalogJpaRepository.search(
                     condition.name(),
@@ -88,6 +94,10 @@ public class ProductCatalogRepositoryImpl implements ProductCatalogRepository {
                     filter.requiresIngredients(),
                     requiredInciNames,
                     filter.requiredInciNames().size(),
+                    price.hasMin(),
+                    minPrice,
+                    price.hasMax(),
+                    maxPrice,
                     cursorProductId,
                     PageRequest.of(0, limit)
             );
@@ -100,6 +110,10 @@ public class ProductCatalogRepositoryImpl implements ProductCatalogRepository {
                     filter.requiresIngredients(),
                     requiredInciNames,
                     filter.requiredInciNames().size(),
+                    price.hasMin(),
+                    minPrice,
+                    price.hasMax(),
+                    maxPrice,
                     cursorSortKey,
                     cursorProductId,
                     ProductCatalogSort.NULL_PRICE_LAST_ASC,
@@ -114,6 +128,10 @@ public class ProductCatalogRepositoryImpl implements ProductCatalogRepository {
                     filter.requiresIngredients(),
                     requiredInciNames,
                     filter.requiredInciNames().size(),
+                    price.hasMin(),
+                    minPrice,
+                    price.hasMax(),
+                    maxPrice,
                     cursorSortKey,
                     cursorProductId,
                     ProductCatalogSort.NULL_PRICE_LAST_DESC,
