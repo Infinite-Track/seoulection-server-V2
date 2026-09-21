@@ -92,3 +92,6 @@ specs/
 # 개인 작업 공간 — 저장소에 올리지 않는다(.dockerignore 도 같이 제외한다).
 _workspace/
 _workspace_prev/
+
+# 로컬 상품 시드 덤프 — scripts/export-product-dump.sh 가 만든다. 운영 데이터가 섞일 수 있어 커밋하지 않는다.
+local-db-init/*.sql

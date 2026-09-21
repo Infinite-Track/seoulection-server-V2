@@ -20,8 +20,13 @@ public record ProductDetailResult(
         List<ProductReviewResult> productReviews,
         List<YoutuberReviewResult> youtuberReviews,
         ProductReviewSummaryResult reviewSummary,
-        ProductDetailAnalysisResult analysis
+        ProductDetailAnalysisResult analysis,
+        List<ReviewKeywordResult> reviewKeywords
 ) {
+    public ProductDetailResult {
+        reviewKeywords = reviewKeywords == null ? List.of() : List.copyOf(reviewKeywords);
+    }
+
     /** Backward-compatible constructor for callers that only have catalog data. */
     public ProductDetailResult(
             String productId, String productName, String brand, String category,
@@ -31,7 +36,7 @@ public record ProductDetailResult(
         this(productId, productName, brand, category, thumbnailUrl, mentionCount, adRatio, price,
                 content, purchaseLinks == null ? List.of() : List.copyOf(purchaseLinks),
                 thumbnailUrl == null ? List.of() : List.of(thumbnailUrl),
-                List.of(), List.of(), new ProductReviewSummaryResult(0, 0, 0, 0, 0), null);
+                List.of(), List.of(), new ProductReviewSummaryResult(0, 0, 0, 0, 0), null, List.of());
     }
 
     public static ProductDetailResult from(ProductCatalog product) {
@@ -47,7 +52,7 @@ public record ProductDetailResult(
                 product.content(),
                 product.productUrls().stream().map(PurchaseLinkResult::from).toList(),
                 product.thumbnailUrl() == null ? List.of() : List.of(product.thumbnailUrl()),
-                List.of(), List.of(), new ProductReviewSummaryResult(0, 0, 0, 0, 0), null
+                List.of(), List.of(), new ProductReviewSummaryResult(0, 0, 0, 0, 0), null, List.of()
         );
     }
 }

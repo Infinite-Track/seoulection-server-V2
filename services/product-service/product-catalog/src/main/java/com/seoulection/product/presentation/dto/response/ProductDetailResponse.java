@@ -6,6 +6,7 @@ import com.seoulection.product.application.dto.ProductReviewResult;
 import com.seoulection.product.application.dto.YoutuberReviewResult;
 import com.seoulection.product.application.dto.ProductDetailAnalysisResult;
 import com.seoulection.product.application.dto.ProductReviewSummaryResult;
+import com.seoulection.product.application.dto.ReviewKeywordResult;
 import com.seoulection.product.application.dto.PurchaseLinkResult;
 
 import java.math.BigDecimal;
@@ -33,7 +34,8 @@ public record ProductDetailResponse(
         @JsonProperty("product_reviews") List<ProductReviewResult> productReviews,
         @JsonProperty("youtuber_reviews") List<YoutuberReviewResult> youtuberReviews,
         @JsonProperty("review_summary") ProductReviewSummaryResult reviewSummary,
-        ProductDetailAnalysisResult analysis
+        ProductDetailAnalysisResult analysis,
+        @JsonProperty("review_keywords") List<ReviewKeywordResult> reviewKeywords
 ) {
     public static ProductDetailResponse from(ProductDetailResult product) {
         var links = product.purchaseLinks();
@@ -55,7 +57,8 @@ public record ProductDetailResponse(
                 product.productReviews(),
                 product.youtuberReviews(),
                 product.reviewSummary(),
-                product.analysis()
+                product.analysis(),
+                product.reviewKeywords()
         );
     }
 }
