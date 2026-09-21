@@ -87,6 +87,8 @@ services:
       APP_AUTH_MODE: header
       JWT_SECRET: "${JWT_SECRET:?JWT_SECRET 환경변수를 설정하세요}"
       SERVICE_API_KEY: "${SERVICE_API_KEY:?루트 .env에 SERVICE_API_KEY를 설정하세요}"
+      # 홈의 "추천됨" 표시. 추천 서버가 없어도 홈은 뜬다(fail-open) — 그래서 depends_on 에 넣지 않는다.
+      RECOMMENDATION_BASE_URL: http://recommendation-app:8000
       SERVER_PORT: 8080
       MANAGEMENT_PORT: 9091
     ports:

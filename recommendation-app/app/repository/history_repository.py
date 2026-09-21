@@ -34,6 +34,29 @@ class HistoryRepository:
                 result["recommendation_item_id"] = cursor.fetchone()[0]
         return results
 
+    def first_pick_product_ids(self, user_id, product_ids):
+        """주어진 상품 중 이 사용자가 **가장 최근 피부 리포트에서 처음 받은 추천**에 들어 있던 것(V1 #66).
+
+        "처음"인 이유: 같은 리포트로 다시 추천받으면 이미 본 상품을 제외하고 새 상품을 준다(exclusion). 홈에서
+        "추천됨"으로 표시할 것은 그 리포트의 첫 결과 — 가장 잘 맞는다고 판단된 상품들이다.
+        """
+        ids = [p for p in dict.fromkeys(product_ids) if p]
+        if not ids:
+            return []
+        with self.connection.cursor() as db:
+            db.execute("""
+                SELECT DISTINCT i.product_id
+                FROM recommendation_item i
+                WHERE i.user_id = %s
+                  AND i.product_id = ANY(%s)
+                  AND i.skin_report_id = (
+                      SELECT max(latest.skin_report_id) FROM recommendation_item latest WHERE latest.user_id = %s)
+                  AND i.recommended_at = (
+                      SELECT min(f.recommended_at) FROM recommendation_item f
+                      WHERE f.user_id = %s AND f.skin_report_id = i.skin_report_id)
+                """, (user_id, ids, user_id, user_id))
+            return sorted(row[0] for row in db.fetchall())
+
     def page(self, user_id, cursor, size):
         point = decode_cursor(cursor)
         with self.connection.cursor(row_factory=dict_row) as db:
