@@ -19,6 +19,7 @@ import com.seoulection.product.domain.vo.ProductCatalogCursor;
 import com.seoulection.product.domain.vo.ProductCatalogSearchCondition;
 import com.seoulection.product.domain.vo.ProductCatalogSort;
 import com.seoulection.product.domain.vo.ProductIngredientFilter;
+import com.seoulection.product.domain.vo.ProductPriceRange;
 import com.seoulection.product.domain.vo.ProductId;
 import com.seoulection.product.application.port.out.ProductReviewRepository;
 import lombok.RequiredArgsConstructor;
@@ -48,7 +49,10 @@ public class ProductService {
             String encodedCursor,
             Integer requestedSize
     ) {
-        return getProducts(name, brand, category, sort, encodedCursor, requestedSize, ProductIngredientFilter.NONE);
+        return getProducts(
+                name, brand, category, sort, encodedCursor, requestedSize,
+                ProductIngredientFilter.NONE, ProductPriceRange.NONE
+        );
     }
 
     /** {@code ingredientFilter} — 기피 성분(하나라도 들면 제외)·포함 성분(전부 들어야 포함). 쿼리 안에서 걸린다. */
@@ -59,7 +63,8 @@ public class ProductService {
             String sort,
             String encodedCursor,
             Integer requestedSize,
-            ProductIngredientFilter ingredientFilter
+            ProductIngredientFilter ingredientFilter,
+            ProductPriceRange priceRange
     ) {
         int size = requestedSize == null ? DEFAULT_PAGE_SIZE : requestedSize;
         if (size < 1 || size > MAX_PAGE_SIZE) {
@@ -76,7 +81,8 @@ public class ProductService {
                         normalize(name),
                         normalize(brand),
                         normalize(category),
-                        ingredientFilter
+                        ingredientFilter,
+                        priceRange
                 ),
                 sortBy,
                 cursor,
