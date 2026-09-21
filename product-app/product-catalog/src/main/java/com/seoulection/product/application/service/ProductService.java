@@ -1,6 +1,5 @@
 package com.seoulection.product.application.service;
 
-import com.seoulection.product.application.ProductCatalogCursorCodec;
 import com.seoulection.product.application.dto.ProductCatalogItemResult;
 import com.seoulection.product.application.dto.ProductCatalogSliceResult;
 import com.seoulection.product.application.dto.ProductDetailResult;
@@ -14,16 +13,16 @@ import com.seoulection.product.domain.entity.ProductCatalog;
 import com.seoulection.product.domain.entity.ProductAnalysis;
 import com.seoulection.product.domain.entity.ProductCatalogSummary;
 import com.seoulection.product.domain.exception.ProductException;
-import com.seoulection.product.domain.repository.ProductCatalogRepository;
-import com.seoulection.product.domain.repository.ProductAnalysisRepository;
+import com.seoulection.product.application.port.out.ProductCatalogRepository;
+import com.seoulection.product.application.port.out.ProductAnalysisRepository;
 import com.seoulection.product.domain.vo.ProductCatalogCursor;
 import com.seoulection.product.domain.vo.ProductCatalogSearchCondition;
 import com.seoulection.product.domain.vo.ProductCatalogSort;
 import com.seoulection.product.domain.vo.ProductIngredientFilter;
 import com.seoulection.product.domain.vo.ProductId;
-import com.seoulection.product.infrastructure.persistence.jpa.ProductReviewJpaRepository;
-import com.seoulection.product.infrastructure.persistence.jpa.ReviewKeywordJpaRepository;
-import com.seoulection.product.infrastructure.persistence.jpa.YoutuberReviewJpaRepository;
+import com.seoulection.product.adapter.out.persistence.jpa.ProductReviewJpaRepository;
+import com.seoulection.product.adapter.out.persistence.jpa.ReviewKeywordJpaRepository;
+import com.seoulection.product.adapter.out.persistence.jpa.YoutuberReviewJpaRepository;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 

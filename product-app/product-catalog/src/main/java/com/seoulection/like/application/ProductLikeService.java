@@ -14,7 +14,7 @@ import com.seoulection.productevent.domain.ProductEventType;
 import com.seoulection.productevent.domain.ProductEventSource;
 import com.seoulection.product.domain.entity.ProductCatalogSummary;
 import com.seoulection.product.domain.exception.ProductException;
-import com.seoulection.product.domain.repository.ProductCatalogRepository;
+import com.seoulection.product.application.port.out.ProductCatalogRepository;
 import com.seoulection.product.domain.vo.ProductId;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;

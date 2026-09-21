@@ -8,7 +8,7 @@ import com.seoulection.like.domain.vo.UserId;
 import com.seoulection.product.domain.entity.ProductCatalog;
 import com.seoulection.product.domain.entity.ProductCatalogSummary;
 import com.seoulection.product.domain.exception.ProductException;
-import com.seoulection.product.domain.repository.ProductCatalogRepository;
+import com.seoulection.product.application.port.out.ProductCatalogRepository;
 import com.seoulection.product.domain.vo.ProductId;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;

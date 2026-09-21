@@ -6,7 +6,7 @@ import com.seoulection.product.application.port.out.FirstPickProductReader;
 import com.seoulection.product.application.dto.HomeSectionResult;
 import com.seoulection.product.application.dto.ProductCatalogItemResult;
 import com.seoulection.product.domain.entity.ProductCatalogSummary;
-import com.seoulection.product.domain.repository.ProductCatalogRepository;
+import com.seoulection.product.application.port.out.ProductCatalogRepository;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Propagation;

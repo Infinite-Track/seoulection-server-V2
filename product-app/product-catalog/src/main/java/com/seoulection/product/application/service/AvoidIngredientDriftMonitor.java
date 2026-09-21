@@ -1,6 +1,6 @@
 package com.seoulection.product.application.service;
 
-import com.seoulection.product.domain.repository.AvoidIngredientRepository;
+import com.seoulection.product.application.port.out.AvoidIngredientRepository;
 import com.seoulection.product.domain.vo.AvoidIngredientGroup;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;

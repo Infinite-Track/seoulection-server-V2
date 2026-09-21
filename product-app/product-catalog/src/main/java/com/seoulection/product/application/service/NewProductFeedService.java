@@ -2,7 +2,7 @@ package com.seoulection.product.application.service;
 
 import com.seoulection.product.application.dto.NewProductFeedResult;
 import com.seoulection.product.domain.exception.ProductException;
-import com.seoulection.product.domain.repository.NewProductFeedRepository;
+import com.seoulection.product.application.port.out.NewProductFeedRepository;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
