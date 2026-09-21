@@ -3,9 +3,9 @@ services:
     image: postgres:17
     container_name: seoulection-v2-local-pg
     environment:
-      # ⚠️ POSTGRES_DB 를 두지 않는다 — 기본 DB "postgres" 만 생긴다. 서비스 DB(<주인>-db)는 00-00 스크립트가 만든다.
+      # ⚠️ POSTGRES_DB 를 두지 않는다 — 기본 DB "postgres" 만 생긴다. 서비스 DB(<주인>-db)는 create-service-databases.sh가 만든다.
       #    2026-09-14 이전에는 POSTGRES_DB=seoulection 하나를 api-server·identity·admin 이 나눠 썼다
-      #    → Flyway 이력이 겹쳐 identity 가 기동하지 못해 주인별로 쪼갰다(00-00 스크립트 주석 참조).
+      #    → Flyway 이력이 겹쳐 identity 가 기동하지 못해 주인별로 쪼갰다(create-service-databases.sh 주석 참조).
       POSTGRES_USER: postgres
       POSTGRES_HOST_AUTH_METHOD: trust
     ports:
@@ -16,24 +16,25 @@ services:
       #    새로 가입한 1번 사용자가 옛 1번의 리포트·좋아요를 물려받는다. 이름을 올려 모두 새 볼륨에서 시작하게 했다.
       #    옛 볼륨(…_local-pgdata-v2)은 지워지지 않는다 — 필요 없으면 docker volume rm 으로 직접 정리.
       - local-pgdata-v3:/var/lib/postgresql/data
-      # 초기화는 DB 생성(00-00) 하나뿐이다(빈 볼륨에서 한 번만 돈다 — #16c). 테이블은 전부 각 서비스의 Flyway 가 만든다.
+      # 초기화는 DB 생성(create-service-databases.sh) 하나뿐이다(빈 볼륨에서 한 번만 돈다 — #16c). 테이블은 전부 각 서비스의 Flyway 가 만든다.
       # DB 만 만든다. 상품 데이터는 product-db-seed 가 덤프로 넣는다(local-db-init/).
-      - ./postgres-init/00-00-create-service-databases.sh:/docker-entrypoint-initdb.d/00-00-create-service-databases.sh:ro
+      - ./local-db-init/create-service-databases.sh:/docker-entrypoint-initdb.d/00-create-service-databases.sh:ro
     healthcheck:
       # 로컬 개발용 준비 검사: 기존 볼륨에도 누락된 DB를 생성한 뒤 healthy로 표시한다.
       # 이미 존재하는 DB는 조회만 하므로 반복 실행해도 데이터를 변경하지 않는다.
       test:
         - CMD-SHELL
-        - pg_isready -h 127.0.0.1 -U postgres -d postgres && PGHOST=127.0.0.1 sh /docker-entrypoint-initdb.d/00-00-create-service-databases.sh
+        - pg_isready -h 127.0.0.1 -U postgres -d postgres && PGHOST=127.0.0.1 sh /docker-entrypoint-initdb.d/00-create-service-databases.sh
       interval: 5s
       timeout: 20s
       retries: 10
       start_period: 10s
 
-  skin-service:
+  skin-app:
     build:
       context: .
-      dockerfile: services/skin-service/Dockerfile
+      dockerfile: skin-app/Dockerfile
+    container_name: seoulection-v2-local-skin-app
     environment:
       SPRING_DATASOURCE_URL: ${SKIN_DATASOURCE_URL:-jdbc:postgresql://postgres:5432/skin-db}
       SPRING_DATASOURCE_USERNAME: ${SKIN_DB_USERNAME:-postgres}
@@ -47,7 +48,7 @@ services:
       # header 모드에서는 읽는 곳이 없다. token 모드로 되돌릴 때를 위해 남겨 둔다.
       JWT_SECRET: "${JWT_SECRET:?JWT_SECRET 환경변수를 설정하세요}"
       SERVICE_API_KEY: "${SERVICE_API_KEY:?루트 .env에 SERVICE_API_KEY를 설정하세요}"
-      IDENTITY_BASE_URL: http://identity-service:8083
+      IDENTITY_BASE_URL: http://identity-app:8083
       SKIN_ANALYZER: ${SKIN_ANALYZER:-mock}
       AILABTOOLS_API_KEY: ${AILABTOOLS_API_KEY:-}
       SERVER_PORT: 8080
@@ -56,7 +57,7 @@ services:
       # 🔴 127.0.0.1 에만 연다 — header 모드라 이 문으로 들어오면 게이트웨이의 헤더 제거를 우회한다.
       #    0.0.0.0(기본)이면 같은 Wi-Fi 의 누구나 X-Seoulection-User-Id 를 붙여 아무 계정으로 가장할 수 있다.
       #    내 PC 에서의 직접 호출(curl·Postman 디버깅)만 남긴다. 게이트웨이는 이 포트가 아니라
-      #    컨테이너 네트워크(skin-service:8080)로 부르므로 영향이 없다.
+      #    컨테이너 네트워크(skin-app:8080)로 부르므로 영향이 없다.
       #    ⚠️ 운영 compose 에 올릴 때는 ports 자체를 두지 말 것 — 외부 진입은 Caddy → gateway 하나뿐이어야 한다.
       - "127.0.0.1:${SKIN_HTTP_PORT:-8186}:8080"
     depends_on:
@@ -66,30 +67,30 @@ services:
         condition: service_healthy
       redis:
         condition: service_healthy
-      identity-service:
+      identity-app:
         condition: service_started
 
-  product-service:
+  product-app:
     build:
       context: .
-      dockerfile: services/product-service/Dockerfile
+      dockerfile: product-app/Dockerfile
       args:
         MODULE: product-catalog
-    container_name: seoulection-v2-local-product-service
+    container_name: seoulection-v2-local-product-app
     environment:
       SPRING_DATASOURCE_URL: ${PRODUCT_DATASOURCE_URL:-jdbc:postgresql://postgres:5432/product-db}
       SPRING_DATASOURCE_USERNAME: ${PRODUCT_DB_USERNAME:-postgres}
       SPRING_DATASOURCE_PASSWORD: ${PRODUCT_DB_PASSWORD:-}
       REDIS_HOST: redis
       REDIS_PORT: 6379
-      # header 모드 — skin-service 와 같은 이유·같은 조건(위 주석 참조).
+      # header 모드 — skin-app 와 같은 이유·같은 조건(위 주석 참조).
       APP_AUTH_MODE: header
       JWT_SECRET: "${JWT_SECRET:?JWT_SECRET 환경변수를 설정하세요}"
       SERVICE_API_KEY: "${SERVICE_API_KEY:?루트 .env에 SERVICE_API_KEY를 설정하세요}"
       SERVER_PORT: 8080
       MANAGEMENT_PORT: 9091
     ports:
-      # 🔴 127.0.0.1 에만 연다 — header 모드 우회 경로를 내 PC 로 한정한다(skin-service 주석 참조).
+      # 🔴 127.0.0.1 에만 연다 — header 모드 우회 경로를 내 PC 로 한정한다(skin-app 주석 참조).
       #    ⚠️ 호스트에서 bootRun 한 notification 의 기본 PRODUCT_BASE_URL(localhost:8185)은 그대로 닿는다.
       - "127.0.0.1:${PRODUCT_HTTP_PORT:-8185}:8080"
     # admin-server 가 이걸 기다린다 — 어드민은 기동하자마자 product-db 의 ingredient 에 시드를 넣는데,
@@ -108,15 +109,13 @@ services:
       redis:
         condition: service_healthy
 
-  # Flyway가 product-db 스키마를 만든 뒤, 비어 있는 로컬 DB에만 기준 상품 CSV를 넣는다.
-  # 반복해서 compose up을 해도 기존 좋아요·행동 이벤트와 상품 데이터는 지우지 않는다.
   # 제품 어드민(쓰기 쪽) — /internal/admin/v1/** 만 연다. 사용자 트래픽도 게이트웨이도 여기로 오지 않는다.
-  # 🔴 product-db 의 스키마 주인은 product-service(catalog)다. 여기는 Flyway 를 돌리지 않으므로
+  # 🔴 product-db 의 스키마 주인은 product-app(catalog)다. 여기는 Flyway 를 돌리지 않으므로
   #    catalog 가 마이그레이션을 끝낸 뒤(healthy)에 떠야 한다 — 먼저 뜨면 없는 컬럼에 쓰다 SQL 오류가 난다.
   product-admin:
     build:
       context: .
-      dockerfile: services/product-service/Dockerfile
+      dockerfile: product-app/Dockerfile
       args:
         MODULE: product-admin
     container_name: seoulection-v2-local-product-admin
@@ -132,7 +131,8 @@ services:
       JAVA_TOOL_OPTIONS: "-Xmx256m"
     ports:
       # ⚠️ 8081 은 쓰지 말 것 — Expo(Metro 번들러)의 기본 포트라 앱 개발과 동시에 띄우면 충돌한다.
-      - "127.0.0.1:${PRODUCT_ADMIN_HTTP_PORT:-8186}:8080"
+      #    8186 은 skin-app, 8187 은 notification-app 이다.
+      - "127.0.0.1:${PRODUCT_ADMIN_HTTP_PORT:-8188}:8080"
     healthcheck:
       test: ["CMD", "bash", "-c", 'exec 3<>/dev/tcp/127.0.0.1/9091 && printf "GET /actuator/health/liveness HTTP/1.0\r\nHost: 127.0.0.1\r\n\r\n" >&3 && read -r line <&3 && [[ $$line =~ ^HTTP/[0-9.]+\ 2[0-9][0-9] ]]']
       interval: 5s
@@ -140,13 +140,13 @@ services:
       retries: 24
       start_period: 20s
     depends_on:
-      product-service:
+      product-app:
         condition: service_healthy
       mongo:
         condition: service_healthy
 
   # 로컬 상품 시드 — 한 번 돌고 끝난다. V1 과 같은 방식: 저장소에 데이터를 두지 않고 덤프를 적재한다.
-  #   덤프 만들기: ./scripts/export-product-dump.sh  → local-db-init/product-dump.sql (gitignore)
+  #   덤프 만들기: ./local-db-init/product-seed.sh export  → local-db-init/product-dump.sql (gitignore)
   #   덤프가 없으면 건너뛴다(exit 0) — 빈 product-db 로도 서비스는 뜬다.
   product-db-seed:
     image: postgres:17
@@ -158,11 +158,11 @@ services:
       PRODUCT_DUMP_FILE: /import/product-dump.sql
     volumes:
       - ./local-db-init:/import:ro
-    entrypoint: ["/bin/bash", "/import/seed-product-db.sh"]
+    entrypoint: ["/bin/bash", "/import/product-seed.sh", "load"]
     restart: "no"
     depends_on:
       # 🔴 healthy 까지 기다린다 — Flyway 가 끝나기 전에 넣으면 없는 테이블에 COPY 하다 실패한다.
-      product-service:
+      product-app:
         condition: service_healthy
 
   mongo:
@@ -173,7 +173,6 @@ services:
     volumes:
       # v3 — Postgres 볼륨과 같은 이유로 함께 올렸다(사용자·리포트 번호가 새로 시작하는데 옛 번호로 저장된 문서가 남지 않게).
       - local-mongodata-v3:/data/db
-      - ./mongo-init:/docker-entrypoint-initdb.d:ro
     healthcheck:
       test: ["CMD", "mongosh", "--quiet", "--eval", "db.adminCommand('ping').ok"]
       interval: 5s
@@ -203,16 +202,16 @@ services:
     environment:
       MONGODB_URI: mongodb://mongo:27017/seoulection
       # 어드민은 기존 데이터를 고치는 백오피스다 → **데이터 주인의 DB 에 소비자로** 붙는다(ddl-auto=none — #16c).
-      # 상품·성분 카탈로그의 주인은 product-service(product-db, Flyway)다. 스키마는 그쪽이 만들고 어드민은 행만 고친다.
-      # 🔴 어드민 전용 DB 를 따로 주지 말 것 — 사본을 고치게 되어 product-service 는 그 수정을 영영 못 본다(2026-09-14).
+      # 상품·성분 카탈로그의 주인은 product-app(product-db, Flyway)다. 스키마는 그쪽이 만들고 어드민은 행만 고친다.
+      # 🔴 어드민 전용 DB 를 따로 주지 말 것 — 사본을 고치게 되어 product-app 는 그 수정을 영영 못 본다(2026-09-14).
       # (youtubers·videos·products 문서는 Mongo 다.)
       # 🔴 **설문 관리 화면이 깨져 있다(2026-09-14, api-server 제거).** 어드민은 ddl-auto=none 이라
       #    survey_question/survey_option 을 만들지 않는데, 그걸 옛 공용 DB 에 만들던 api-server 가 빠졌다.
-      #    설문의 주인은 이제 skin-service(skin-db, V1~V10)다 → 어드민이 skin-db 를 읽어야 하지만,
+      #    설문의 주인은 이제 skin-app(skin-db, V1~V10)다 → 어드민이 skin-db 를 읽어야 하지만,
       #    어드민 매핑이 skin 의 현재 스키마와 맞는지 형제 저장소(seoulection-admin)에서 먼저 확인할 것(#16c).
       SPRING_DATASOURCE_URL: jdbc:postgresql://postgres:5432/product-db
       # 성분·판매 링크 등 내부 어드민 API(/internal/admin/v1/**)는 product-admin 이 연다(2026-09-18 분리).
-      # 🔴 기본값(http://product-service:8080)으로 두면 전부 401 이 난다 — catalog 는 그 경로를 열지 않는다.
+      # 🔴 기본값(http://product-app:8080)으로 두면 전부 401 이 난다 — catalog 는 그 경로를 열지 않는다.
       ADMIN_PRODUCT_SERVICE_BASE_URL: http://product-admin:8080
       SPRING_DATASOURCE_USERNAME: postgres
       SPRING_DATASOURCE_PASSWORD: ""
@@ -227,8 +226,8 @@ services:
         condition: service_healthy
       postgres:
         condition: service_healthy
-      # product-db 의 테이블을 product-service 의 Flyway 가 만든 뒤에 떠야 한다(위 healthcheck 주석 참조).
-      product-service:
+      # product-db 의 테이블을 product-app 의 Flyway 가 만든 뒤에 떠야 한다(위 healthcheck 주석 참조).
+      product-app:
         condition: service_healthy
       product-admin:
         condition: service_healthy
@@ -239,11 +238,11 @@ services:
         condition: service_completed_successfully
 
 
-  recommendation-server:
+  recommendation-app:
     build:
-      context: ./services/recommendation-service
+      context: ./recommendation-app
       dockerfile: Dockerfile
-    container_name: seoulection-v2-local-recommendation-server
+    container_name: seoulection-v2-local-recommendation-app
     command: ["sh", "-c", "python -m app.migrate && exec uvicorn app.main:app --host 0.0.0.0 --port 8000"]
     environment:
       DATABASE_URL: postgresql://postgres@postgres:5432/recommendation-db
@@ -252,8 +251,8 @@ services:
       ENABLE_LEGACY_ENGINE_API: "false"
       # ⚠️ JWT_SECRET 은 주지 않는다 — header 모드라 토큰을 검증하지 않는다(app/core/auth.py). 서명 키는 게이트웨이·identity 만 안다.
       SERVICE_API_KEY: "${SERVICE_API_KEY:?루트 .env에 SERVICE_API_KEY를 설정하세요}"
-      SKIN_BASE_URL: http://skin-service:8080
-      PRODUCT_BASE_URL: http://product-service:8080
+      SKIN_BASE_URL: http://skin-app:8080
+      PRODUCT_BASE_URL: http://product-app:8080
       POSTHOG_ENABLED: ${POSTHOG_ENABLED:-false}
       POSTHOG_PROJECT_TOKEN: ${POSTHOG_PROJECT_TOKEN:-}
       POSTHOG_HOST: ${POSTHOG_HOST:-https://us.i.posthog.com}
@@ -262,7 +261,7 @@ services:
       RECOMMENDATION_EXCLUSION_TTL_DAYS: 30
     ports:
       # 🔴 127.0.0.1 에만 연다 — header 모드라 게이트웨이가 붙인 X-Seoulection-* 를 믿고, 그 신원을 skin 에도 넘긴다.
-      #    0.0.0.0 이면 같은 Wi-Fi 의 누구나 헤더 한 줄로 아무 사용자의 추천 이력·피부 리포트에 닿는다(skin-service 주석 참조).
+      #    0.0.0.0 이면 같은 Wi-Fi 의 누구나 헤더 한 줄로 아무 사용자의 추천 이력·피부 리포트에 닿는다(skin-app 주석 참조).
       #    ⚠️ 운영 compose 에 올릴 때는 ports 를 두지 말 것 — 외부 진입은 Caddy → gateway 하나뿐이어야 한다.
       - "127.0.0.1:8100:8000"
     depends_on:
@@ -271,14 +270,14 @@ services:
       redis:
         condition: service_healthy
 
-  # ── identity-service (2026-09-03 추가, T048)
-  #    🔴 이걸 빠뜨리면 **피부 분석이 전부 거부된다** — skin-service 의 RestConsentGate 가
+  # ── identity-app (2026-09-03 추가, T048)
+  #    🔴 이걸 빠뜨리면 **피부 분석이 전부 거부된다** — skin-app 의 RestConsentGate 가
   #       동의 확인을 identity 에 HTTP 로 묻고, 확인 실패 시 fail-closed 이기 때문이다(FR-017).
-  identity-service:
+  identity-app:
     build:
       # ⚠️ 컨텍스트는 저장소 루트다. identity 가 common/* 를 project(":...") 로 참조한다.
       context: .
-      dockerfile: services/identity-service/Dockerfile
+      dockerfile: identity-app/Dockerfile
     container_name: seoulection-v2-local-identity
     environment:
       # identity 혼자 쓰는 DB 다 — 그래서 Flyway 기본 설정(이력 테이블 flyway_schema_history, baseline 없음)으로 충분하다.
@@ -317,15 +316,15 @@ services:
   gateway:
     build:
       context: .
-      dockerfile: services/gateway/Dockerfile
+      dockerfile: gateway-app/Dockerfile
     container_name: seoulection-v2-local-gateway
     environment:
       # ⚠️ 컨테이너끼리는 퍼블리시 포트가 아니라 **컨테이너 포트**로 통신한다.
-      GATEWAY_IDENTITY_URI: http://identity-service:8083
-      GATEWAY_SKIN_URI: http://skin-service:8080
-      GATEWAY_PRODUCT_URI: http://product-service:8080
-      GATEWAY_RECOMMENDATION_URI: http://recommendation-server:8000
-      GATEWAY_NOTIFICATION_URI: http://notification-service:8080
+      GATEWAY_IDENTITY_URI: http://identity-app:8083
+      GATEWAY_SKIN_URI: http://skin-app:8080
+      GATEWAY_PRODUCT_URI: http://product-app:8080
+      GATEWAY_RECOMMENDATION_URI: http://recommendation-app:8000
+      GATEWAY_NOTIFICATION_URI: http://notification-app:8080
       # 🔴 identity 와 **같은 값**이어야 한다. 갈리면 게이트웨이가 멀쩡한 토큰을
       #    전부 401 로 막는다 — 로그인은 되는데 그 다음이 안 되는 형태로 나타난다.
       JWT_SECRET: "${JWT_SECRET:?JWT_SECRET 환경변수를 설정하세요 — export JWT_SECRET=$(openssl rand -base64 48)}"
@@ -339,22 +338,22 @@ services:
       # ⚠️ Redis 가 없으면 유효 토큰의 보호 요청이 전부 503 이다(fail-closed). 떠 있어야 의미가 있다.
       redis:
         condition: service_healthy
-      identity-service:
+      identity-app:
         condition: service_started
 
-  # ── notification-service (2026-09-11 추가)
-  #    신규 상품을 product-service 내부 API 로 주기 조회하고, 수신 대상을 identity 내부 API 로 물어
+  # ── notification-app (2026-09-11 추가)
+  #    신규 상품을 product-app 내부 API 로 주기 조회하고, 수신 대상을 identity 내부 API 로 물어
   #    알림을 만든다. 🔴 다른 서비스의 DB 를 직접 보지 않는다 — 자기 DB(notification-db)만 갖는다.
   #    공개 API(/api/v1/notifications/**)는 게이트웨이를 거쳐 들어온다(GATEWAY_NOTIFICATION_URI).
   #    ⚠️ actuator 가 없어 healthcheck 를 두지 않는다. 뜬 것처럼 보여도 로그를 볼 것(#31).
-  notification-service:
+  notification-app:
     build:
       # ⚠️ 컨텍스트는 저장소 루트다. notification 이 common/* 를 project(":...") 로 참조한다.
       context: .
-      dockerfile: services/notification-service/Dockerfile
-    container_name: seoulection-v2-local-notification-service
+      dockerfile: notification-app/Dockerfile
+    container_name: seoulection-v2-local-notification-app
     environment:
-      # DB 는 postgres-init/00-00-create-service-databases.sh 가 만들고(healthy 전에 끝난다),
+      # DB 는 local-db-init/create-service-databases.sh 가 만들고(healthy 전에 끝난다),
       # 테이블은 이 서비스의 Flyway 가 만든다.
       SPRING_DATASOURCE_URL: jdbc:postgresql://postgres:5432/notification-db
       SPRING_DATASOURCE_USERNAME: postgres
@@ -367,8 +366,8 @@ services:
       # header 모드에서는 읽는 곳이 없다. token 모드로 되돌릴 때를 위해 남겨 둔다.
       JWT_SECRET: "${JWT_SECRET:?JWT_SECRET 환경변수를 설정하세요}"
       # ⚠️ 컨테이너끼리는 퍼블리시 포트가 아니라 **컨테이너 포트**로 통신한다.
-      PRODUCT_BASE_URL: http://product-service:8080
-      IDENTITY_BASE_URL: http://identity-service:8083
+      PRODUCT_BASE_URL: http://product-app:8080
+      IDENTITY_BASE_URL: http://identity-app:8083
       # identity 내부 API(수신 대상 조회)를 부를 때 싣는 키 — identity 와 같은 값이어야 한다.
       SERVICE_API_KEY: "${SERVICE_API_KEY:?루트 .env에 SERVICE_API_KEY를 설정하세요}"
       SERVER_PORT: 8080
@@ -383,7 +382,7 @@ services:
       #    만들어 버린다. compose 의 secrets: 도 쓰지 않는다 — 파일이 없으면 logging 모드에서도 스택 전체가 안 뜬다.
       - ./secrets:/app/secrets:ro
     ports:
-      # 🔴 127.0.0.1 에만 연다 — header 모드 우회 경로를 내 PC 로 한정한다(skin-service 주석 참조).
+      # 🔴 127.0.0.1 에만 연다 — header 모드 우회 경로를 내 PC 로 한정한다(skin-app 주석 참조).
       - "127.0.0.1:${NOTIFICATION_HTTP_PORT:-8187}:8080"
     depends_on:
       postgres:
@@ -392,9 +391,9 @@ services:
         condition: service_healthy
       # 호출 대상. service_started 는 "프로세스가 떴다"까지만 보장한다 — 첫 스캔이 그보다 빠르면
       # 조회가 실패하고, 그때는 체크포인트를 옮기지 않으므로 다음 주기에 다시 시도된다.
-      product-service:
+      product-app:
         condition: service_started
-      identity-service:
+      identity-app:
         condition: service_started
 
 volumes:

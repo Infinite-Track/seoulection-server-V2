@@ -93,5 +93,5 @@ specs/
 _workspace/
 _workspace_prev/
 
-# 로컬 상품 시드 덤프 — scripts/export-product-dump.sh 가 만든다. 운영 데이터가 섞일 수 있어 커밋하지 않는다.
+# 로컬 상품 시드 덤프 — local-db-init/product-seed.sh export 가 만든다. 운영 데이터가 섞일 수 있어 커밋하지 않는다.
 local-db-init/*.sql

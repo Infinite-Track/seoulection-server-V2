@@ -37,7 +37,8 @@ services:
       POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?POSTGRES_PASSWORD를 .env에 설정하세요}
     volumes:
       - prod-pgdata:/var/lib/postgresql/data
-      - ./postgres-init:/docker-entrypoint-initdb.d:ro
+      # 🔴 디렉터리를 통째로 마운트하지 말 것 — product-seed.sh(로컬 시드)까지 운영 init 에서 돌게 된다.
+      - ./local-db-init/create-service-databases.sh:/docker-entrypoint-initdb.d/00-create-service-databases.sh:ro
     healthcheck:
       test: ["CMD-SHELL", "pg_isready -U postgres -d seoulection"]
       interval: 5s

@@ -35,6 +35,6 @@ specs/
 _workspace/
 _workspace_prev/
 monitoring/
-postgres-init/
+local-db-init/
 recommendation-server/
 .github/
