@@ -11,8 +11,8 @@ Python 가상환경에 requirements-dev.txt를 설치한다. .env.example을 .en
 호스트에서 직접 띄울 때는 환경변수를 준 뒤 마이그레이션 → 서버 순으로 실행한다:
 `python -m app.migrate && python -m uvicorn app.main:app --host 127.0.0.1 --port 8000`
 
-Docker: 저장소 루트에서 docker compose -f docker-compose-local.yml up --build skin-app product-app recommendation-server gateway.
-기존 Compose 서비스명/DNS와 GHCR 이미지명 recommendation-server는 배포 호환성을 위해 유지한다.
+Docker: 저장소 루트에서 docker compose -f docker-compose-local.yml up --build skin-app product-app recommendation-app gateway.
+로컬 compose 의 서비스명(=컨테이너 호스트명)은 다른 앱과 같이 `recommendation-app` 이다(2026-09-22). GHCR 이미지명과 운영 compose 의 `recommendation-server` 는 배포 호환성을 위해 그대로 둔다 — 운영 전환 작업에서 함께 바꾼다.
 
 ## 소유권과 API
 
