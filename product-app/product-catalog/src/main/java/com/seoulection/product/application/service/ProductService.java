@@ -20,9 +20,7 @@ import com.seoulection.product.domain.vo.ProductCatalogSearchCondition;
 import com.seoulection.product.domain.vo.ProductCatalogSort;
 import com.seoulection.product.domain.vo.ProductIngredientFilter;
 import com.seoulection.product.domain.vo.ProductId;
-import com.seoulection.product.adapter.out.persistence.jpa.ProductReviewJpaRepository;
-import com.seoulection.product.adapter.out.persistence.jpa.ReviewKeywordJpaRepository;
-import com.seoulection.product.adapter.out.persistence.jpa.YoutuberReviewJpaRepository;
+import com.seoulection.product.application.port.out.ProductReviewRepository;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 
@@ -39,10 +37,8 @@ public class ProductService {
     private static final int MAX_PAGE_SIZE = 50;
     private final ProductCatalogRepository productCatalogRepository;
     private final ProductCatalogCursorCodec productCatalogCursorCodec;
-    private final ProductReviewJpaRepository productReviewJpaRepository;
-    private final YoutuberReviewJpaRepository youtuberReviewJpaRepository;
+    private final ProductReviewRepository productReviewRepository;
     private final ProductAnalysisRepository productAnalysisRepository;
-    private final ReviewKeywordJpaRepository reviewKeywordJpaRepository;
 
     public ProductCatalogSliceResult getProducts(
             String name,
@@ -111,25 +107,21 @@ public class ProductService {
         );
     }
 
-    public ProductDetailResult getProduct(String productId) {
-        ProductCatalog product = productCatalogRepository.findById(new ProductId(productId))
+    public ProductDetailResult getProduct(String rawProductId) {
+        ProductId productId = new ProductId(rawProductId);
+        ProductCatalog product = productCatalogRepository.findById(productId)
                 .orElseThrow(() -> new ProductException(
                         ProductException.Reason.PRODUCT_NOT_FOUND,
-                        "productId=" + productId
+                        "productId=" + rawProductId
                 ));
         ProductDetailResult base = ProductDetailResult.from(product);
-        List<ProductReviewResult> productReviews = productReviewJpaRepository
-                .findAllByProductIdOrderByIdAsc(productId)
-                .stream().map(entity -> entity.toResult()).toList();
-        List<YoutuberReviewResult> youtuberReviews = deduplicateCreatorReviews(youtuberReviewJpaRepository
-                .findAllByProductIdOrderByIdAsc(productId)
-                .stream().map(entity -> entity.toResult()).toList());
+        List<ProductReviewResult> productReviews = productReviewRepository.findProductReviews(productId);
+        List<YoutuberReviewResult> youtuberReviews = deduplicateCreatorReviews(
+                productReviewRepository.findYoutuberReviews(productId));
         ProductReviewSummaryResult reviewSummary = summarizeReviews(productReviews, youtuberReviews);
         ProductDetailAnalysisResult analysis = toDetailAnalysis(
-                productAnalysisRepository.findByProductId(new ProductId(productId)));
-        List<ReviewKeywordResult> reviewKeywords = reviewKeywordJpaRepository
-                .findAllByProductIdOrderByMultipleDescKeywordAsc(productId)
-                .stream().map(entity -> entity.toResult()).toList();
+                productAnalysisRepository.findByProductId(productId));
+        List<ReviewKeywordResult> reviewKeywords = productReviewRepository.findReviewKeywords(productId);
         return new ProductDetailResult(
                 base.productId(), base.productName(), base.brand(), base.category(),
                 base.thumbnailUrl(), base.mentionCount(), base.adRatio(), base.price(), base.content(),

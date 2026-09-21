@@ -1,6 +1,7 @@
 package com.seoulection.like.adapter.in.web;
 
 import com.seoulection.configuration.security.AuthenticatedUser;
+import com.seoulection.like.application.dto.ProductLikeAction;
 import com.seoulection.like.application.service.ProductLikeService;
 import com.seoulection.like.adapter.in.web.dto.ProductLikeStatusResponse;
 import lombok.RequiredArgsConstructor;
@@ -29,11 +30,7 @@ public class ProductLikeController {
             @RequestBody(required = false) ProductLikeActionRequest request,
             @AuthenticationPrincipal AuthenticatedUser user
     ) {
-        if (request == null) {
-            productLikeService.add(user.userId(), productId);
-        } else {
-            productLikeService.add(user.userId(), productId, request);
-        }
+        productLikeService.add(user.userId(), productId, toAction(request));
     }
 
     @DeleteMapping
@@ -43,11 +40,12 @@ public class ProductLikeController {
             @RequestBody(required = false) ProductLikeActionRequest request,
             @AuthenticationPrincipal AuthenticatedUser user
     ) {
-        if (request == null) {
-            productLikeService.remove(user.userId(), productId);
-        } else {
-            productLikeService.remove(user.userId(), productId, request);
-        }
+        productLikeService.remove(user.userId(), productId, toAction(request));
+    }
+
+    /** 본문 없이 오는 옛 클라이언트가 있다 — 그때는 상품 상세에서 누른 것으로 본다. */
+    private ProductLikeAction toAction(ProductLikeActionRequest request) {
+        return request == null ? ProductLikeAction.DEFAULT : request.toAction();
     }
 
     @GetMapping

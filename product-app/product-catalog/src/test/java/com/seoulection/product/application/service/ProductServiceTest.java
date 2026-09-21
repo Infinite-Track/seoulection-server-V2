@@ -11,14 +11,12 @@ import com.seoulection.product.domain.vo.ProductId;
 import com.seoulection.product.domain.vo.ProductCatalogSearchCondition;
 import com.seoulection.product.domain.vo.ProductCatalogSort;
 import com.seoulection.product.domain.vo.ProductUrl;
-import com.seoulection.product.adapter.out.persistence.jpa.ProductReviewJpaRepository;
-import com.seoulection.product.adapter.out.persistence.jpa.YoutuberReviewJpaRepository;
+import com.seoulection.product.application.port.out.ProductReviewRepository;
 import com.seoulection.product.domain.entity.ProductAnalysis;
 import com.seoulection.product.domain.entity.ProductEfficacyEffect;
 import com.seoulection.product.domain.entity.ProductInciIngredients;
 import com.seoulection.product.domain.entity.ProductIngredientAnalysis;
 import com.seoulection.product.application.port.out.ProductAnalysisRepository;
-import com.seoulection.product.adapter.out.persistence.jpa.ReviewKeywordJpaRepository;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.InjectMocks;
@@ -41,13 +39,9 @@ class ProductServiceTest {
     @Mock
     ProductCatalogCursorCodec productCatalogCursorCodec;
     @Mock
-    ProductReviewJpaRepository productReviewJpaRepository;
-    @Mock
-    YoutuberReviewJpaRepository youtuberReviewJpaRepository;
+    ProductReviewRepository productReviewRepository;
     @Mock
     ProductAnalysisRepository productAnalysisRepository;
-    @Mock
-    ReviewKeywordJpaRepository reviewKeywordJpaRepository;
     @InjectMocks
     ProductService productService;
 
@@ -123,13 +117,13 @@ class ProductServiceTest {
         );
         given(productCatalogRepository.findById(new ProductId("product-1")))
                 .willReturn(Optional.of(product));
-        given(productReviewJpaRepository.findAllByProductIdOrderByIdAsc("product-1"))
+        given(productReviewRepository.findProductReviews(new ProductId("product-1")))
                 .willReturn(List.of());
-        given(youtuberReviewJpaRepository.findAllByProductIdOrderByIdAsc("product-1"))
+        given(productReviewRepository.findYoutuberReviews(new ProductId("product-1")))
                 .willReturn(List.of());
         given(productAnalysisRepository.findByProductId(new ProductId("product-1")))
                 .willReturn(new ProductAnalysis(null, List.of()));
-        given(reviewKeywordJpaRepository.findAllByProductIdOrderByMultipleDescKeywordAsc("product-1"))
+        given(productReviewRepository.findReviewKeywords(new ProductId("product-1")))
                 .willReturn(List.of());
 
         ProductDetailResult result = productService.getProduct("product-1");
@@ -154,9 +148,9 @@ class ProductServiceTest {
                 BigDecimal.ZERO, null, "상품 상세 설명", List.of());
         given(productCatalogRepository.findById(new ProductId("product-1")))
                 .willReturn(Optional.of(product));
-        given(productReviewJpaRepository.findAllByProductIdOrderByIdAsc("product-1")).willReturn(List.of());
-        given(youtuberReviewJpaRepository.findAllByProductIdOrderByIdAsc("product-1")).willReturn(List.of());
-        given(reviewKeywordJpaRepository.findAllByProductIdOrderByMultipleDescKeywordAsc("product-1"))
+        given(productReviewRepository.findProductReviews(new ProductId("product-1"))).willReturn(List.of());
+        given(productReviewRepository.findYoutuberReviews(new ProductId("product-1"))).willReturn(List.of());
+        given(productReviewRepository.findReviewKeywords(new ProductId("product-1")))
                 .willReturn(List.of());
         given(productAnalysisRepository.findByProductId(new ProductId("product-1")))
                 .willReturn(new ProductAnalysis(

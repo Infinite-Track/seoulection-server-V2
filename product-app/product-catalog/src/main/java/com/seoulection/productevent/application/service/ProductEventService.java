@@ -1,9 +1,9 @@
 package com.seoulection.productevent.application.service;
 
+import com.seoulection.productevent.application.port.out.ProductEventRepository;
+import com.seoulection.productevent.domain.ProductEvent;
 import com.seoulection.productevent.domain.ProductEventSource;
 import com.seoulection.productevent.domain.ProductEventType;
-import com.seoulection.productevent.adapter.out.persistence.jpa.ProductEventJpaEntity;
-import com.seoulection.productevent.adapter.out.persistence.jpa.ProductEventJpaRepository;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -14,7 +14,7 @@ import java.time.Instant;
 @RequiredArgsConstructor
 public class ProductEventService {
 
-    private final ProductEventJpaRepository repository;
+    private final ProductEventRepository productEventRepository;
 
     @Transactional
     public void record(
@@ -24,7 +24,7 @@ public class ProductEventService {
             ProductEventType eventType,
             ProductEventSource source
     ) {
-        repository.save(new ProductEventJpaEntity(
+        productEventRepository.save(new ProductEvent(
                 userId,
                 productId,
                 recommendationItemId,

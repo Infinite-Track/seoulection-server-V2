@@ -3,8 +3,8 @@ package com.seoulection.product.admin.adapter.in.web;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.NotEmpty;
-import com.seoulection.product.admin.adapter.out.persistence.mongo.AdminProductDocument;
-import com.seoulection.product.admin.adapter.out.persistence.mongo.AdminProductMongoRepository;
+import com.seoulection.product.admin.application.service.AdminProductService;
+import com.seoulection.product.admin.domain.AdminProduct;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.HttpStatus;
 import org.springframework.jdbc.core.JdbcTemplate;
@@ -18,7 +18,6 @@ import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.Map;
 import java.util.List;
-import java.util.UUID;
 
 @RestController
 @RequiredArgsConstructor
@@ -32,7 +31,7 @@ public class AdminProductController {
      * 어드민과 사용자가 함께 쓰는 <b>참조 데이터</b>다. CQRS 로 가르는 대상은 "제품"이지
      * 제품에 딸린 모든 데이터가 아니다.
      */
-    private final AdminProductMongoRepository products;
+    private final AdminProductService products;
     private final FunctionalReviewService functionalReviews;
 
     /**
@@ -45,22 +44,20 @@ public class AdminProductController {
     @PostMapping
     @ResponseStatus(HttpStatus.CREATED)
     public ProductResponse create(@Valid @RequestBody ProductRequest request) {
-        var saved = products.save(new AdminProductDocument(UUID.randomUUID().toString(),
+        return toResponse(products.create(
                 request.name(), request.nameKo(), request.brand(), request.category()));
-        return toResponse(saved);
     }
 
     @PatchMapping("/{id}")
     public ProductResponse update(@PathVariable String id, @Valid @RequestBody ProductRequest request) {
-        var document = products.findById(id)
+        return products.update(id, request.name(), request.nameKo(), request.brand(), request.category())
+                .map(AdminProductController::toResponse)
                 .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND));
-        document.update(request.name(), request.nameKo(), request.brand(), request.category());
-        return toResponse(products.save(document));
     }
 
-    private ProductResponse toResponse(AdminProductDocument document) {
-        return new ProductResponse(document.getId(), document.getName(), document.getNameKo(),
-                document.getBrand(), document.getCategory());
+    private static ProductResponse toResponse(AdminProduct product) {
+        return new ProductResponse(product.id(), product.name(), product.nameKo(),
+                product.brand(), product.category());
     }
 
     /**

@@ -6,6 +6,7 @@ import com.seoulection.configuration.security.AuthenticatedUser;
 import com.seoulection.configuration.security.JwtAuthenticationFilter;
 import com.seoulection.config.SecurityConfig;
 import com.seoulection.configuration.security.TokenVerifier;
+import com.seoulection.like.application.dto.ProductLikeAction;
 import com.seoulection.like.application.service.ProductLikeService;
 import com.seoulection.like.application.dto.ProductLikeStatusResult;
 import org.junit.jupiter.api.DisplayName;
@@ -68,7 +69,8 @@ class ProductLikeControllerTest {
                         .with(authentication(authenticatedUser())))
                 .andExpect(status().isNoContent());
 
-        then(productLikeService).should().add(1L, PRODUCT_ID);
+        // 본문이 없으면 "상품 상세에서 눌렀다"로 기록된다.
+        then(productLikeService).should().add(1L, PRODUCT_ID, ProductLikeAction.DEFAULT);
     }
 
     @Test
@@ -113,7 +115,7 @@ class ProductLikeControllerTest {
                         .with(authentication(authenticatedUser())))
                 .andExpect(status().isNoContent());
 
-        then(productLikeService).should().remove(1L, PRODUCT_ID);
+        then(productLikeService).should().remove(1L, PRODUCT_ID, ProductLikeAction.DEFAULT);
     }
 
     @Test

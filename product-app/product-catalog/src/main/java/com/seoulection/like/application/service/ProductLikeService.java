@@ -8,10 +8,9 @@ import com.seoulection.like.domain.exception.ProductLikeException;
 import com.seoulection.like.application.port.out.ProductLikeRepository;
 import com.seoulection.like.domain.vo.ProductLikeCursor;
 import com.seoulection.like.domain.vo.UserId;
-import com.seoulection.like.adapter.in.web.ProductLikeActionRequest;
+import com.seoulection.like.application.dto.ProductLikeAction;
 import com.seoulection.productevent.application.service.ProductEventService;
 import com.seoulection.productevent.domain.ProductEventType;
-import com.seoulection.productevent.domain.ProductEventSource;
 import com.seoulection.product.domain.entity.ProductCatalogSummary;
 import com.seoulection.product.domain.exception.ProductException;
 import com.seoulection.product.application.port.out.ProductCatalogRepository;
@@ -42,11 +41,11 @@ public class ProductLikeService {
     /** 같은 좋아요 요청이 반복되어도 하나만 저장한다. */
     @Transactional
     public void add(Long rawUserId, String rawProductId) {
-        add(rawUserId, rawProductId, null);
+        add(rawUserId, rawProductId, ProductLikeAction.DEFAULT);
     }
 
     @Transactional
-    public void add(Long rawUserId, String rawProductId, ProductLikeActionRequest request) {
+    public void add(Long rawUserId, String rawProductId, ProductLikeAction action) {
         UserId userId = new UserId(rawUserId);
         ProductId productId = new ProductId(rawProductId);
 
@@ -61,9 +60,9 @@ public class ProductLikeService {
             productEventService.record(
                     rawUserId,
                     rawProductId,
-                    request == null ? null : request.recommendationItemId(),
+                    action.recommendationItemId(),
                     ProductEventType.LIKED,
-                    request == null ? ProductEventSource.PRODUCT_DETAIL : request.sourceOrDefault()
+                    action.source()
             );
         }
     }
@@ -71,11 +70,11 @@ public class ProductLikeService {
     /** 같은 삭제 요청이 반복되어도 성공으로 처리한다. */
     @Transactional
     public void remove(Long rawUserId, String rawProductId) {
-        remove(rawUserId, rawProductId, null);
+        remove(rawUserId, rawProductId, ProductLikeAction.DEFAULT);
     }
 
     @Transactional
-    public void remove(Long rawUserId, String rawProductId, ProductLikeActionRequest request) {
+    public void remove(Long rawUserId, String rawProductId, ProductLikeAction action) {
         UserId userId = new UserId(rawUserId);
         ProductId productId = new ProductId(rawProductId);
 
@@ -84,9 +83,9 @@ public class ProductLikeService {
             productEventService.record(
                     rawUserId,
                     rawProductId,
-                    request == null ? null : request.recommendationItemId(),
+                    action.recommendationItemId(),
                     ProductEventType.UNLIKED,
-                    request == null ? ProductEventSource.PRODUCT_DETAIL : request.sourceOrDefault()
+                    action.source()
             );
         }
     }
