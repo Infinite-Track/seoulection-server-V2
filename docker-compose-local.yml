@@ -34,6 +34,7 @@ services:
     build:
       context: .
       dockerfile: skin-app/Dockerfile
+    container_name: seoulection-v2-local-skin-app
     environment:
       SPRING_DATASOURCE_URL: ${SKIN_DATASOURCE_URL:-jdbc:postgresql://postgres:5432/skin-db}
       SPRING_DATASOURCE_USERNAME: ${SKIN_DB_USERNAME:-postgres}
