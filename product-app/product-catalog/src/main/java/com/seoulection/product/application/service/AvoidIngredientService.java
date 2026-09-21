@@ -2,7 +2,7 @@ package com.seoulection.product.application.service;
 
 import com.seoulection.product.application.dto.AvoidIngredientGroupResult;
 import com.seoulection.product.domain.exception.ProductException;
-import com.seoulection.product.domain.repository.AvoidIngredientRepository;
+import com.seoulection.product.application.port.out.AvoidIngredientRepository;
 import com.seoulection.product.domain.vo.AvoidIngredientGroup;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;

@@ -2,7 +2,7 @@ package com.seoulection.product.application.service;
 
 import com.seoulection.product.application.dto.HomeResult;
 import com.seoulection.product.domain.entity.ProductCatalogSummary;
-import com.seoulection.product.domain.repository.ProductCatalogRepository;
+import com.seoulection.product.application.port.out.ProductCatalogRepository;
 import com.seoulection.product.application.port.out.FirstPickProductReader;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
