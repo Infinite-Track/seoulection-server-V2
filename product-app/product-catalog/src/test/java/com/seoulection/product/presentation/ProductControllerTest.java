@@ -15,6 +15,9 @@ import org.springframework.boot.security.autoconfigure.SecurityAutoConfiguration
 import org.springframework.boot.security.autoconfigure.web.servlet.SecurityFilterAutoConfiguration;
 import org.springframework.boot.webmvc.test.autoconfigure.WebMvcTest;
 import org.springframework.context.annotation.Import;
+import com.seoulection.product.application.service.AvoidIngredientService;
+import com.seoulection.product.domain.repository.AvoidIngredientRepository;
+import com.seoulection.product.domain.vo.ProductIngredientFilter;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.web.servlet.MockMvc;
 
@@ -28,7 +31,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 @WebMvcTest(ProductController.class)
-@Import({SecurityConfig.class, JwtAuthenticationFilter.class,
+@Import({AvoidIngredientService.class, SecurityConfig.class, JwtAuthenticationFilter.class,
         ApiResponseAuthenticationEntryPoint.class, ApiResponseErrorWriter.class})
 @ImportAutoConfiguration({SecurityAutoConfiguration.class, SecurityFilterAutoConfiguration.class})
 class ProductControllerTest {
@@ -42,6 +45,9 @@ class ProductControllerTest {
     @MockitoBean
     ProductService productService;
 
+    @MockitoBean
+    AvoidIngredientRepository avoidIngredientRepository;
+
     @Test
     void getProducts() throws Exception {
         ProductCatalogItemResult item = new ProductCatalogItemResult(
@@ -54,7 +60,8 @@ class ProductControllerTest {
                 new BigDecimal("0.24000"),
                 new BigDecimal("19.99")
         );
-        given(productService.getProducts("calm", "P.CALM", "Serum", "price_asc", "cursor-value", 20))
+        given(productService.getProducts("calm", "P.CALM", "Serum", "price_asc", "cursor-value", 20,
+                ProductIngredientFilter.NONE))
                 .willReturn(new ProductCatalogSliceResult(
                         List.of(item), "next-value", true
                 ));
@@ -76,6 +83,6 @@ class ProductControllerTest {
                 .andExpect(jsonPath("$.has_next").value(true));
 
         then(productService).should()
-                .getProducts("calm", "P.CALM", "Serum", "price_asc", "cursor-value", 20);
+                .getProducts("calm", "P.CALM", "Serum", "price_asc", "cursor-value", 20, ProductIngredientFilter.NONE);
     }
 }

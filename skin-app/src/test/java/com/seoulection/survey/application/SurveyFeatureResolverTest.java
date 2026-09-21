@@ -66,6 +66,31 @@ class SurveyFeatureResolverTest {
     }
 
     @Test
+    @DisplayName("건강 정보에 동의하지 않은 비회원(avoidances 없음)도 기피 성분 문항의 그룹·이름은 그대로 나간다")
+    void resolveFromSubmission_keepsAvoidIngredientsWithoutHealthAnswers() {
+        given(surveyOptionRepository.findCatalog("AVOIDANCE")).willReturn(
+                SurveyOptionCatalog.of("AVOIDANCE", List.of(option("AVOIDANCE", "PREGNANT", null))));
+        given(surveyOptionRepository.findCatalog("AVOID_INGREDIENT")).willReturn(
+                SurveyOptionCatalog.of("AVOID_INGREDIENT", List.of(
+                        new SurveyOption(1L, "AVOID_INGREDIENT", "FRAGRANCE", "Fragrance", null, 1, false, true),
+                        new SurveyOption(2L, "AVOID_INGREDIENT", "DRYING_ALCOHOL", "Drying alcohol", null, 3, false, true))));
+
+        SurveyDerivedInput result = resolver.resolveFromSubmission(
+                List.of(),
+                List.of(
+                        new SubmitSurveyCommand.AnswerInput("AVOID_INGREDIENT", List.of("DRYING_ALCOHOL", "FRAGRANCE")),
+                        // 이름으로 고른 성분은 선택지 마스터가 없다 — 카탈로그를 찾지 않고 이름 규칙으로 정규화한다.
+                        new SubmitSurveyCommand.AnswerInput("AVOID_INGREDIENT_NAME", List.of(" Niacinamide ", "niacinamide"))
+                )
+        );
+
+        assertThat(result.avoidances()).isEmpty();
+        assertThat(result.avoidIngredientGroups()).containsExactly("FRAGRANCE", "DRYING_ALCOHOL");
+        assertThat(result.avoidIngredientNames()).containsExactly("niacinamide");
+        then(surveyOptionRepository).should(org.mockito.Mockito.never()).findCatalog("AVOID_INGREDIENT_NAME");
+    }
+
+    @Test
     @DisplayName("직접·상황형 두 문항을 다 답했으면 옵션 점수를 평균해 0~1 스케일로 만든다")
     void resolve_averagesDirectAndSituationalAnswers() {
         given(surveyAnswerRepository.findByUserId(7L)).willReturn(List.of(

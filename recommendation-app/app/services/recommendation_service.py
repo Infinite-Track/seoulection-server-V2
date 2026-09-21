@@ -104,6 +104,8 @@ class RecommendationService:
             category: str | None = None,
             avoidances: list[str] = (),
             persist_exclusions: bool = True,
+            avoid_ingredient_groups: list[str] = (),
+            avoid_ingredient_names: list[str] = (),
     ):
         # user_id가 없으면 비회원 요청이다 — 신원이 없으니 남길 이력도, 뺄 이력도 없다.
         # (제외 목록 조회·기록을 아예 건드리지 않는다. 대충 지어낸 id로 흉내 내지 않는다 —
@@ -119,7 +121,12 @@ class RecommendationService:
             else set()
         )
 
-        products = self.product_repository.find_all(limit=500)
+        # 성분 선호(설문의 그룹 + 이름으로 고른 성분). 판정은 상품 쪽이 끝내서 avoided_ingredient_hit 으로 돌려준다.
+        products = self.product_repository.find_all(
+            limit=500,
+            avoid_ingredient_groups=avoid_ingredient_groups,
+            avoid_ingredient_names=avoid_ingredient_names,
+        )
         products = [
             product
             for product in products

@@ -9,6 +9,7 @@ import com.seoulection.survey.domain.entity.SurveyQuestion;
 import com.seoulection.survey.domain.repository.SurveyAnswerRepository;
 import com.seoulection.survey.domain.repository.SurveyOptionRepository;
 import com.seoulection.survey.domain.repository.SurveyQuestionRepository;
+import com.seoulection.survey.domain.vo.AvoidIngredientNames;
 import com.seoulection.survey.domain.vo.SurveyOptionCatalog;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
@@ -80,6 +81,10 @@ public class SurveyService {
     }
 
     private List<String> normalize(String questionKey, List<String> submittedCodes) {
+        // 이름으로 고른 기피 성분은 선택지 마스터가 없다 — 카탈로그 대신 이름 규칙으로 정규화한다.
+        if (AvoidIngredientNames.QUESTION_KEY.equals(questionKey)) {
+            return AvoidIngredientNames.normalize(submittedCodes);
+        }
         return surveyOptionRepository.findCatalog(questionKey).normalize(submittedCodes);
     }
 

@@ -6,6 +6,7 @@ import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
 
 import java.math.BigDecimal;
+import java.util.Collection;
 import java.util.List;
 import java.util.Optional;
 
@@ -104,12 +105,39 @@ public interface ProductCatalogJpaRepository
             """, nativeQuery = true)
     List<ProductCatalogJpaEntity> findLatestSunscreens(@Param("limit") int limit);
 
+    /**
+     * 기피 성분 필터({@code excludeIngredients})는 <b>쿼리 안에서</b> 건다. 받아온 뒤에 거르면 페이지마다 개수가
+     * 들쭉날쭉해지고 커서가 가리키는 위치도 어긋난다. 아래 가격 정렬 두 쿼리도 같은 조건을 그대로 갖는다.
+     *
+     * <p>포함 성분({@code requireIngredients})은 "전부 들어 있어야 한다"다 — 고른 이름 중 이 상품에 든 것의
+     * 가짓수가 고른 개수({@code requiredCount})와 같은지로 판정한다.
+     *
+     * <p>{@code excludedInciNames}·{@code requiredInciNames}는 필터가 꺼져 있어도 비어 있으면 안 된다
+     * ({@code in ()}은 문법 오류) — 호출부가 자리 채움 값을 넣어 보낸다.
+     */
     @Query("""
             select c
             from ProductCatalogJpaEntity c
             where (:name = '' or lower(c.name) like lower(concat('%', :name, '%')))
             and (:brand = '' or lower(c.brand) like lower(concat('%', :brand, '%')))
             and (:category = '' or c.category = :category)
+            and (:excludeIngredients = false or (
+                exists (
+                    select 1 from ProductIngredientJpaEntity known
+                    where known.productId = c.id
+                )
+                and not exists (
+                    select 1 from ProductIngredientJpaEntity avoided
+                    where avoided.productId = c.id
+                    and lower(trim(coalesce(avoided.inciName, avoided.rawName))) in :excludedInciNames
+                )
+            ))
+            and (:requireIngredients = false or (
+                select count(distinct lower(trim(coalesce(required.inciName, required.rawName))))
+                from ProductIngredientJpaEntity required
+                where required.productId = c.id
+                and lower(trim(coalesce(required.inciName, required.rawName))) in :requiredInciNames
+            ) = :requiredCount)
             and (:cursorProductId = '' or c.id > :cursorProductId)
             order by c.id asc
             """)
@@ -117,6 +145,11 @@ public interface ProductCatalogJpaRepository
             @Param("name") String name,
             @Param("brand") String brand,
             @Param("category") String category,
+            @Param("excludeIngredients") boolean excludeIngredients,
+            @Param("excludedInciNames") Collection<String> excludedInciNames,
+            @Param("requireIngredients") boolean requireIngredients,
+            @Param("requiredInciNames") Collection<String> requiredInciNames,
+            @Param("requiredCount") long requiredCount,
             @Param("cursorProductId") String cursorProductId,
             Pageable pageable
     );
@@ -137,6 +170,23 @@ public interface ProductCatalogJpaRepository
             where (:name = '' or lower(catalog.name) like lower('%' || :name || '%'))
               and (:brand = '' or lower(catalog.brand) like lower('%' || :brand || '%'))
               and (:category = '' or catalog.category = :category)
+              and (:excludeIngredients = false or (
+                exists (
+                  select 1 from product_ingredient known
+                  where known.product_id = catalog.id
+                )
+                and not exists (
+                  select 1 from product_ingredient avoided
+                  where avoided.product_id = catalog.id
+                    and lower(trim(coalesce(avoided.inci_name, avoided.raw_name))) in (:excludedInciNames)
+                )
+              ))
+              and (:requireIngredients = false or (
+                select count(distinct lower(trim(coalesce(required.inci_name, required.raw_name))))
+                from product_ingredient required
+                where required.product_id = catalog.id
+                  and lower(trim(coalesce(required.inci_name, required.raw_name))) in (:requiredInciNames)
+              ) = :requiredCount)
               and (
                 :cursorProductId = ''
                 or coalesce(catalog.price, cast(:nullPriceKey as numeric)) > cast(:cursorSortKey as numeric)
@@ -152,6 +202,11 @@ public interface ProductCatalogJpaRepository
             @Param("name") String name,
             @Param("brand") String brand,
             @Param("category") String category,
+            @Param("excludeIngredients") boolean excludeIngredients,
+            @Param("excludedInciNames") Collection<String> excludedInciNames,
+            @Param("requireIngredients") boolean requireIngredients,
+            @Param("requiredInciNames") Collection<String> requiredInciNames,
+            @Param("requiredCount") long requiredCount,
             @Param("cursorSortKey") BigDecimal cursorSortKey,
             @Param("cursorProductId") String cursorProductId,
             @Param("nullPriceKey") BigDecimal nullPriceKey,
@@ -165,6 +220,23 @@ public interface ProductCatalogJpaRepository
             where (:name = '' or lower(catalog.name) like lower('%' || :name || '%'))
               and (:brand = '' or lower(catalog.brand) like lower('%' || :brand || '%'))
               and (:category = '' or catalog.category = :category)
+              and (:excludeIngredients = false or (
+                exists (
+                  select 1 from product_ingredient known
+                  where known.product_id = catalog.id
+                )
+                and not exists (
+                  select 1 from product_ingredient avoided
+                  where avoided.product_id = catalog.id
+                    and lower(trim(coalesce(avoided.inci_name, avoided.raw_name))) in (:excludedInciNames)
+                )
+              ))
+              and (:requireIngredients = false or (
+                select count(distinct lower(trim(coalesce(required.inci_name, required.raw_name))))
+                from product_ingredient required
+                where required.product_id = catalog.id
+                  and lower(trim(coalesce(required.inci_name, required.raw_name))) in (:requiredInciNames)
+              ) = :requiredCount)
               and (
                 :cursorProductId = ''
                 or coalesce(catalog.price, cast(:nullPriceKey as numeric)) < cast(:cursorSortKey as numeric)
@@ -180,6 +252,11 @@ public interface ProductCatalogJpaRepository
             @Param("name") String name,
             @Param("brand") String brand,
             @Param("category") String category,
+            @Param("excludeIngredients") boolean excludeIngredients,
+            @Param("excludedInciNames") Collection<String> excludedInciNames,
+            @Param("requireIngredients") boolean requireIngredients,
+            @Param("requiredInciNames") Collection<String> requiredInciNames,
+            @Param("requiredCount") long requiredCount,
             @Param("cursorSortKey") BigDecimal cursorSortKey,
             @Param("cursorProductId") String cursorProductId,
             @Param("nullPriceKey") BigDecimal nullPriceKey,

@@ -11,11 +11,21 @@ import java.util.Set;
  * @param avoidances     AVOIDANCE 문항의 선택 코드. recommendation-server의 하드 필터가 코드 자체를 그대로 쓴다.
  * @param categoryScores 자가진단으로 추정한 특징 점수(예: water_score). 사진 분석 결과와 같은
  *                       키·스케일(0.0~1.0)이라 그대로 병합할 수 있다.
+ * @param avoidIngredientGroups AVOID_INGREDIENT 문항의 선택 코드. 성분 그룹 코드({@code AvoidIngredientGroup})와
+ *                       같은 값이고, product 쪽이 INCI 이름으로 펼쳐 추천 서버에 넘긴다. 그룹이 아닌 코드(NONE)도
+ *                       섞여 있을 수 있다.
+ * @param avoidIngredientNames 성분 자동완성에서 이름으로 직접 고른 기피 성분(소문자 INCI 이름).
  * @param skinTypeCode   SKIN_TYPE_CHECK 답을 소문자로 바꾼 것. 무응답이면 null. 회원 경로는 사진에서 온
  *                       skinTypeCode를 그대로 쓰므로 지금은 비회원 설문 전용 경로에서만 실제로 쓰인다.
  */
 public record SurveyDerivedInput(List<String> avoidances, List<CategoryScore> categoryScores, String skinTypeCode,
-                                 Set<String> consistentFeatureKeys) {
+                                 Set<String> consistentFeatureKeys, List<String> avoidIngredientGroups,
+                                 List<String> avoidIngredientNames) {
+
+    public SurveyDerivedInput(List<String> avoidances, List<CategoryScore> categoryScores, String skinTypeCode,
+                              Set<String> consistentFeatureKeys) {
+        this(avoidances, categoryScores, skinTypeCode, consistentFeatureKeys, List.of(), List.of());
+    }
 
     public SurveyDerivedInput(List<String> avoidances, List<CategoryScore> categoryScores, String skinTypeCode) {
         this(avoidances, categoryScores, skinTypeCode,

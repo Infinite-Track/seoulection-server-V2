@@ -207,6 +207,22 @@ public class SurveyMasterDataSeeder implements ApplicationRunner {
             new SeedOption("RED_SPOT_DIRECT", "RED_SPOT_EVEN_TONE",
                     "Almost no redness — my tone is even", 100, 5, true),
 
+            // ── AVOID_INGREDIENT(선호로 피하는 성분 그룹) ──
+            // code는 product 쪽 AvoidIngredientGroup 상수명과 같아야 한다 — 추천 때 그 이름으로 성분 목록을 펼친다.
+            // 향료·알코올은 AVOIDANCE(FRAGRANCE_ALLERGY, ALCOHOL_SENSITIVE)에도 있다. 그쪽은 건강 정보 동의가
+            // 있어야 보이는 문항이라, 동의하지 않은 사람도 성분 선호로는 고를 수 있게 여기에도 둔다. 두 문항에서
+            // 다 골라도 같은 상품이 한 번 빠질 뿐이다.
+            new SeedOption("AVOID_INGREDIENT", "FRAGRANCE",
+                    "Fragrance (parfum)", null, 1, false),
+            new SeedOption("AVOID_INGREDIENT", "FRAGRANCE_ALLERGEN",
+                    "Fragrance allergens (limonene, linalool, citral)", null, 2, false),
+            new SeedOption("AVOID_INGREDIENT", "DRYING_ALCOHOL",
+                    "Drying alcohol (ethanol, alcohol denat.)", null, 3, false),
+            new SeedOption("AVOID_INGREDIENT", "SILICONE",
+                    "Silicones (dimethicone, cyclopentasiloxane)", null, 4, false),
+            new SeedOption("AVOID_INGREDIENT", "NONE",
+                    "No preference", null, 5, true),
+
             // ── WRINKLE_DIRECT(Q14, 주름) ──
             new SeedOption("WRINKLE_DIRECT", "WRINKLE_DEEP_AT_REST",
                     "Deep lines stay clearly etched even when my face is relaxed", 0, 1, true),
@@ -235,6 +251,7 @@ public class SurveyMasterDataSeeder implements ApplicationRunner {
                     ('OILY_INTENSITY_SITUATIONAL', 'After your usual morning skincare routine — including sunscreen or makeup, if you use them — how soon does your skin start looking shiny or greasy?', 8, true, 'CORE'),
                     ('SENSITIVITY_SITUATIONAL', 'When your skin encounters a change — such as a new skincare product, different weather, or stronger cleansing — how does it usually react?', 9, true, 'CORE'),
                     ('SKIN_TYPE_CHECK', 'What''s your skin type?', 10, true, 'CORE'),
+                    ('AVOID_INGREDIENT', 'Any ingredients you''d rather avoid?', 11, true, 'CORE'),
                     ('PORES_DIRECT', 'How visible are your pores?', 11, true, 'PHOTO_SUBSTITUTE'),
                     ('BLACKHEAD_DIRECT', 'How would you describe the blackheads on your face?', 12, true, 'PHOTO_SUBSTITUTE'),
                     ('MELANIN_DIRECT', 'How would you describe pigmentation on your face?', 13, true, 'PHOTO_SUBSTITUTE'),
