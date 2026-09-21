@@ -55,6 +55,22 @@ class GatewayPublicPathTest {
     }
 
     @Test
+    @DisplayName("기피 성분 그룹·자동완성은 공개다(/api/v1/products/* 에 포함)")
+    void avoidIngredientLookupsArePublic() throws Exception {
+        mockMvc.perform(get("/api/v1/products/avoid-ingredient-groups")).andExpect(status().is(not401()));
+        mockMvc.perform(get("/api/v1/products/avoid-ingredient-suggestions").param("q", "di"))
+                .andExpect(status().is(not401()));
+    }
+
+    @Test
+    @DisplayName("🔴 For Your Skin(GET /products/for-you)은 공개가 아니다 — 공개 패턴 /api/v1/products/* 에 같이 새면 안 된다")
+    void forYouIsNotPublic() throws Exception {
+        mockMvc.perform(get("/api/v1/products/for-you"))
+                .andExpect(status().isUnauthorized())
+                .andExpect(jsonPath("$.error.code").value("UNAUTHENTICATED"));
+    }
+
+    @Test
     @DisplayName("🔴 답변 제출(POST /survey)은 공개가 아니다 — 문항 조회가 공개라고 같이 새면 안 된다")
     void surveySubmitIsNotPublic() throws Exception {
         mockMvc.perform(post("/api/v1/survey"))

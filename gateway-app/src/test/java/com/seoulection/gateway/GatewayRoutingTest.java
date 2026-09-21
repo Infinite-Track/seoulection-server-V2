@@ -50,6 +50,14 @@ class GatewayRoutingTest {
     }
 
     @Test
+    @DisplayName("⚠️ for-you 를 담은 추천 라우트가 /products/** 보다 먼저 선언돼 있다 — 순서가 바뀌면 상품 앱으로 가서 404 가 된다")
+    void forYouRouteIsDeclaredBeforeProducts() {
+        var ids = routeIds();
+        assertThat(predicateOf("recommendation-requests")).contains("/api/v1/products/for-you");
+        assertThat(ids.indexOf("recommendation-requests")).isLessThan(ids.indexOf("monolith-products"));
+    }
+
+    @Test
     @DisplayName("⚠️ /product-likes 라우트가 /products 보다 먼저 선언돼 있다 — 순서가 바뀌면 가려진다")
     void narrowerPrefixIsDeclaredFirst() {
         var ids = routeIds();

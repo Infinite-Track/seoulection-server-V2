@@ -68,7 +68,8 @@ def recommend_guest(body: GuestRequest, request: Request, identity: Identity | N
     results=RecommendationService(RemoteProductRepository(),None).recommend(
         user_id=None,skin_type_code=skin["skin_type_code"],
         categories=[SkinCategorySnapshot.model_validate(c) for c in skin["categories"]],
-        limit=body.limit,match_algorithm=algorithm,category=category,avoidances=skin["avoidances"])
+        limit=body.limit,match_algorithm=algorithm,category=category,avoidances=skin["avoidances"],
+        avoid_ingredient_groups=skin.get("avoid_ingredient_groups", []), avoid_ingredient_names=skin.get("avoid_ingredient_names", []))
     return {"user_id":None,"algorithm":algorithm.version,"results":results,"survey_categories":skin["categories"]}
 
 @router.post("/api/v1/products/guest-recommend/detail")

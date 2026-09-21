@@ -56,7 +56,8 @@ class RecommendationServiceTest(unittest.TestCase):
             ["product-3", "product-2"],
             [product["product_id"] for product in results],
         )
-        product_repository.find_all.assert_called_once_with(limit=500)
+        product_repository.find_all.assert_called_once_with(
+            limit=500, avoid_ingredient_groups=(), avoid_ingredient_names=())
         exclusion_repository.find_product_ids.assert_called_once_with(user_id=7)
         exclusion_repository.add.assert_called_once_with(
             user_id=7,

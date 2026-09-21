@@ -28,17 +28,43 @@ class HardFilterTest(unittest.TestCase):
 
         self.assertEqual(["fragrance_allergy_risk"], reasons)
 
-    def test_prefer_not_to_say_is_treated_as_both_sensitive(self):
-        # 밝히고 싶지 않다는 뜻이지 안전하다는 뜻이 아니다 — 두 위험 모두 걸러야 한다.
+    def test_prefer_not_to_say_is_treated_as_pregnancy_sensitive_only(self):
+        # 밝히고 싶지 않다는 뜻이지 "임신이 아니다"는 뜻이 아니다 — 임신 위험은 걸러야 한다.
+        # 향료·알코올은 성분 선호 문항이 따로 묻기 때문에 이 답으로는 거르지 않는다.
         reasons = apply_hard_filter(
             ["PREFER_NOT_TO_SAY"],
-            {"pregnancy_risk": 1, "fragrance_risk": 1},
+            {"pregnancy_risk": 1, "fragrance_risk": 1, "alcohol_risk": 1},
+        )
+
+        self.assertEqual(["pregnancy_lactation_risk"], reasons)
+
+    def test_saved_fragrance_and_alcohol_codes_still_filter(self):
+        # 어드민이 AVOIDANCE에서 두 선택지를 숨겨도 이미 저장된 답에는 코드가 남아 있다.
+        reasons = apply_hard_filter(
+            ["FRAGRANCE_ALLERGY", "ALCOHOL_SENSITIVE"],
+            {"pregnancy_risk": 1, "fragrance_risk": 1, "alcohol_risk": 1},
         )
 
         self.assertEqual(
-            ["pregnancy_lactation_risk", "fragrance_allergy_risk"],
+            ["fragrance_allergy_risk", "alcohol_sensitivity_risk"],
             reasons,
         )
+
+    def test_alcohol_sensitive_blocks_alcohol_risk_product(self):
+        reasons = apply_hard_filter(
+            ["ALCOHOL_SENSITIVE"],
+            {"pregnancy_risk": 0, "fragrance_risk": 0, "alcohol_risk": 1},
+        )
+
+        self.assertEqual(["alcohol_sensitivity_risk"], reasons)
+
+    def test_alcohol_risk_product_is_kept_without_alcohol_avoidance(self):
+        reasons = apply_hard_filter(
+            ["PREGNANT", "FRAGRANCE_ALLERGY"],
+            {"pregnancy_risk": 0, "fragrance_risk": 0, "alcohol_risk": 1},
+        )
+
+        self.assertEqual([], reasons)
 
     def test_none_avoidance_filters_nothing(self):
         reasons = apply_hard_filter(
@@ -61,6 +87,16 @@ class HardFilterTest(unittest.TestCase):
             ["PREGNANT"],
             {"pregnancy_risk": 0, "fragrance_risk": 0},
         )
+
+        self.assertEqual([], reasons)
+
+    def test_avoided_ingredient_hit_filters_without_any_survey_code(self):
+        reasons = apply_hard_filter([], {"avoided_ingredient_hit": 1})
+
+        self.assertEqual(["avoided_ingredient"], reasons)
+
+    def test_no_avoided_ingredient_hit_filters_nothing(self):
+        reasons = apply_hard_filter([], {"avoided_ingredient_hit": 0})
 
         self.assertEqual([], reasons)
 
