@@ -6,7 +6,7 @@ import java.util.List;
 import java.util.Set;
 
 /**
- * 설문 답을 추천 계산 입력 형태로 옮긴 결과 — {@link com.seoulection.survey.application.SurveyFeatureResolver}의 출력.
+ * 설문 답을 추천 계산 입력 형태로 옮긴 결과 — {@link com.seoulection.survey.application.service.SurveyFeatureResolver}의 출력.
  *
  * @param avoidances     AVOIDANCE 문항의 선택 코드. recommendation-server의 하드 필터가 코드 자체를 그대로 쓴다.
  * @param categoryScores 자가진단으로 추정한 특징 점수(예: water_score). 사진 분석 결과와 같은
