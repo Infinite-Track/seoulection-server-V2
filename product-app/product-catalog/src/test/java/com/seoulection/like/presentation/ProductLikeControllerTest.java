@@ -18,12 +18,16 @@ import org.springframework.boot.webmvc.test.autoconfigure.WebMvcTest;
 import org.springframework.context.annotation.Import;
 import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
+import com.seoulection.productevent.domain.ProductEventSource;
+import org.springframework.http.MediaType;
 import org.springframework.test.web.servlet.MockMvc;
 
 import java.time.Instant;
 import java.util.List;
 
 import static org.mockito.BDDMockito.given;
+import static org.mockito.ArgumentMatchers.argThat;
+import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.BDDMockito.then;
 import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.authentication;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete;
@@ -65,6 +69,33 @@ class ProductLikeControllerTest {
                 .andExpect(status().isNoContent());
 
         then(productLikeService).should().add(1L, PRODUCT_ID);
+    }
+
+    @Test
+    @DisplayName("★ 큐레이션 화면이 보내는 소문자 source 로도 좋아요가 등록된다 — 대소문자를 구분하면 그 화면의 하트만 400 으로 조용히 깨진다")
+    void add_acceptsLowerCaseSourceFromTheFrontend() throws Exception {
+        mockMvc.perform(put("/api/v1/products/{productId}/like", PRODUCT_ID)
+                        .with(authentication(authenticatedUser()))
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"recommendationItemId\":42,\"source\":\"recommendation\"}"))
+                .andExpect(status().isNoContent());
+
+        then(productLikeService).should().add(eq(1L), eq(PRODUCT_ID), argThat(request ->
+                request.recommendationItemId() == 42L
+                        && request.source() == ProductEventSource.RECOMMENDATION));
+    }
+
+    @Test
+    @DisplayName("삭제도 소문자 source 를 받는다")
+    void remove_acceptsLowerCaseSourceFromTheFrontend() throws Exception {
+        mockMvc.perform(delete("/api/v1/products/{productId}/like", PRODUCT_ID)
+                        .with(authentication(authenticatedUser()))
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"recommendationItemId\":null,\"source\":\"liked_products\"}"))
+                .andExpect(status().isNoContent());
+
+        then(productLikeService).should().remove(eq(1L), eq(PRODUCT_ID), argThat(request ->
+                request.source() == ProductEventSource.LIKED_PRODUCTS));
     }
 
     @Test
