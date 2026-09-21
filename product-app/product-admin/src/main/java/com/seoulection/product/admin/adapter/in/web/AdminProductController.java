@@ -1,17 +1,17 @@
-package com.seoulection.product.admin.presentation;
+package com.seoulection.product.admin.adapter.in.web;
 
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.NotEmpty;
-import com.seoulection.product.admin.infrastructure.AdminProductDocument;
-import com.seoulection.product.admin.infrastructure.AdminProductMongoRepository;
+import com.seoulection.product.admin.adapter.out.persistence.mongo.AdminProductDocument;
+import com.seoulection.product.admin.adapter.out.persistence.mongo.AdminProductMongoRepository;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.HttpStatus;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.bind.annotation.*;
 import org.springframework.web.server.ResponseStatusException;
-import com.seoulection.product.admin.application.FunctionalReviewService;
+import com.seoulection.product.admin.application.service.FunctionalReviewService;
 
 import java.math.BigDecimal;
 import java.util.ArrayList;

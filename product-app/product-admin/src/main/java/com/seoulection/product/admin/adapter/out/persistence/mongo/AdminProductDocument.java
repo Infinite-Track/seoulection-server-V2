@@ -1,4 +1,4 @@
-package com.seoulection.product.admin.infrastructure;
+package com.seoulection.product.admin.adapter.out.persistence.mongo;
 
 import org.springframework.data.annotation.Id;
 import org.springframework.data.mongodb.core.mapping.Document;

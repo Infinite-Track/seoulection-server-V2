@@ -1,4 +1,4 @@
-package com.seoulection.product.admin.presentation;
+package com.seoulection.product.admin.adapter.in.web;
 
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.NotBlank;

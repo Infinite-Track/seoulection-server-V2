@@ -1,4 +1,4 @@
-package com.seoulection.product.admin.application;
+package com.seoulection.product.admin.application.service;
 
 import lombok.RequiredArgsConstructor;
 import org.bson.Document;
