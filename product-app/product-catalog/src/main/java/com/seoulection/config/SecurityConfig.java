@@ -136,6 +136,8 @@ public class SecurityConfig {
                         // ⚠️ /internal/** 로 넓히지 말 것 — 경로 하나·메서드 하나만 연다. 새 내부 API 는
                         //    여기에 명시적으로 추가해야 열린다(보호가 기본값인 원칙 그대로).
                         .requestMatchers(HttpMethod.GET, "/internal/v1/products/created-after").permitAll()
+                        // recommendation-app 의 "For Your Skin" 정렬이 쓰는 목록(서비스 키 필수 — 위 ServiceKeyFilter).
+                        .requestMatchers(HttpMethod.GET, "/internal/v1/products/catalog-items").permitAll()
                         .requestMatchers(HttpMethod.GET,
                                 "/api/v1/home", "/api/v1/products", "/api/v1/products/*").permitAll()
                         // ── API 문서(springdoc). 토큰을 받기 전에 스펙을 읽을 수 있어야 Postman·Swagger UI가 쓸모 있다.

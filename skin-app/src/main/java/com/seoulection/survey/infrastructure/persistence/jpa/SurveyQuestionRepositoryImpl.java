@@ -16,7 +16,7 @@ public class SurveyQuestionRepositoryImpl implements SurveyQuestionRepository {
 
     @Override
     public List<SurveyQuestion> findAllOrdered() {
-        return jpaRepository.findAllByOrderBySortOrderAsc().stream()
+        return jpaRepository.findAllByOrderBySortOrderAscQuestionKeyAsc().stream()
                 .map(SurveyQuestionJpaEntity::toDomain)
                 .toList();
     }

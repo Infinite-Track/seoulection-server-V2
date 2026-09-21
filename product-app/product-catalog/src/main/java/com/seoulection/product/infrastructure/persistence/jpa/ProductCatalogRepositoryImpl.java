@@ -6,6 +6,7 @@ import com.seoulection.product.domain.repository.ProductCatalogRepository;
 import com.seoulection.product.domain.vo.ProductCatalogCursor;
 import com.seoulection.product.domain.vo.ProductCatalogSearchCondition;
 import com.seoulection.product.domain.vo.ProductCatalogSort;
+import com.seoulection.product.domain.vo.ProductIngredientFilter;
 import com.seoulection.product.domain.vo.ProductId;
 import lombok.RequiredArgsConstructor;
 import org.springframework.data.domain.PageRequest;
@@ -71,11 +72,22 @@ public class ProductCatalogRepositoryImpl implements ProductCatalogRepository {
         // 커서가 없어도 바인딩할 값은 있어야 한다. 쿼리에서 :cursorProductId = '' 가 먼저 통과시키므로 쓰이지 않는다.
         BigDecimal cursorSortKey = effective == null ? BigDecimal.ZERO : effective.sortKey();
 
+        // 필터가 꺼져 있어도 in 절에는 값이 하나는 있어야 한다. 빈 문자열은 어떤 성분 이름과도 일치하지 않는다.
+        ProductIngredientFilter filter = condition.ingredientFilter();
+        Collection<String> excludedInciNames =
+                filter.excludesIngredients() ? filter.excludedInciNames() : List.of("");
+        Collection<String> requiredInciNames =
+                filter.requiresIngredients() ? filter.requiredInciNames() : List.of("");
         return toSummaries(switch (sort) {
             case DEFAULT -> productCatalogJpaRepository.search(
                     condition.name(),
                     condition.brand(),
                     condition.category(),
+                    filter.excludesIngredients(),
+                    excludedInciNames,
+                    filter.requiresIngredients(),
+                    requiredInciNames,
+                    filter.requiredInciNames().size(),
                     cursorProductId,
                     PageRequest.of(0, limit)
             );
@@ -83,6 +95,11 @@ public class ProductCatalogRepositoryImpl implements ProductCatalogRepository {
                     condition.name(),
                     condition.brand(),
                     condition.category(),
+                    filter.excludesIngredients(),
+                    excludedInciNames,
+                    filter.requiresIngredients(),
+                    requiredInciNames,
+                    filter.requiredInciNames().size(),
                     cursorSortKey,
                     cursorProductId,
                     ProductCatalogSort.NULL_PRICE_LAST_ASC,
@@ -92,6 +109,11 @@ public class ProductCatalogRepositoryImpl implements ProductCatalogRepository {
                     condition.name(),
                     condition.brand(),
                     condition.category(),
+                    filter.excludesIngredients(),
+                    excludedInciNames,
+                    filter.requiresIngredients(),
+                    requiredInciNames,
+                    filter.requiredInciNames().size(),
                     cursorSortKey,
                     cursorProductId,
                     ProductCatalogSort.NULL_PRICE_LAST_DESC,

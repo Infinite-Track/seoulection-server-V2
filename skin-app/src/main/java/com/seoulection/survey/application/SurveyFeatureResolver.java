@@ -3,6 +3,7 @@ package com.seoulection.survey.application;
 import com.seoulection.skin.domain.vo.CategoryScore;
 import com.seoulection.survey.application.dto.command.SubmitSurveyCommand;
 import com.seoulection.survey.application.dto.result.SurveyDerivedInput;
+import com.seoulection.survey.domain.vo.AvoidIngredientNames;
 import com.seoulection.survey.domain.entity.SurveyAnswer;
 import com.seoulection.survey.domain.entity.SurveyOption;
 import com.seoulection.survey.domain.repository.SurveyAnswerRepository;
@@ -37,6 +38,9 @@ public class SurveyFeatureResolver {
 
     /** 제출 요청의 avoidances 필드와 대응하는 문항 키. */
     public static final String AVOIDANCE = "AVOIDANCE";
+
+    /** 선호로 피하는 성분 그룹 문항. 선택 코드가 곧 product 쪽 성분 그룹 코드다. */
+    public static final String AVOID_INGREDIENT = "AVOID_INGREDIENT";
 
     private static final String SKIN_TYPE_CHECK = "SKIN_TYPE_CHECK";
 
@@ -88,7 +92,9 @@ public class SurveyFeatureResolver {
         codesByQuestion.put(AVOIDANCE, surveyOptionRepository.findCatalog(AVOIDANCE).normalize(avoidances));
         for (SubmitSurveyCommand.AnswerInput input : answers) {
             codesByQuestion.put(input.questionKey(),
-                    surveyOptionRepository.findCatalog(input.questionKey()).normalize(input.codes()));
+                    AvoidIngredientNames.QUESTION_KEY.equals(input.questionKey())
+                            ? AvoidIngredientNames.normalize(input.codes())
+                            : surveyOptionRepository.findCatalog(input.questionKey()).normalize(input.codes()));
         }
 
         return resolveFrom(codesByQuestion);
@@ -109,7 +115,14 @@ public class SurveyFeatureResolver {
 
         String skinTypeCode = resolveSkinTypeCode(codesByQuestion);
 
-        return new SurveyDerivedInput(avoidances, categoryScores, skinTypeCode, consistentFeatureKeys);
+        List<String> avoidIngredientGroups = codesByQuestion.getOrDefault(AVOID_INGREDIENT, List.of());
+
+        List<String> avoidIngredientNames =
+                codesByQuestion.getOrDefault(AvoidIngredientNames.QUESTION_KEY, List.of());
+
+        return new SurveyDerivedInput(
+                avoidances, categoryScores, skinTypeCode, consistentFeatureKeys,
+                avoidIngredientGroups, avoidIngredientNames);
     }
 
     private String resolveSkinTypeCode(Map<String, List<String>> codesByQuestion) {
