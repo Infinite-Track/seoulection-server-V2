@@ -39,10 +39,6 @@ include("services:notification-service")
 include("services:notification-service:notification-core")
 include("services:notification-service:notification-admin")
 
-// ⚠️ legacy api-server 는 빌드에서 뺐다(2026-09-18). 이제 없는 :common:web·:common:persistence 를 참조해서
-//    포함해 두면 Gradle 설정 단계에서 전체 빌드가 깨진다. 코드는 운영 전환이 끝날 때까지 참고용으로 남긴다.
-// include("api-server")
-
 // 제품만 CQRS 로 가르고 **프로세스도 둘로 띄운다**(피부·알림 등 나머지는 실행 모듈 하나).
 //   product-catalog  읽기 — 사용자 조회·like·event. PostgreSQL. product-db 의 스키마 주인(Flyway).
 //   product-admin    쓰기 — 어드민 검수·판매 링크·성분. MongoDB + PostgreSQL(쓰기만, Flyway 없음).
