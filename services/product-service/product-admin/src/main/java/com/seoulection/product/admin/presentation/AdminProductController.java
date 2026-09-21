@@ -8,6 +8,7 @@ import com.seoulection.product.admin.infrastructure.AdminProductMongoRepository;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.HttpStatus;
 import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.bind.annotation.*;
 import org.springframework.web.server.ResponseStatusException;
 import com.seoulection.product.admin.application.FunctionalReviewService;
@@ -78,6 +79,9 @@ public class AdminProductController {
      * 제품마다 다른 표기로 오기 때문이다(WATER / Water / Aqua).
      */
     @PutMapping({"/{id}/ingredients", "/{id}/pipeline-ingredients"})
+    // 🔴 트랜잭션 필수 — "전부 지우고 하나씩 넣는다"라 중간에 실패하면 전성분이 절반만 남고,
+    //    진행 중에 사용자 상세(product-catalog)가 읽으면 성분이 0개·일부만 있는 응답이 나간다.
+    @Transactional
     public List<IngredientResponse> replaceIngredients(@PathVariable String id, @Valid @RequestBody PipelineIngredientsRequest request) {
         String source = request.source() == null || request.source().isBlank() ? "PIPELINE" : request.source().trim();
         jdbc.update("delete from product_ingredient where product_id=?", id);

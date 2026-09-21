@@ -1,11 +1,18 @@
 # Product service
 
-상품 홈·목록·검색·상세, 상품 좋아요, 상품 행동 이벤트만 소유하는 실행 모듈이다.
-`api-server`에서 복제 후 피부 분석·설문·추천 계산·추천 이력 및 관련 API/엔티티를 제거했다.
+제품 도메인은 CQRS 로 갈려 있고 **프로세스도 둘로 뜬다.** 이 디렉터리는 Gradle 모듈이 아니라 두 실행 모듈의 묶음이다.
 
-- Gradle 참조: `configuration:web`, `configuration:security`.
-- 피부 분석·설문·추천·Identity HTTP 호출과 AILabTools/Mongo 의존은 없다.
-- 비회원 추천 실험은 추천 기능과 함께 제거했다. Java 실험 연동은 원본 API 서버 내부에만 남아 있다.
+| 실행 모듈 | 역할 | 저장소 | 여는 경로 |
+| --- | --- | --- | --- |
+| `product-catalog` | 사용자 조회 — 홈·목록·검색·상세, 좋아요, 상품 행동 이벤트, 내부 조회 API | PostgreSQL(`product-db`, **스키마 주인** · Flyway), Redis | `/api/v1/**`, `/internal/v1/products/**` |
+| `product-admin` | 어드민 쓰기 — 검수 중인 상품, 기능성 판정, 판매 링크, 성분·특성 정의 | MongoDB + PostgreSQL(`product-db`, 쓰기만 · Flyway 없음) | `/internal/admin/v1/**` (서비스 키 필수) |
+
+- 두 모듈은 **서로 의존하지 않는다.** 공유하는 것은 `product-db` 스키마뿐이다.
+- 스키마 변경은 `product-catalog/src/main/resources/db/migration` 한 곳에만 넣는다. `product-admin` 은 JPA 가 없어
+  기동 시 스키마 검사를 하지 않으므로, 그 SQL 이 스키마와 맞는지는 `product-admin` 의 통합 테스트가 검증한다
+  (테스트가 catalog 의 마이그레이션을 그대로 적용한다).
+- 기동 순서: `product-catalog` 가 마이그레이션을 끝낸 뒤 `product-admin` 이 떠야 한다(compose 의 `depends_on`).
+- `product-catalog` 에 MongoDB 의존성을 넣지 말 것 — Mongo 가 죽어도 사용자 조회는 살아 있어야 한다.
 - 상품 행동 이벤트의 `recommendationItemId`는 외부 추천 시스템을 가리키는 선택적 값이다.
   추천 엔티티를 조회하거나 FK로 연결하지 않는다. `userId`도 외부 사용자 식별자다.
 
@@ -25,9 +32,12 @@ Flyway가 스키마를 생성하고 Hibernate는 `validate`로 검사한다.
 저장소 루트에서 필요한 DB/Redis와 JWT 환경변수를 지정한 후:
 
 ```sh
-./gradlew :services:product-service:bootJar
-./services/product-service/run-local.sh
-docker build -f services/product-service/Dockerfile -t seoulection-product-service .
+./gradlew :services:product-service:product-catalog:bootJar
+./gradlew :services:product-service:product-admin:bootJar
+./services/product-service/run-local.sh            # catalog (기본)
+./services/product-service/run-local.sh admin      # admin
+docker build -f services/product-service/Dockerfile --build-arg MODULE=product-catalog -t seoulection-product-catalog .
+docker build -f services/product-service/Dockerfile --build-arg MODULE=product-admin   -t seoulection-product-admin .
 ```
 
 인증 기본 모드는 기존과 동일한 token이다. 신뢰할 수 있는 게이트웨이 뒤에서만
@@ -42,7 +52,7 @@ DB 생성 작업은 이미 존재하는 DB를 보존하며 테이블은 만들�
 ```sh
 # 루트 .env에 공유 JWT_SECRET을 설정한 뒤, Product와 필요한 인프라만 실행
 # DB 준비 작업 → product-service Flyway → 앱 실행 순서다.
-docker compose -f docker-compose-local.yml up -d --build product-service
+docker compose -f docker-compose-local.yml up -d --build product-service product-admin
 
 # IntelliJ에서 앱을 실행할 때는 인프라와 DB 준비 작업만 실행
 docker compose -f docker-compose-local.yml up -d postgres redis
