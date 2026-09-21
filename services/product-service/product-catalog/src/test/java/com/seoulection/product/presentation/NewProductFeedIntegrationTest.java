@@ -275,13 +275,16 @@ class NewProductFeedIntegrationTest {
     }
 
     @Test
-    @DisplayName("🔴 어드민 내부 API 도 서비스 키로만 열린다 — 예전엔 조회(GET)에 컨트롤러 검사가 빠져 키 없이 열려 있었다")
-    void adminInternalApi_requiresServiceKey() throws Exception {
+    @DisplayName("🔴 어드민 내부 API 는 이 서비스에 없다 — 키가 있어도 열리지 않는다(product-admin 의 몫)")
+    void adminInternalApi_isNotServedHere() throws Exception {
+        // 키가 없으면 관문(ServiceKeyFilter)에서 403.
         mockMvc.perform(get("/internal/admin/v1/property-definitions"))
                 .andExpect(status().isForbidden());
+        // 키가 있어도 이 서비스의 SecurityConfig 는 /internal/admin/** 을 열지 않는다 → 보호가 기본값이라 401.
+        // 2026-09-18 에 어드민 쓰기 API 를 product-admin(별도 프로세스)으로 떼어 냈다. 여기서 200 이 나오면
+        // 어드민 코드가 사용자 조회 프로세스로 다시 들어온 것이다.
         mockMvc.perform(get("/internal/admin/v1/property-definitions").header(KEY_HEADER, serviceKey))
-                .andExpect(status().isOk())
-                .andExpect(jsonPath("$").isArray());
+                .andExpect(status().isUnauthorized());
     }
 
     // ── helpers ──────────────────────────────────────────────────────────────

@@ -39,11 +39,11 @@ include("services:notification-service")
 include("services:notification-service:notification-core")
 include("services:notification-service:notification-admin")
 
-// 제품만 CQRS 로 가른다(피부·알림 등 나머지는 그대로).
-//   product-catalog  읽기 — 사용자 조회. PostgreSQL
-//   product-admin    쓰기 — 어드민 검수. MongoDB
-// 🔴 방향은 product-admin → product-catalog 한쪽뿐이다.
-include("services:product-service")
+// 제품만 CQRS 로 가르고 **프로세스도 둘로 띄운다**(피부·알림 등 나머지는 실행 모듈 하나).
+//   product-catalog  읽기 — 사용자 조회·like·event. PostgreSQL. product-db 의 스키마 주인(Flyway).
+//   product-admin    쓰기 — 어드민 검수·판매 링크·성분. MongoDB + PostgreSQL(쓰기만, Flyway 없음).
+// 🔴 두 모듈은 서로 의존하지 않는다. 공유하는 것은 product-db 스키마뿐이다.
+//    (services:product-service 는 이제 디렉터리일 뿐 Gradle 모듈이 아니다 — 조립용 root 모듈을 없앴다, 2026-09-18.)
 include("services:product-service:product-catalog")
 include("services:product-service:product-admin")
 include("services:skin-service")
