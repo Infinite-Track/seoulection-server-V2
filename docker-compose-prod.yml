@@ -108,10 +108,12 @@ services:
       # ⚠️ 배포마다 바뀌면 전 사용자가 강제 로그아웃된다. 한 번 만들어 .env에 고정 보관할 것.
       JWT_SECRET: ${JWT_SECRET:?JWT_SECRET을 .env에 설정하세요 — openssl rand -base64 48}
       RECOMMENDATION_SERVER_BASE_URL: http://recommendation-server:8000
-      # ⚠️ 호출당 과금. 키가 없으면 기동은 되지만 분석이 전부 실패하므로 필수로 받는다.
+      # ⚠️ 호출당 과금.
       # 분석기: ailabtools / model(자체 모델 서버). model 로 바꾸면 SKIN_MODEL_URL 이 필수다(비면 기동 실패).
       SKIN_ANALYZER: ${SKIN_ANALYZER:-ailabtools}
-      AILABTOOLS_API_KEY: ${AILABTOOLS_API_KEY:?AILABTOOLS_API_KEY를 .env에 설정하세요}
+      # 🔴 필수(:?)를 풀었다 — SKIN_ANALYZER=model 로 넘어가면 키가 필요 없다. 대신 ailabtools 인데 키가
+      #    비어 있으면 기동은 되고 분석만 전부 실패한다(배포 시점이 아니라 첫 분석 요청에서 드러난다).
+      AILABTOOLS_API_KEY: ${AILABTOOLS_API_KEY:-}
       SKIN_MODEL_URL: ${SKIN_MODEL_URL:-}
       # 유료 분석 호출 한도. 재빌드 없이 조일 수 있도록 통과시킨다 —
       # 이 줄이 없으면 한도를 바꾸려고 이미지를 다시 만들어야 한다.
