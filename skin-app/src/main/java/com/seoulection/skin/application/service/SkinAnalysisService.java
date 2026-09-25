@@ -2,6 +2,7 @@ package com.seoulection.skin.application.service;
 
 import com.seoulection.common.ratelimit.RateLimitExceededException;
 import com.seoulection.common.ratelimit.RateLimiter;
+import com.seoulection.skin.application.dto.command.SkinImageSet;
 import com.seoulection.skin.application.dto.result.SkinAnalysisResult;
 import com.seoulection.skin.application.dto.result.SkinAnalysisReportResult;
 import com.seoulection.skin.application.dto.result.SkinCategoryReport;
@@ -54,18 +55,20 @@ public class SkinAnalysisService {
      * @param sharpness 프론트가 촬영 시점에 계산해 <b>선택으로</b> 함께 보낸 사진 선명도(0.0~1.0).
      *                  서버는 계산하지 않고 클라이언트 값을 품질 원자료로 저장한다. 피부 점수 병합 비중과는
      *                  분리한다.
+     * @param images    정면 + (선택) 좌·우 측면. 사진이 몇 장이든 분석 1회로 센다 — 분석기 호출도 1회다.
      */
-    public SkinAnalysisReportResult analyze(byte[] imageData, Long userId, Double sharpness) {
+    public SkinAnalysisReportResult analyze(SkinImageSet images, Long userId, Double sharpness) {
         // ⚠️ 분석 <b>전에</b> 센다. 분석 뒤에 세면 이미 유료 API를 부른 뒤라 막는 의미가 없다.
         consumeQuota(userId);
 
-        SkinAnalysisResult result = skinAnalyzer.analyze(imageData);
+        SkinAnalysisResult result = skinAnalyzer.analyze(images);
 
         // 1) 원본(있으면) → 원본 저장소 먼저. 부여된 id를 가공 행이 가리킨다(원본 없는 Mock은 rawId=null).
+        //    몇 장·어느 각도로 분석했는지(poses)를 원본 옆에 남긴다 — 1장·3장 원본은 의미가 다르다.
         String rawId = null;
         if (result.rawResponse() != null) {
             SkinAnalysisRaw savedRaw = rawRepository.save(new SkinAnalysisRaw(
-                    null, result.provider(), result.analyzedAt(), result.rawResponse()));
+                    null, result.provider(), result.analyzedAt(), result.rawResponse(), images.poses()));
             rawId = savedRaw.id();
         }
 
