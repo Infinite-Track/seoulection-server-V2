@@ -1,6 +1,7 @@
 package com.seoulection.skin.adapter.out.analyzer;
 
 import com.seoulection.skin.application.port.out.SkinAnalyzer;
+import com.seoulection.skin.application.dto.command.SkinImageSet;
 import com.seoulection.skin.application.dto.result.SkinAnalysisResult;
 import com.seoulection.skin.application.dto.result.SkinCategoryReport;
 import com.seoulection.skin.domain.enums.SkinCategory;
@@ -19,6 +20,8 @@ import java.util.Random;
  *
  * <p>실제 분석은 하지 않지만, 같은 이미지엔 항상 같은 결과가 나오도록 이미지 바이트로 시드를 만들어
  * 11지표 점수(0.0~1.0)를 생성한다. 덕분에 데모/테스트가 안정적이고, 이미지가 다르면 결과도 달라진다.
+ * 시드는 <b>정면 사진만</b>으로 만든다 — 측면 유무와 상관없이 같은 정면이면 같은 결과라, 1장·3장 요청을
+ * 나란히 비교하기 쉽다.
  * 실제 비전 API 연동 시 {@link com.seoulection.skin.adapter.out.analyzer.ailabtools.AiLabToolsSkinAnalyzer}로 교체된다.
  */
 @Service
@@ -26,8 +29,8 @@ import java.util.Random;
 public class MockSkinAnalyzer implements SkinAnalyzer {
 
     @Override
-    public SkinAnalysisResult analyze(byte[] imageData) {
-        Random random = new Random(seedFrom(imageData));
+    public SkinAnalysisResult analyze(SkinImageSet images) {
+        Random random = new Random(seedFrom(images.front()));
 
         Map<SkinCategory, Double> scores = new EnumMap<>(SkinCategory.class);
         for (SkinCategory category : SkinCategory.values()) {

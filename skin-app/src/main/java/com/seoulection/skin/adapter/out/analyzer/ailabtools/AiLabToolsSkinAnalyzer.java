@@ -1,6 +1,7 @@
 package com.seoulection.skin.adapter.out.analyzer.ailabtools;
 
 import com.seoulection.skin.application.port.out.SkinAnalyzer;
+import com.seoulection.skin.application.dto.command.SkinImageSet;
 import com.seoulection.skin.application.dto.result.SkinAnalysisResult;
 import com.seoulection.skin.application.dto.result.SkinCategoryReport;
 import com.seoulection.skin.domain.exception.SkinAnalysisException;
@@ -27,6 +28,15 @@ import java.time.Instant;
  *
  * <p>요청 스펙(문서 v1.6.2): {@code POST https://www.ailabapi.com/.../skin-analysis-pro},
  * 헤더 {@code ailabapi-api-key}, multipart 필드 {@code image}(JPG, ≤8MB).
+ *
+ * <p><b>측면 사진:</b> 묶음에 좌·우가 있으면 {@code left_side_image}/{@code right_side_image}로 같이 보낸다
+ * (문서 권장 yaw 45°). 측면 결과는 {@code left_side_result}/{@code right_side_result}로 <b>따로</b> 오고
+ * 8카테고리 점수({@code result})는 정면 기준 그대로라 매퍼는 바뀌지 않는다.
+ * 턱선 결과({@code return_side_results=jawline_info})도 요청해 원본에 남긴다 — 자체 모델 비교용.
+ *
+ * <p>⚠️ 문서가 "left"의 기준(사용자 기준 왼쪽 얼굴인지, 화면 기준인지)을 밝히지 않는다. 지금은 우리 정의
+ * ({@link SkinImageSet#left()} = 사용자 기준 왼쪽 얼굴)를 그대로 {@code left_side_image}로 보낸다.
+ * 실호출에서 {@code left_jawline_mark}가 반대쪽을 가리키면 아래 두 파트의 좌우만 바꾼다.
  */
 @Service
 @ConditionalOnProperty(name = "skin.analyzer", havingValue = "ailabtools")
@@ -35,7 +45,8 @@ public class AiLabToolsSkinAnalyzer implements SkinAnalyzer {
     // 외부 분석기가 멈춰도 요청 스레드를 무한 점유하지 않도록 타임아웃을 건다.
     // 초과 시 RestClientException으로 떨어져 아래 catch가 ANALYZER_UNAVAILABLE(503)로 변환한다.
     private static final Duration CONNECT_TIMEOUT = Duration.ofSeconds(5);
-    private static final Duration READ_TIMEOUT = Duration.ofSeconds(30); // 이미지 분석이라 넉넉히
+    // 이미지 분석이라 넉넉히. 측면 포함 3장이면 업로드·분석이 길어져 45초로 잡았다(실측 전 추정 — 운영 지연을 보고 조정).
+    private static final Duration READ_TIMEOUT = Duration.ofSeconds(45);
 
     private final RestClient restClient;
     private final AiLabToolsReportMapper mapper;
@@ -58,14 +69,14 @@ public class AiLabToolsSkinAnalyzer implements SkinAnalyzer {
     }
 
     @Override
-    public SkinAnalysisResult analyze(byte[] imageData) {
+    public SkinAnalysisResult analyze(SkinImageSet images) {
         MultipartBodyBuilder body = new MultipartBodyBuilder();
-        body.part("image", new ByteArrayResource(imageData) {
-            @Override
-            public String getFilename() {
-                return "selfie.jpg"; // AILabTools가 파일 파트로 인식하도록 파일명 필요
-            }
-        }).contentType(MediaType.IMAGE_JPEG);
+        addJpeg(body, "image", images.front(), "selfie.jpg");
+        if (images.hasSides()) {
+            addJpeg(body, "left_side_image", images.left(), "left.jpg");
+            addJpeg(body, "right_side_image", images.right(), "right.jpg");
+            body.part("return_side_results", "jawline_info");
+        }
 
         String rawJson;
         try {
@@ -110,5 +121,14 @@ public class AiLabToolsSkinAnalyzer implements SkinAnalyzer {
             // (원인이 사용자 이미지가 아니라 응답 형식이므로 400이 아니라 503으로 본다.)
             throw AiLabToolsErrors.forResponseParseFailure(e);
         }
+    }
+
+    private static void addJpeg(MultipartBodyBuilder body, String name, byte[] data, String filename) {
+        body.part(name, new ByteArrayResource(data) {
+            @Override
+            public String getFilename() {
+                return filename; // AILabTools가 파일 파트로 인식하도록 파일명 필요
+            }
+        }).contentType(MediaType.IMAGE_JPEG);
     }
 }
