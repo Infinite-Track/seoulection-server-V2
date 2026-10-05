@@ -70,6 +70,12 @@ public class AccountService implements SignUpUseCase {
                 throw new AuthException(Reason.INVALID_CREDENTIALS,
                         "이메일 미확인 소셜 계정으로 기존 계정 연결 시도: " + account.email());
             }
+            // 🔴 애플 계정은 애플 sub 로만 들어온다. 같은 이메일의 구글 토큰으로 애플 계정에 들어가게 두면
+            //    "이메일이 같으면 같은 사람"을 애플 쪽에서는 보증한 적이 없는데 연결해 주는 셈이다.
+            if (existing.get().isAppleAccount()) {
+                throw new AuthException(Reason.INVALID_CREDENTIALS,
+                        "구글 토큰으로 애플 계정 연결 시도: " + account.email());
+            }
             return UserResult.from(existing.get());
         }
 
@@ -91,6 +97,42 @@ public class AccountService implements SignUpUseCase {
             // 조회~저장 사이에 같은 이메일이 생긴 경우(동시 요청). 500 대신 같은 원인으로 통일한다.
             throw new AuthException(Reason.DUPLICATE_EMAIL, "중복 이메일(unique 위반): " + account.email(), e);
         }
+    }
+
+    /**
+     * 애플 로그인 — 구글과 달리 <b>이메일이 아니라 애플 {@code sub} 로</b> 계정을 찾고, 이메일로 기존 계정에 연결하지 않는다.
+     *
+     * <p>애플은 이메일을 숨김 릴레이({@code ...@privaterelay.appleid.com})로 주거나 재로그인 때 아예 주지 않는다.
+     * 그래서 재방문자는 이메일 없이도 {@code sub} 만으로 들어와야 하고, 이미 같은 이메일의 계정이 있으면
+     * 합치지 않고 409({@code DUPLICATE_EMAIL})로 기존 로그인 수단을 쓰게 한다(V1 #46 과 같은 정책).
+     */
+    public UserResult appleLogin(SocialIdTokenVerifier.SocialAccount account, SocialLoginCommand command) {
+        Optional<UserAccount> existing = userAccounts.findByAppleSubject(account.providerId());
+        if (existing.isPresent()) {
+            return UserResult.from(existing.get());
+        }
+        if (!command.hasSignUpInfo()) {
+            throw new AuthException(Reason.SIGNUP_INFO_REQUIRED, "신규 애플 계정인데 가입 정보 없음: sub=" + account.providerId());
+        }
+        if (account.email() == null || account.email().isBlank() || !account.emailVerified()) {
+            throw new UnauthenticatedException("Please sign in with Apple again and share an email address.");
+        }
+        if (userAccounts.existsByEmail(account.email())) {
+            throw new AuthException(Reason.DUPLICATE_EMAIL, "애플 가입 이메일이 기존 계정과 겹침: " + account.email());
+        }
+        try {
+            return UserResult.from(userAccounts.createApple(account.email(),
+                    passwordEncoder.encode(UUID.randomUUID().toString()), "Member", command.birthYear(),
+                    account.providerId()));
+        } catch (DataIntegrityViolationException e) {
+            // 같은 이메일 또는 같은 애플 sub 의 동시 가입. 500 대신 같은 원인으로 통일한다.
+            throw new AuthException(Reason.DUPLICATE_EMAIL, "애플 동시 가입(unique 위반): sub=" + account.providerId(), e);
+        }
+    }
+
+    /** 이 계정의 애플 {@code sub}. 애플 계정이 아니면 {@code null}. */
+    public String appleSubject(Long userId) {
+        return require(userId).appleSubject();
     }
 
     public UserResult login(LoginCommand command) {

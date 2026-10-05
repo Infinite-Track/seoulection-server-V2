@@ -59,7 +59,8 @@ public class IdentitySecurityConfig {
                                 "/api/v1/auth/signup",
                                 "/api/v1/auth/login",
                                 "/api/v1/auth/refresh",
-                                "/api/v1/auth/google").permitAll()
+                                "/api/v1/auth/google",
+                                "/api/v1/auth/apple").permitAll()
                         // 약관 열람 — 가입 전에 읽을 수 있어야 한다
                         .requestMatchers(HttpMethod.GET, "/api/v1/legal/*").permitAll()
                         // 내부 전용 경로 — 사용자 토큰은 요구하지 않는다(부르는 쪽이 사용자가 아니라 서비스다).

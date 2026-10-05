@@ -21,6 +21,8 @@ import java.time.Instant;
  *                       채울 수 없다). 신규 가입은 {@code SignUpCommand}가 필수로 막는다.
  *                       <p>월·일을 받지 않는 것은 의도다 — 용도가 연령대 통계라 연도면 충분하고,
  *                       개인정보는 목적에 필요한 최소한만 수집한다.
+ * @param appleSubject   애플 계정의 {@code sub}(안정 식별자). {@code null} 이면 애플로 만든 계정이 아니다.
+ *                       애플 계정은 이메일이 아니라 <b>이 값으로</b> 찾는다 — 애플은 이메일을 숨김 릴레이로 주거나 재로그인 때 아예 안 준다.
  */
 public record User(
         Long id,
@@ -29,7 +31,8 @@ public record User(
         String nickname,
         Instant createdAt,
         Instant ageConfirmedAt,
-        Integer birthYear
+        Integer birthYear,
+        String appleSubject
 ) {
 
     /**
@@ -45,16 +48,27 @@ public record User(
      */
     public static User create(String email, String hashedPassword, String nickname, int birthYear) {
         Instant now = Instant.now();
-        return new User(null, email, hashedPassword, nickname, now, now, birthYear);
+        return new User(null, email, hashedPassword, nickname, now, now, birthYear, null);
+    }
+
+    /** 애플로 가입한 신규 사용자. 그 밖은 {@link #create} 와 같다. */
+    public static User createApple(String email, String hashedPassword, String nickname, int birthYear,
+                                   String appleSubject) {
+        Instant now = Instant.now();
+        return new User(null, email, hashedPassword, nickname, now, now, birthYear, appleSubject);
+    }
+
+    public boolean isAppleAccount() {
+        return appleSubject != null;
     }
 
     /** 닉네임만 바꾼 새 값. record라 원본은 그대로 두고 사본을 만든다(setter 없음). */
     public User withNickname(String newNickname) {
-        return new User(id, email, password, newNickname, createdAt, ageConfirmedAt, birthYear);
+        return new User(id, email, password, newNickname, createdAt, ageConfirmedAt, birthYear, appleSubject);
     }
 
     /** 비밀번호만 바꾼 새 값. {@code newHashedPassword}는 <b>이미 해시된</b> 값이어야 한다. */
     public User withPassword(String newHashedPassword) {
-        return new User(id, email, newHashedPassword, nickname, createdAt, ageConfirmedAt, birthYear);
+        return new User(id, email, newHashedPassword, nickname, createdAt, ageConfirmedAt, birthYear, appleSubject);
     }
 }

@@ -296,6 +296,11 @@ services:
       #    게이트웨이가 거부해서, 로그인은 되는데 모든 API 가 401 이 된다.
       JWT_SECRET: "${JWT_SECRET:?JWT_SECRET 환경변수를 설정하세요 — export JWT_SECRET=$(openssl rand -base64 48)}"
       GOOGLE_CLIENT_ID: ${GOOGLE_CLIENT_ID:-}
+      # 애플 로그인(CLIENT_ID)과 탈퇴 시 애플 토큰 폐기(TEAM·KEY·PRIVATE_KEY). 비워도 뜨고 애플 기능만 실패한다 — 루트 .env.example 참조.
+      APPLE_CLIENT_ID: ${APPLE_CLIENT_ID:-}
+      APPLE_TEAM_ID: ${APPLE_TEAM_ID:-}
+      APPLE_KEY_ID: ${APPLE_KEY_ID:-}
+      APPLE_PRIVATE_KEY: ${APPLE_PRIVATE_KEY:-}
       # identity 가 identity-db 의 **스키마 주인**이다(users·user_consent — db/migration V1·V2).
       # ⚠️ 2026-09-14 까지는 끈 채로 두고 api-server 가 스키마를 만들었다(#16c). api-server 를 compose 에서
       #    뺐으므로 켠다. 끄면 빈 DB 에서 "missing table [user_consent]"(ddl-auto=validate)로 기동이 죽는다.

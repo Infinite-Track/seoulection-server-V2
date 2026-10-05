@@ -2,6 +2,7 @@ package com.seoulection.identity.auth.adapter.in.web;
 
 import com.seoulection.common.response.ApiResponse;
 import com.seoulection.configuration.security.AuthenticatedUser;
+import com.seoulection.identity.auth.application.port.in.AppleLoginUseCase;
 import com.seoulection.identity.auth.application.port.in.GoogleLoginUseCase;
 import com.seoulection.identity.auth.application.port.in.LoginUseCase;
 import com.seoulection.identity.auth.application.port.in.LogoutUseCase;
@@ -11,6 +12,7 @@ import com.seoulection.identity.auth.application.dto.command.LoginCommand;
 import com.seoulection.identity.auth.application.dto.command.SignUpCommand;
 import com.seoulection.identity.auth.application.dto.command.SocialLoginCommand;
 import com.seoulection.identity.auth.application.dto.result.UserResult;
+import com.seoulection.identity.auth.adapter.in.web.dto.request.AppleLoginRequest;
 import com.seoulection.identity.auth.adapter.in.web.dto.request.GoogleLoginRequest;
 import com.seoulection.identity.auth.adapter.in.web.dto.request.LoginRequest;
 import com.seoulection.identity.auth.adapter.in.web.dto.request.LogoutRequest;
@@ -37,6 +39,7 @@ public class AuthController {
     private final SignUpUseCase signUp;
     private final LoginUseCase login;
     private final GoogleLoginUseCase googleLogin;
+    private final AppleLoginUseCase appleLogin;
     private final RefreshTokenUseCase refreshToken;
     private final LogoutUseCase logout;
 
@@ -74,6 +77,17 @@ public class AuthController {
         SocialLoginCommand command = new SocialLoginCommand(
                 request.idToken(), request.ageOver14(), request.birthYear());
         return ApiResponse.bare(LoginResponse.from(googleLogin.loginWithGoogle(command)));
+    }
+
+    /**
+     * 애플 로그인 — 구글과 같은 계약이다(가입 정보는 신규일 때만, 응답은 {@code /auth/login} 과 같은 형태).
+     * 계정은 이메일이 아니라 애플 {@code sub} 로 찾는다.
+     */
+    @PostMapping("/apple")
+    public LoginResponse apple(@Valid @RequestBody AppleLoginRequest request) {
+        SocialLoginCommand command = new SocialLoginCommand(
+                request.idToken(), request.ageOver14(), request.birthYear());
+        return ApiResponse.bare(LoginResponse.from(appleLogin.loginWithApple(command)));
     }
 
     /**

@@ -6,12 +6,15 @@ import com.seoulection.configuration.security.AccessTokenBlacklist;
 
 import com.seoulection.configuration.security.UnauthenticatedException;
 import com.seoulection.configuration.security.AuthenticatedUser;
+import com.seoulection.identity.auth.application.port.in.AppleLoginUseCase;
 import com.seoulection.identity.auth.application.port.in.ChangePasswordUseCase;
 import com.seoulection.identity.auth.application.port.in.GoogleLoginUseCase;
 import com.seoulection.identity.auth.application.port.in.LoginUseCase;
 import com.seoulection.identity.auth.application.port.in.LogoutUseCase;
 import com.seoulection.identity.auth.application.port.in.RefreshTokenUseCase;
 import com.seoulection.identity.auth.application.port.in.WithdrawUseCase;
+import com.seoulection.identity.auth.application.port.out.AppleAccountRevoker;
+import com.seoulection.identity.auth.application.port.out.AppleIdentityVerifier;
 import com.seoulection.identity.auth.application.port.out.RefreshTokenStore;
 import com.seoulection.identity.auth.application.port.out.RefreshTokenStore.StoredRefreshToken;
 import com.seoulection.identity.auth.application.port.out.SocialIdTokenVerifier;
@@ -40,7 +43,7 @@ import java.time.Instant;
 @Slf4j
 @Service
 @RequiredArgsConstructor
-public class AuthService implements LoginUseCase, GoogleLoginUseCase, RefreshTokenUseCase,
+public class AuthService implements LoginUseCase, GoogleLoginUseCase, AppleLoginUseCase, RefreshTokenUseCase,
         LogoutUseCase, ChangePasswordUseCase, WithdrawUseCase {
 
     private final AccountService accountService;
@@ -49,6 +52,8 @@ public class AuthService implements LoginUseCase, GoogleLoginUseCase, RefreshTok
     private final AccessTokenBlacklist accessTokenBlacklist;
     private final TokenGenerationStore tokenGenerationStore;
     private final SocialIdTokenVerifier socialIdTokenVerifier;
+    private final AppleIdentityVerifier appleIdentityVerifier;
+    private final AppleAccountRevoker appleAccountRevoker;
 
     /**
      * 구글 로그인 — ID 토큰을 검증하고, 계정을 찾거나 만든 뒤 <b>우리 토큰</b>을 발급한다.
@@ -72,6 +77,15 @@ public class AuthService implements LoginUseCase, GoogleLoginUseCase, RefreshTok
     public LoginResult loginWithGoogle(SocialLoginCommand command) {
         SocialIdTokenVerifier.SocialAccount account = socialIdTokenVerifier.verify(command.idToken());
         UserResult user = accountService.socialLogin(account, command);
+        TokenPair tokens = issueAndStore(user.id(), tokenGenerationStore.current(user.id()));
+        return new LoginResult(user, tokens);
+    }
+
+    /** 애플 로그인 — 구글과 같은 흐름이고, 계정 조회만 애플 {@code sub} 기준이다({@link AccountService#appleLogin}). */
+    @Override
+    public LoginResult loginWithApple(SocialLoginCommand command) {
+        SocialIdTokenVerifier.SocialAccount account = appleIdentityVerifier.verify(command.idToken());
+        UserResult user = accountService.appleLogin(account, command);
         TokenPair tokens = issueAndStore(user.id(), tokenGenerationStore.current(user.id()));
         return new LoginResult(user, tokens);
     }
@@ -158,6 +172,21 @@ public class AuthService implements LoginUseCase, GoogleLoginUseCase, RefreshTok
      */
     @Override
     public void withdraw(AuthenticatedUser user) {
+        withdraw(user, null);
+    }
+
+    /**
+     * 애플 계정이면 <b>먼저</b> 애플 토큰을 폐기하고, 성공했을 때만 탈퇴시킨다.
+     *
+     * <p>순서가 거꾸로면 폐기가 실패했을 때(코드 만료·다른 애플 계정) 우리 쪽 계정은 이미 지워져
+     * 다시 시도할 방법이 없다 — 애플 쪽 연결만 영영 남는다.
+     */
+    @Override
+    public void withdraw(AuthenticatedUser user, String appleAuthorizationCode) {
+        String appleSubject = accountService.appleSubject(user.userId());
+        if (appleSubject != null) {
+            appleAccountRevoker.revoke(appleAuthorizationCode, appleSubject);
+        }
         accountService.withdraw(user.userId());
         tokenGenerationStore.invalidateAll(user.userId());
     }

@@ -55,6 +55,7 @@ public class GatewaySecurityConfig {
                                 "/api/v1/auth/login",
                                 "/api/v1/auth/refresh",
                                 "/api/v1/auth/google",
+                                "/api/v1/auth/apple",
                                 // 비회원 추천 — 답변을 저장하지 않으므로 공개다.
                                 "/api/v1/products/guest-recommend",
                                 "/api/v1/products/guest-recommend/detail").permitAll()

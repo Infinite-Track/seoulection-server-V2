@@ -179,6 +179,47 @@ class AuthControllerTest {
     }
 
     @Test
+    @DisplayName("애플 로그인은 공개 엔드포인트이고 SIGNUP_INFO_REQUIRED 를 400 으로 그대로 전달한다")
+    void apple_isPublicAndPreservesSignupChallenge() throws Exception {
+        given(authService.loginWithApple(any()))
+                .willThrow(new AuthException(Reason.SIGNUP_INFO_REQUIRED, "signup required"));
+
+        mockMvc.perform(post("/api/v1/auth/apple")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"idToken\":\"apple-token\"}"))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.error.code").value("SIGNUP_INFO_REQUIRED"));
+    }
+
+    @Test
+    @DisplayName("애플 로그인 응답은 /auth/login 과 같은 모양이고 appleAccount 를 싣는다")
+    void apple_returnsTokensWithAppleFlag() throws Exception {
+        Instant expiresAt = Instant.now().plus(30, ChronoUnit.MINUTES);
+        given(authService.loginWithApple(any())).willReturn(new LoginResult(
+                new UserResult(1L, "relay@privaterelay.appleid.com", "Member", 2000, true),
+                new TokenPair(
+                        new IssuedToken("access-token-value", expiresAt),
+                        new IssuedToken("refresh-token-value", expiresAt.plus(14, ChronoUnit.DAYS)))));
+
+        mockMvc.perform(post("/api/v1/auth/apple")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"idToken\":\"apple-token\"}"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.user.appleAccount").value(true))
+                .andExpect(jsonPath("$.accessToken").value("access-token-value"));
+    }
+
+    @Test
+    @DisplayName("애플 로그인 — 빈 토큰·만 14세 미만(false)은 서비스에 닿기 전에 400")
+    void apple_rejectsBlankTokenAndUnderage() throws Exception {
+        for (String body : java.util.List.of("{\"idToken\":\"\"}", "{\"idToken\":\"t\",\"ageOver14\":false}")) {
+            mockMvc.perform(post("/api/v1/auth/apple").contentType(MediaType.APPLICATION_JSON).content(body))
+                    .andExpect(status().isBadRequest());
+        }
+        then(authService).shouldHaveNoInteractions();
+    }
+
+    @Test
     @DisplayName("이미 사용 중인 이메일이면 409 DUPLICATE_EMAIL")
     void signup_duplicateEmail_returns409() throws Exception {
         given(accountService.signUp(any()))
