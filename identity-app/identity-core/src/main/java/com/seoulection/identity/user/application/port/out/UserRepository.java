@@ -19,6 +19,9 @@ public interface UserRepository {
 
     boolean existsByEmail(String email);
 
+    /** 애플 계정은 이메일이 아니라 애플 {@code sub} 로 찾는다. */
+    Optional<User> findByAppleSubject(String appleSubject);
+
     /** 회원 탈퇴. 구현은 soft-delete다(어댑터의 @SQLDelete가 deleted_at을 찍는다). */
     void delete(User user);
 }

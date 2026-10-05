@@ -38,6 +38,11 @@ public class UserRepositoryImpl implements UserRepository {
     }
 
     @Override
+    public Optional<User> findByAppleSubject(String appleSubject) {
+        return jpaRepository.findByAppleSubject(appleSubject).map(UserJpaEntity::toDomain);
+    }
+
+    @Override
     public void delete(User user) {
         // deleteById → 활성 행을 로드(@SQLRestriction)해 remove → @SQLDelete가 UPDATE deleted_at 실행(soft-delete).
         jpaRepository.deleteById(user.id());

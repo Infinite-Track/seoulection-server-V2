@@ -35,10 +35,22 @@ public class UserAccountAdapter implements UserAccountPort {
         return userRepository.existsByEmail(email);
     }
 
+    @Override
+    public Optional<UserAccount> findByAppleSubject(String appleSubject) {
+        return userRepository.findByAppleSubject(appleSubject).map(UserAccountAdapter::toAccount);
+    }
+
     /** ⚠️ 유일 제약 위반({@code DataIntegrityViolationException})은 감싸지 않고 그대로 올린다 — auth 가 409 로 바꾼다. */
     @Override
     public UserAccount create(String email, String passwordHash, String nickname, int birthYear) {
         return toAccount(userRepository.save(User.create(email, passwordHash, nickname, birthYear)));
+    }
+
+    @Override
+    public UserAccount createApple(String email, String passwordHash, String nickname, int birthYear,
+                                   String appleSubject) {
+        return toAccount(userRepository.save(
+                User.createApple(email, passwordHash, nickname, birthYear, appleSubject)));
     }
 
     @Override
@@ -53,6 +65,7 @@ public class UserAccountAdapter implements UserAccountPort {
     }
 
     private static UserAccount toAccount(User user) {
-        return new UserAccount(user.id(), user.email(), user.password(), user.nickname(), user.birthYear());
+        return new UserAccount(user.id(), user.email(), user.password(), user.nickname(), user.birthYear(),
+                user.appleSubject());
     }
 }

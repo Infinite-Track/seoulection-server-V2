@@ -8,6 +8,12 @@ package com.seoulection.identity.auth.domain.model;
  * core 가 auth 를 조립하므로 auth 가 core 를 알면 순환이다.
  *
  * @param passwordHash 이미 해시된 값. 소셜 전용 계정은 아무도 평문을 모르는 해시다.
+ * @param appleSubject 애플 계정의 {@code sub}. {@code null} 이면 애플로 만든 계정이 아니다.
  */
-public record UserAccount(Long id, String email, String passwordHash, String nickname, Integer birthYear) {
+public record UserAccount(Long id, String email, String passwordHash, String nickname, Integer birthYear,
+                          String appleSubject) {
+
+    public boolean isAppleAccount() {
+        return appleSubject != null;
+    }
 }

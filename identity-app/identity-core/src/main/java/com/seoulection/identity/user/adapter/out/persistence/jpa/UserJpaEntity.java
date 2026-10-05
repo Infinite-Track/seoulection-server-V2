@@ -90,8 +90,12 @@ public class UserJpaEntity {
      */
     private Integer birthYear;
 
+    /** 애플 계정의 {@code sub}. null = 애플 계정 아님. 유일 제약은 V3 마이그레이션이 건다(uk_users_apple_subject). */
+    @Column(unique = true)
+    private String appleSubject;
+
     private UserJpaEntity(Long id, String email, String password, String nickname,
-                          Instant createdAt, Instant ageConfirmedAt, Integer birthYear) {
+                          Instant createdAt, Instant ageConfirmedAt, Integer birthYear, String appleSubject) {
         this.id = id;
         this.email = email;
         this.password = password;
@@ -99,14 +103,15 @@ public class UserJpaEntity {
         this.createdAt = createdAt;
         this.ageConfirmedAt = ageConfirmedAt;
         this.birthYear = birthYear;
+        this.appleSubject = appleSubject;
     }
 
     static UserJpaEntity fromDomain(User u) {
         return new UserJpaEntity(u.id(), u.email(), u.password(), u.nickname(),
-                u.createdAt(), u.ageConfirmedAt(), u.birthYear());
+                u.createdAt(), u.ageConfirmedAt(), u.birthYear(), u.appleSubject());
     }
 
     User toDomain() {
-        return new User(id, email, password, nickname, createdAt, ageConfirmedAt, birthYear);
+        return new User(id, email, password, nickname, createdAt, ageConfirmedAt, birthYear, appleSubject);
     }
 }

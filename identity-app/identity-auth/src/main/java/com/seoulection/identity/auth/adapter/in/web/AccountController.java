@@ -6,6 +6,7 @@ import com.seoulection.common.response.ApiResponse;
 import com.seoulection.configuration.security.AuthenticatedUser;
 import com.seoulection.identity.auth.application.dto.command.ChangePasswordCommand;
 import com.seoulection.identity.auth.adapter.in.web.dto.request.ChangePasswordRequest;
+import com.seoulection.identity.auth.adapter.in.web.dto.request.WithdrawalRequest;
 import com.seoulection.identity.auth.adapter.in.web.dto.response.TokenResponse;
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
@@ -53,13 +54,17 @@ public class AccountController {
     }
 
     /**
-     * Google 전용 회원 탈퇴 — 인증된 현재 사용자를 soft-delete하고 모든 토큰을 무효화한다(전 기기 즉시 로그아웃).
-     * 서비스 비밀번호가 없는 계정이므로 별도 요청 본문을 받지 않는다.
+     * 회원 탈퇴 — 인증된 현재 사용자를 soft-delete하고 모든 토큰을 무효화한다(전 기기 즉시 로그아웃).
+     *
+     * <p>본문은 <b>애플 계정만</b> 보낸다({@code appleAuthorizationCode}). 애플 계정이면 애플 토큰을 먼저 폐기하고,
+     * 코드가 없으면 400 이다 — 프론트는 {@code appleAccount} 를 보고 탈퇴 전에 애플 재인증을 띄운다.
+     * 그 밖의 계정은 본문 없이 부른다(보내도 무시된다).
      * 본문·봉투 없이 204. 클라이언트는 로컬 토큰을 폐기하고 로그인 화면으로 보낸다.
      */
     @DeleteMapping("/me")
     @ResponseStatus(HttpStatus.NO_CONTENT)
-    public void withdraw(@AuthenticationPrincipal AuthenticatedUser user) {
-        withdraw.withdraw(user);
+    public void withdraw(@AuthenticationPrincipal AuthenticatedUser user,
+                         @RequestBody(required = false) WithdrawalRequest request) {
+        withdraw.withdraw(user, request == null ? null : request.appleAuthorizationCode());
     }
 }
