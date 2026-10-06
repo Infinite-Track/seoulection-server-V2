@@ -95,3 +95,72 @@ def test_skin_call_forwards_gateway_identity_and_no_token():
         sent=http_get.call_args.kwargs["headers"]
         assert {k:sent[k] for k in GATEWAY_IDENTITY} == GATEWAY_IDENTITY
         assert "Authorization" not in sent
+
+
+def _report_item(item_id, report_id, version, at, product_id, rank, score):
+    from datetime import datetime, timezone
+    from decimal import Decimal
+    return {"recommendation_item_id": item_id, "skin_report_id": report_id, "algorithm_version": version,
+            "recommended_at": datetime.fromisoformat(at).replace(tzinfo=timezone.utc), "product_id": product_id,
+            "rank": rank, "final_score": Decimal(score), "risk_score": Decimal("0.010"), "product_name": product_id}
+
+
+def test_reports_require_identity():
+    assert client.get("/api/v1/recommendations/reports").status_code == 401
+    assert client.get("/api/v1/recommendations/reports/29").status_code == 401
+
+
+def test_reports_group_one_row_per_skin_report():
+    from datetime import datetime, timezone
+    last = datetime(2026, 10, 6, 8, 45, 24, tzinfo=timezone.utc)
+    with patch("app.api.member.get_connection", return_value=nullcontext(MagicMock())), \
+         patch("app.api.member.HistoryRepository") as history:
+        history.return_value.report_summaries.return_value = [{"skin_report_id": 29, "last_recommended_at": last}]
+        history.return_value.report_items.return_value = [
+            _report_item(1, 29, "v2.1", "2026-10-06T08:42:44", "old", 1, "0.900"),
+            _report_item(2, 29, "v2.2", "2026-10-06T08:45:24", "a", 1, "0.240"),
+            _report_item(3, 29, "v2.2", "2026-10-06T08:45:24", "b", 2, "0.230"),
+            _report_item(4, 29, "v2.2", "2026-10-06T08:45:24", "c", 3, "0.220"),
+            _report_item(5, 29, "v2.2", "2026-10-06T08:42:51", "a", 4, "0.100"),
+        ]
+        response = client.get("/api/v1/recommendations/reports", headers=GATEWAY_IDENTITY)
+        assert response.status_code == 200
+        body = response.json()
+        assert history.return_value.report_summaries.call_args.args == (7, None, 20)
+        assert history.return_value.report_items.call_args.args == (7, [29])
+        assert body["has_next"] is False and body["next_cursor"] is None
+        assert body["reports"][0]["skin_report_id"] == 29
+        assert body["reports"][0]["product_count"] == 4
+        assert [i["product_id"] for i in body["reports"][0]["preview_items"]] == ["a", "b", "c"]
+
+
+def test_reports_next_cursor_is_last_report():
+    from datetime import datetime, timezone
+    at = datetime(2026, 10, 6, 8, 45, 24, tzinfo=timezone.utc)
+    with patch("app.api.member.get_connection", return_value=nullcontext(MagicMock())), \
+         patch("app.api.member.HistoryRepository") as history:
+        history.return_value.report_summaries.return_value = [
+            {"skin_report_id": 29, "last_recommended_at": at},
+            {"skin_report_id": 28, "last_recommended_at": at},
+        ]
+        history.return_value.report_items.return_value = []
+        body = client.get("/api/v1/recommendations/reports?size=1", headers=GATEWAY_IDENTITY).json()
+        assert body["has_next"] is True
+        assert decode_cursor(body["next_cursor"]) == (at, 29)
+
+
+def test_report_detail_orders_items_and_is_scoped_to_user():
+    with patch("app.api.member.get_connection", return_value=nullcontext(MagicMock())), \
+         patch("app.api.member.HistoryRepository") as history:
+        history.return_value.report_items.return_value = [
+            _report_item(1, 29, "v2.2", "2026-10-06T08:42:44", "first", 1, "0.248"),
+            _report_item(2, 29, "v2.2", "2026-10-06T08:45:24", "retry", 1, "0.231"),
+        ]
+        body = client.get("/api/v1/recommendations/reports/29", headers=GATEWAY_IDENTITY).json()
+        assert history.return_value.report_items.call_args.args == (7, [29])
+        assert [i["product_id"] for i in body["items"]] == ["first", "retry"]
+        assert body["last_recommended_at"].startswith("2026-10-06T08:45:24")
+
+        history.return_value.report_items.return_value = []
+        empty = client.get("/api/v1/recommendations/reports/30", headers=GATEWAY_IDENTITY).json()
+        assert empty["items"] == [] and empty["last_recommended_at"] is None

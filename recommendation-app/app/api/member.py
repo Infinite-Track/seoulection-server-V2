@@ -7,9 +7,10 @@ from app.core.errors import ServiceError
 from app.db.postgres import get_connection
 from app.db.redis import get_redis
 from app.core.config import settings
-from app.repository.history_repository import HistoryRepository
+from app.repository.history_repository import HistoryRepository, encode_cursor
 from app.repository.recommendation_exclusion_repository import RecommendationExclusionRepository
 from app.services.recommendation_service import RecommendationService, normalize_category, PRODUCT_CATEGORY_KEYWORDS
+from app.services import report_ordering
 from app.services.service_clients import RemoteProductRepository, skin_input, latest_skin_input, catalog_items
 from app.scoring.algorithms import resolve_match_algorithm
 from app.schemas.recommendation import SkinCategorySnapshot
@@ -52,6 +53,42 @@ def recommend_member(body: MemberRequest, identity: Identity = Depends(current_i
 def history(cursor: str | None = None, size: int = Query(default=20,ge=1,le=100), user_id: int = Depends(current_user)):
     with get_connection() as connection:
         return HistoryRepository(connection).page(user_id,cursor,size)
+
+# 추천 이력 목록 한 줄에 미리 보여줄 상품 수.
+REPORT_PREVIEW_SIZE = 3
+
+@router.get("/api/v1/recommendations/reports")
+def reports(cursor: str | None = None, size: int = Query(default=20,ge=1,le=50), user_id: int = Depends(current_user)):
+    """추천 이력 목록 — 피부 리포트 하나를 한 줄로(마지막 추천 시각 최신순). 같은 리포트로 받은 처음 추천과
+    Recommend again 은 언제 받았든 한 줄이다. 묶는 규칙을 화면마다 두지 않으려고 서버에서 묶는다(V1 #77)."""
+    with get_connection() as connection:
+        repository = HistoryRepository(connection)
+        rows = repository.report_summaries(user_id, cursor, size)
+        has_next = len(rows) > size
+        rows = rows[:size]
+        items = repository.report_items(user_id, [row["skin_report_id"] for row in rows])
+    by_report = {}
+    for item in items:
+        by_report.setdefault(item["skin_report_id"], []).append(item)
+    summaries = []
+    for row in rows:
+        ordered = report_ordering.order(by_report.get(row["skin_report_id"], []))
+        summaries.append({"skin_report_id": row["skin_report_id"], "last_recommended_at": row["last_recommended_at"],
+                          "product_count": len(ordered), "preview_items": ordered[:REPORT_PREVIEW_SIZE]})
+    next_cursor = None
+    if has_next and rows:
+        last = rows[-1]
+        next_cursor = encode_cursor(last["last_recommended_at"], last["skin_report_id"])
+    return {"reports": summaries, "next_cursor": next_cursor, "has_next": has_next}
+
+@router.get("/api/v1/recommendations/reports/{skin_report_id}")
+def report(skin_report_id: int, user_id: int = Depends(current_user)):
+    """피부 리포트 하나로 받은 추천 전부(중복 제거, 최신 알고리즘 버전 먼저, 점수 높은 순). Your Picks 와 이력 상세가 쓴다.
+    남의 리포트이거나 아직 추천을 안 받았으면 빈 목록이다."""
+    with get_connection() as connection:
+        items = HistoryRepository(connection).report_items(user_id, [skin_report_id])
+    last = max((item["recommended_at"] for item in items), default=None)
+    return {"skin_report_id": skin_report_id, "last_recommended_at": last, "items": report_ordering.order(items)}
 
 @router.get("/api/v1/recommendations/items/{item_id}")
 def item(item_id: int, identity: Identity = Depends(current_identity)):
