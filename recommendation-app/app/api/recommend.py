@@ -46,6 +46,7 @@ def recommend(request: RecommendRequest):
             results = service.recommend(
                 user_id=request.user_id,
                 skin_type_code=request.skin_type_code,
+                skin_report_id=request.skin_report_id,
                 categories=request.categories,
                 limit=request.limit,
                 match_algorithm=match_algorithm,

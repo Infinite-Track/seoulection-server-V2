@@ -34,11 +34,9 @@ def calculate_risk_penalty(
         to_user_need(user_features.get("pores_score", 1.0)),
     )
 
-    irritation_sensitivity = max(
-        to_user_need(user_features.get("sensitivity_score", 1.0)),
-        to_user_need(user_features.get("red_spot_score", 1.0)),
-        to_user_need(user_features.get("rough_score", 1.0)),
-    )
+    # 자극 민감도는 민감도 점수로만 본다. 거칠기·홍조까지 max로 묶으면 둘 중 하나만 낮아도
+    # 레티놀 같은 효능 성분(INCI 자극도 high)이 점수 0이 되어, 주름·여드름 고민에 맞는 제품이 빠졌다.
+    irritation_sensitivity = to_user_need(user_features.get("sensitivity_score", 1.0))
 
     comedogenic_penalty = (
             comedogenic_sensitivity

@@ -83,6 +83,13 @@ def build_product_vector(product: dict, features: list[str] = PRODUCT_FEATURES) 
     ]
 
 
+def emphasize_by_need(user_vector: list[float], exponent: float) -> list[float]:
+    """필요도를 거듭제곱해 큰 고민을 더 크게 반영한다. 차이가 근소하면 결과도 근소하게 남는다."""
+    if exponent == 1.0:
+        return user_vector
+    return [value ** exponent for value in user_vector]
+
+
 def dot_product(user_vector: list[float], product_vector: list[float]) -> float:
     return sum(
         user_value * product_value
@@ -133,10 +140,15 @@ def calculate_match_score(
     features = [f for f in PRODUCT_FEATURES if f not in match_algorithm.excluded_features]
     user_vector = build_user_vector(user_features, features)
     product_vector = build_product_vector(product, features)
+    # 필요도 강조는 순위(강도 점수)에만 쓴다. 내적·코사인·추천 이유는 사용자의 실제 필요도로 계산한다.
+    ranking_vector = emphasize_by_need(
+        user_vector,
+        getattr(match_algorithm, "need_exponent", 1.0),
+    )
 
     dot_product_score = dot_product(user_vector, product_vector)
     cosine_score = cosine_similarity(user_vector, product_vector)
-    strength_score = need_weighted_product_strength(user_vector, product_vector)
+    strength_score = need_weighted_product_strength(ranking_vector, product_vector)
     match_score = match_algorithm.calculate(
         MatchComponents(
             dot_product=dot_product_score,

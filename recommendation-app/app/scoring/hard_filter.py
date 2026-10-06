@@ -34,7 +34,10 @@ def apply_hard_filter(avoidances: list[str], product: dict) -> list[str]:
 
     if (
             avoidance_set & FRAGRANCE_SENSITIVE_AVOIDANCE_CODES
-            and product.get("fragrance_risk", 0) == 1
+            and (
+                    product.get("fragrance_risk", 0) == 1
+                    or product.get("fragrance_ingredient_hit", 0) == 1
+            )
     ):
         reasons.append("fragrance_allergy_risk")
 

@@ -39,11 +39,13 @@ def recommend_member(body: MemberRequest, identity: Identity = Depends(current_i
     results = service.recommend(user_id=user_id, skin_type_code=skin["skin_type_code"],
         categories=[SkinCategorySnapshot.model_validate(c) for c in skin["categories"]],
         limit=body.limit, match_algorithm=algorithm, category=category, avoidances=skin["avoidances"], persist_exclusions=False,
-        avoid_ingredient_groups=skin.get("avoid_ingredient_groups", []), avoid_ingredient_names=skin.get("avoid_ingredient_names", []))
+        avoid_ingredient_groups=skin.get("avoid_ingredient_groups", []), avoid_ingredient_names=skin.get("avoid_ingredient_names", []),
+        skin_report_id=body.skinReportId)
     with get_connection() as connection:
         results = HistoryRepository(connection).record(user_id, body.skinReportId, algorithm.version, results)
     try:
-        service.recommendation_exclusion_repository.add(user_id=user_id, product_ids=[r["product_id"] for r in results])
+        # 제외 목록은 피부 리포트 단위다 — 새로 분석한 리포트는 처음부터 다시 추천한다(V1 #76).
+        service.recommendation_exclusion_repository.add(skin_report_id=body.skinReportId, product_ids=[r["product_id"] for r in results])
     except RedisError:
         logging.getLogger(__name__).exception("Could not update recommendation exclusions after history commit")
     return {"user_id":user_id,"algorithm":algorithm.version,"results":results}
