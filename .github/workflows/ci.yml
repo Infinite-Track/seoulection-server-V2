@@ -325,7 +325,7 @@ jobs:
 
   # 추천 서버(Python) — 하나뿐이라 matrix 없이 따로 둔다.
   image-recommendation:
-    name: 이미지 recommendation-server
+    name: 이미지 recommendation
     needs: [test, changes]
     if: needs.changes.outputs.recommendation == 'true'
     runs-on: ubuntu-latest
@@ -349,12 +349,14 @@ jobs:
           username: ${{ github.actor }}
           password: ${{ secrets.GITHUB_TOKEN }}
 
-      # 이미지 이름은 V1 시절 이름을 그대로 쓴다 — 이미 GHCR 에 있는 패키지와 이어진다.
+      # 🔴 V1(seoulection-server 저장소)의 seoulection-recommendation-server 와 이름을 나눈다.
+      #    그 패키지는 V1 저장소에 연결돼 있어 V2 CI 의 업로드가 거부될 수 있고, 같은 칸을 쓰면
+      #    sha 태그가 어느 저장소의 커밋인지 구분되지 않고 latest 를 서로 덮어쓴다.
       - name: 이미지 이름·태그 계산
         id: meta
         uses: docker/metadata-action@v6
         with:
-          images: ghcr.io/${{ github.repository_owner }}/seoulection-recommendation-server
+          images: ghcr.io/${{ github.repository_owner }}/seoulection-recommendation
           tags: |
             type=sha,prefix=sha-,format=short
             type=raw,value=latest,enable={{is_default_branch}}
