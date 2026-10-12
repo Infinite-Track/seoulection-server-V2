@@ -88,8 +88,7 @@ jobs:
     outputs:
       # 'true' / 'false'. 버튼으로 실행했으면 무조건 'true'(전부 테스트·빌드).
       #   문법: A && 'true' || B  →  "A면 'true', 아니면 B"
-      #   steps.paths.outputs.api = 아래 id: paths step 이 만든 'api' 그룹 결과
-      api: ${{ github.event_name == 'workflow_dispatch' && 'true' || steps.paths.outputs.api }}
+      #   steps.paths.outputs.recommendation = 아래 id: paths step 이 만든 'recommendation' 그룹 결과
       recommendation: ${{ github.event_name == 'workflow_dispatch' && 'true' || steps.paths.outputs.recommendation }}
       # 빌드할 Java 서비스 표(JSON). image-java job 의 matrix 로 그대로 들어간다.
       #   steps.java-list.outputs.matrix = 아래 id: java-list step 이 "matrix=..." 로 적은 값
@@ -105,7 +104,7 @@ jobs:
       #   입력: with.filters  (Action 이 정한 입력칸 이름 — 여기에 그룹을 적는다)
       #   출력: steps.paths.outputs.<그룹이름> = 'true'/'false'     ← 그룹 이름은 우리가 정한다
       #         steps.paths.outputs.changes    = 걸린 그룹 이름 목록  ← 이 이름은 Action 이 정했다
-      #                                          예: ["shared","api","skin"]
+      #                                          예: ["shared","skin"]
       #   ※ outputs.changes 는 위 job 이름 changes 와 우연히 같은 단어일 뿐 관계없다.
       - name: 변경 경로 확인
         id: paths
@@ -130,14 +129,6 @@ jobs:
               - '.dockerignore'
               # 워크플로를 고친 PR에서 이미지 빌드가 실제로 도는지 확인하려면 이것도 "변경"으로 쳐야 한다.
               - '.github/workflows/ci.yml'
-            # "Java 쪽이 하나라도 바뀌었나" — 큰 묶음(기존과 같은 의미)
-            api:
-              - *shared
-              - 'gateway-app/**'
-              - 'identity-app/**'
-              - 'skin-app/**'
-              - 'product-app/**'
-              - 'notification-app/**'
             # 서비스별 그룹 = 공통 경로 + 자기 폴더
             gateway:
               - *shared
@@ -188,7 +179,7 @@ jobs:
             MATRIX=$(jq -c . <<<"$SERVICES")
           else
             # 표에서 "바뀐 목록에 이름이 있는 줄"만 남긴다.
-            # shared·api·recommendation 은 표에 없는 이름이라 자연히 빠진다.
+            # shared·recommendation 은 표에 없는 이름이라 자연히 빠진다.
             MATRIX=$(jq -c --argjson changed "$CHANGED" \
               '[.[] | select(.service as $s | $changed | index($s))]' <<<"$SERVICES")
           fi
