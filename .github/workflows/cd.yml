@@ -1,0 +1,57 @@
+name: CD
+
+# ─────────────────────────────────────────────────────────────────────────────
+# main 전용 — "합쳐진 코드를 내보낼 준비"
+#   테스트 → 이미지 빌드 → GHCR 업로드. 배포(클러스터·서버 반영)는 아직 하지 않는다.
+#   실제 작업 내용은 _pipeline.yml 에 있다. 이 파일은 언제·어떤 권한으로·업로드 여부만 정한다.
+#   나중에 EKS 배포 job 을 붙이면 이 파일에 추가한다(강한 권한을 PR 경로와 떨어진 곳에 두려고 분리했다).
+# ─────────────────────────────────────────────────────────────────────────────
+
+on:
+  # main 에 머지(push)됐을 때 — 경로 조건은 ci.yml 과 같다
+  push:
+    branches: [main]
+    paths:
+      # 🔴 ci.yml 의 on.pull_request.paths 와 항상 같게 유지할 것.
+      - 'common/**'
+      - 'configuration/**'
+      - 'gateway-app/**'
+      - 'identity-app/**'
+      - 'notification-app/**'
+      - 'product-app/**'
+      - 'skin-app/**'
+      - 'recommendation-app/**'
+      - 'settings.gradle.kts'
+      - 'build.gradle.kts'
+      - 'gradle/**'
+      - 'gradlew'
+      - '.dockerignore'
+      - '.github/workflows/ci.yml'
+      - '.github/workflows/cd.yml'
+      - '.github/workflows/_pipeline.yml'
+  # 사람이 버튼을 눌렀을 때 (GitHub → Actions 탭 → CD → "Run workflow")
+  #   코드가 안 바뀌어도 이미지를 "전부" 지금 main 코드로 다시 만들어 올린다. 쓰는 경우:
+  #     - 베이스 이미지(Java 등) 보안 패치를 반영할 때 (우리 코드는 그대로라 자동으로는 안 돈다)
+  #     - 새 서비스를 필터에 넣는 걸 깜빡해서 빌드가 아예 안 돌았을 때
+  #   ※ 일시적 빌드 실패는 이게 아니라 실패한 실행 화면의 "Re-run failed jobs" 로 다시 돌린다.
+  #     단 오래된 실행을 re-run 하면 옛 커밋에 latest 가 다시 붙으니, 그때는 이 버튼을 쓴다.
+  workflow_dispatch:
+
+# 🔴 main은 취소하지 않는다 — 이미지는 "그 커밋에서 바뀐 것"만 빌드하므로, 앞 실행이 취소되면
+#    그 커밋에서 바뀐 서비스의 이미지가 영영 만들어지지 않는다(다음 실행은 자기 변경만 본다).
+concurrency:
+  group: cd-main
+  cancel-in-progress: false
+
+jobs:
+  pipeline:
+    # 🔴 버튼은 아무 브랜치에서나 누를 수 있다 — main 이 아니면 아예 실행하지 않는다.
+    if: github.ref == 'refs/heads/main'
+    permissions:
+      contents: read
+      packages: write         # GHCR 업로드는 이 파일에서만 허용
+    uses: ./.github/workflows/_pipeline.yml
+    with:
+      push: true
+      # 버튼 실행이면 전부, main push 면 바뀐 서비스만
+      build-all: ${{ github.event_name == 'workflow_dispatch' }}
