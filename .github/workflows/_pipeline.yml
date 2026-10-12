@@ -1,0 +1,326 @@
+name: pipeline
+
+# ─────────────────────────────────────────────────────────────────────────────
+# CI·CD 공통 본체. 혼자서는 실행되지 않고 ci.yml(PR)·cd.yml(main)이 "호출"한다(재사용 워크플로).
+#   1) changes : 무엇이 바뀌었는지 판정하고, 빌드할 Java 서비스 목록을 만든다
+#   2) test    : 전체 테스트 (+ 추천 서버가 바뀌었으면 Python 테스트)
+#   3) image-java / image-recommendation : 바뀐 서비스의 이미지를 빌드한다 (inputs.push 면 GHCR 업로드)
+#
+# 왜 본체를 한 파일에 두나: ci·cd 에 빌드 설정을 복사하면 한쪽만 고쳤을 때
+#   "PR 에서 검증한 빌드"와 "main 에서 올리는 빌드"가 달라진다.
+#
+# 🔴 권한은 여기서 올리지 않는다 — 호출한 쪽(ci·cd)이 준 권한보다 많이 가질 수 없다.
+#    업로드 권한(packages: write)은 cd.yml 만 준다 → PR 경로에서는 실수로도 올릴 수 없다.
+# ─────────────────────────────────────────────────────────────────────────────
+
+on:
+  workflow_call:
+    inputs:
+      # GHCR 에 올릴지. ci=false, cd=true
+      push:
+        type: boolean
+        required: true
+      # 바뀐 것과 상관없이 전부 빌드할지. cd 의 버튼 실행(workflow_dispatch)일 때만 true
+      build-all:
+        type: boolean
+        required: true
+
+jobs:
+  # ═══════════════════════════════════════════════════════════════════════════
+  # 1) changes — 무엇이 바뀌었나
+  #    결과(outputs)를 뒤 job 들에 넘긴다. job 은 각자 다른 컴퓨터라 이렇게 내보내야 읽을 수 있다.
+  #    받는 쪽은 needs.changes.outputs.<이름> 으로 읽는다.
+  # ═══════════════════════════════════════════════════════════════════════════
+  changes:
+    name: 변경된 서버 확인
+    runs-on: ubuntu-latest
+    outputs:
+      # 'true' / 'false'. 전부 빌드면 무조건 'true'.
+      #   문법: A && 'true' || B  →  "A면 'true', 아니면 B"
+      #   steps.paths.outputs.recommendation = 아래 id: paths step 이 만든 'recommendation' 그룹 결과
+      recommendation: ${{ inputs.build-all && 'true' || steps.paths.outputs.recommendation }}
+      # 빌드할 Java 서비스 표(JSON). image-java job 의 matrix 로 그대로 들어간다.
+      #   steps.java-list.outputs.matrix = 아래 id: java-list step 이 "matrix=..." 로 적은 값
+      #   예: [{"service":"skin","dockerfile":"skin-app/Dockerfile"}]
+      java: ${{ steps.java-list.outputs.matrix }}
+    steps:
+      - name: 체크아웃
+        uses: actions/checkout@v7
+        with:
+          fetch-depth: 0    # 커밋 이력 전체 — 이전 커밋과 비교해야 "무엇이 바뀌었나"를 알 수 있다
+
+      # 바뀐 파일을 보고 "그룹마다" 걸렸는지 판정한다(dorny/paths-filter).
+      #   입력: with.filters  (Action 이 정한 입력칸 이름 — 여기에 그룹을 적는다)
+      #   출력: steps.paths.outputs.<그룹이름> = 'true'/'false'     ← 그룹 이름은 우리가 정한다
+      #         steps.paths.outputs.changes    = 걸린 그룹 이름 목록  ← 이 이름은 Action 이 정했다
+      #                                          예: ["shared","skin"]
+      #   ※ outputs.changes 는 위 job 이름 changes 와 우연히 같은 단어일 뿐 관계없다.
+      #   ※ 비교 기준은 호출한 쪽의 이벤트를 따른다: PR 이면 PR 의 기준 브랜치, main push 면 직전 커밋.
+      - name: 변경 경로 확인
+        id: paths
+        # 전부 빌드면 비교할 필요가 없으므로 건너뛴다.
+        if: ${{ !inputs.build-all }}
+        uses: dorny/paths-filter@v3
+        with:
+          # 🔴 서비스 그룹 이름(gateway·identity…)은 아래 SERVICES 표의 service 값과 같아야 한다.
+          #    다르면 그 서비스는 오류 없이 "조용히" 빌드되지 않는다.
+          # 🔴 서비스를 새로 만들면 네 곳에 추가할 것: ci.yml·cd.yml 의 on.paths · 여기 그룹 · 아래 SERVICES 표.
+          filters: |
+            # 모든 Java 서비스에 영향을 주는 경로.
+            # 앱끼리는 서로 참조하지 않고, 전부 common·configuration 을 쓴다(2026-10-12 build.gradle.kts 확인).
+            # &shared = 이 목록에 'shared' 라는 이름표를 붙인다(YAML 앵커). 아래에서 *shared 로 끼워 넣는다.
+            shared: &shared
+              - 'common/**'
+              - 'configuration/**'
+              - 'settings.gradle.kts'
+              - 'build.gradle.kts'
+              - 'gradle/**'
+              - 'gradlew'
+              - '.dockerignore'
+              # 워크플로를 고친 PR 에서 이미지 빌드가 실제로 도는지 확인하려면 이것도 "변경"으로 쳐야 한다.
+              - '.github/workflows/ci.yml'
+              - '.github/workflows/cd.yml'
+              - '.github/workflows/_pipeline.yml'
+            # 서비스별 그룹 = 공통 경로 + 자기 폴더
+            gateway:
+              - *shared
+              - 'gateway-app/**'
+            identity:
+              - *shared
+              - 'identity-app/**'
+            skin:
+              - *shared
+              - 'skin-app/**'
+            # product 두 모듈은 Dockerfile 을 같이 쓴다 — Dockerfile 이 바뀌면 둘 다 빌드.
+            product-catalog:
+              - *shared
+              - 'product-app/Dockerfile'
+              - 'product-app/product-catalog/**'
+            product-admin:
+              - *shared
+              - 'product-app/Dockerfile'
+              - 'product-app/product-admin/**'
+            notification:
+              - *shared
+              - 'notification-app/**'
+            # 추천 서버(Python)는 Java 공통 경로와 무관하다.
+            recommendation:
+              - 'recommendation-app/**'
+              - '.github/workflows/ci.yml'
+              - '.github/workflows/cd.yml'
+              - '.github/workflows/_pipeline.yml'
+
+      # "바뀐 그룹 이름 목록" → "빌드할 서비스 표"로 바꾼다.
+      #   표 한 줄 = 이미지 하나 (이름 · 어떤 Dockerfile · product 면 MODULE 값)
+      #   $GITHUB_OUTPUT 파일에 "matrix=값" 을 적으면 steps.java-list.outputs.matrix 로 읽을 수 있다.
+      - name: 빌드할 Java 서비스 목록
+        id: java-list
+        env:
+          BUILD_ALL: ${{ inputs.build-all }}
+          # 위 step 의 "걸린 그룹 이름 목록". 전부 빌드면 위 step 을 건너뛰어 빈 값이라 '[]' 로 채운다.
+          CHANGED: ${{ steps.paths.outputs.changes || '[]' }}
+        run: |
+          SERVICES='[
+            {"service":"gateway",         "dockerfile":"gateway-app/Dockerfile"},
+            {"service":"identity",        "dockerfile":"identity-app/Dockerfile"},
+            {"service":"skin",            "dockerfile":"skin-app/Dockerfile"},
+            {"service":"product-catalog", "dockerfile":"product-app/Dockerfile", "module":"product-catalog"},
+            {"service":"product-admin",   "dockerfile":"product-app/Dockerfile", "module":"product-admin"},
+            {"service":"notification",    "dockerfile":"notification-app/Dockerfile"}
+          ]'
+          if [ "$BUILD_ALL" = "true" ]; then
+            # 전부 빌드: 표 전체
+            MATRIX=$(jq -c . <<<"$SERVICES")
+          else
+            # 표에서 "바뀐 목록에 이름이 있는 줄"만 남긴다.
+            # shared·recommendation 은 표에 없는 이름이라 자연히 빠진다.
+            MATRIX=$(jq -c --argjson changed "$CHANGED" \
+              '[.[] | select(.service as $s | $changed | index($s))]' <<<"$SERVICES")
+          fi
+          echo "빌드 대상: $MATRIX"
+          echo "matrix=$MATRIX" >> "$GITHUB_OUTPUT"
+
+  # ═══════════════════════════════════════════════════════════════════════════
+  # 2) test — 테스트
+  #    main(cd)에서도 다시 돈다: PR A·B 가 각각 통과해도 합친 결과는 깨질 수 있다. 올리기 직전의 마지막 확인.
+  # ═══════════════════════════════════════════════════════════════════════════
+  test:
+    name: 서버 테스트
+    needs: changes          # changes 가 끝나야 시작하고, 그 결과를 needs.changes.outputs.* 로 읽는다
+    runs-on: ubuntu-latest
+    # 테스트에는 읽기만 있으면 된다(cd 에서 받은 업로드 권한도 여기선 내려놓는다).
+    permissions:
+      contents: read
+    # Testcontainers가 컨테이너를 못 받고 매달리면 러너가 6시간까지 돈다. 상한을 둔다.
+    timeout-minutes: 20
+    steps:
+      - name: 체크아웃
+        uses: actions/checkout@v7
+
+      - name: JDK 25 설치
+        uses: actions/setup-java@v5
+        with:
+          java-version: '25'
+          distribution: temurin
+
+      # ~/.gradle 캐시. 첫 실행은 의존성을 전부 받고(2~3분), 이후 실행은 복원해서 쓴다.
+      # ⚠️ Actions 캐시는 브랜치 스코프다 — main에서 한 번 돌기 전까지 PR은 캐시를 못 받는다.
+      # 캐시 대상이 ~/.gradle이라 빌드 위치와 무관하다(build-root-directory 입력은 v4에서 없어졌다).
+      - name: Gradle 설정 및 캐시
+        uses: gradle/actions/setup-gradle@v6
+
+      # JWT_SECRET은 build.gradle.kts의 tasks.withType<Test>가 주입한다 → 저장소 시크릿 등록 불필요.
+      # Testcontainers(postgres:17·mongo:8·redis:8)는 ubuntu-latest에 내장된 Docker를 쓴다.
+      - name: 테스트
+        run: ./gradlew test --no-daemon
+
+      # 실패했을 때 로그만 보고 원인을 찾기 어려우므로 HTML 리포트를 남긴다.
+      # 프로젝트가 여럿이라 와일드카드로 모든 서브프로젝트의 리포트를 모은다.
+      - name: 실패 시 테스트 리포트 업로드
+        if: failure()
+        uses: actions/upload-artifact@v7
+        with:
+          name: test-report
+          path: '**/build/reports/tests/test'
+          retention-days: 7
+
+      - name: Python 설치
+        if: needs.changes.outputs.recommendation == 'true'
+        uses: actions/setup-python@v6
+        with:
+          python-version: '3.10'
+
+      - name: recommendation-server 테스트
+        if: needs.changes.outputs.recommendation == 'true'
+        working-directory: recommendation-app
+        env:
+          DATABASE_URL: postgresql://postgres:postgres@localhost:5432/seoulection
+          REDIS_URL: redis://localhost:6379/0
+        run: |
+          python -m pip install --upgrade pip
+          python -m pip install -r requirements-dev.txt
+          python -m pytest -q
+
+  # ═══════════════════════════════════════════════════════════════════════════
+  # 3) 이미지 빌드
+  #    inputs.push = false (ci) → 빌드만 (main 머지 전에 "이미지가 만들어지는가"를 미리 확인)
+  #    inputs.push = true  (cd) → 빌드 + GHCR 업로드
+  #    업로드 권한(packages: write)은 여기서 선언하지 않는다 — cd.yml 이 준 것을 그대로 쓴다.
+  #
+  # 🔴 GHCR은 이미지 이름에 대문자를 허용하지 않는데 소유자명이 Infinite-Track이다.
+  #    metadata-action 이 소문자 변환과 태그 계산을 대신 해준다.
+  # 태그 두 개:
+  #   sha-<커밋7자리>  절대 안 바뀐다. 롤백·"지금 뜬 게 어느 커밋인가" 추적용
+  #   latest          main에서만. 손으로 띄워볼 때 편하다(운영 배포에는 쓰지 않는다 — likely-mistakes #21)
+  # ═══════════════════════════════════════════════════════════════════════════
+
+  # Java 서비스: changes 가 만든 표의 줄 수만큼 job 이 생긴다(각자 다른 컴퓨터에서 동시에).
+  #   예) skin 만 바뀜 → 1개 / common 이 바뀜 → 6개 / 아무것도 안 바뀜 → job 자체를 건너뜀
+  image-java:
+    name: 이미지 ${{ matrix.service }}
+    needs: [test, changes]      # 테스트를 통과해야만 빌드
+    # 표가 비었으면 건너뛴다(빈 matrix 는 GitHub 가 오류로 처리한다).
+    if: needs.changes.outputs.java != '[]'
+    runs-on: ubuntu-latest
+    # 첫 빌드는 Gradle 의존성을 전부 받는다(캐시가 비어 있을 때 수 분). 매달림 상한.
+    timeout-minutes: 30
+    strategy:
+      # 한 서비스가 실패해도 나머지는 끝까지 빌드한다 — 어디가 깨졌는지 한 번에 보인다.
+      fail-fast: false
+      matrix:
+        # changes job 이 넘긴 표(글자)를 fromJSON 으로 다시 목록으로 바꿔 그대로 쓴다.
+        # 표 한 줄의 키가 그대로 matrix.service · matrix.dockerfile · matrix.module 이 된다.
+        include: ${{ fromJSON(needs.changes.outputs.java) }}
+
+    steps:
+      - name: 체크아웃
+        uses: actions/checkout@v7
+
+      # build-push-action이 요구하는 빌더. 레이어 캐시를 Actions 캐시로 주고받으려면 필요하다.
+      - name: Buildx 설정
+        uses: docker/setup-buildx-action@v4
+
+      # 업로드하지 않으면 로그인도 필요 없다.
+      - name: GHCR 로그인
+        if: inputs.push
+        uses: docker/login-action@v4
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          # 실행마다 자동으로 발급되는 토큰. 권한은 호출한 쪽(cd.yml)이 정한다.
+          password: ${{ secrets.GITHUB_TOKEN }}
+
+      # 이미지 이름·태그 계산.
+      #   출력: steps.meta.outputs.tags / steps.meta.outputs.labels  ← 이 두 이름은 Action 이 정했다
+      - name: 이미지 이름·태그 계산
+        id: meta
+        uses: docker/metadata-action@v6
+        with:
+          images: ghcr.io/${{ github.repository_owner }}/seoulection-${{ matrix.service }}
+          tags: |
+            type=sha,prefix=sha-,format=short
+            type=raw,value=latest,enable={{is_default_branch}}
+
+      - name: 빌드 (push 면 업로드)
+        uses: docker/build-push-action@v7
+        with:
+          # ⚠️ 컨텍스트는 저장소 루트다 — 서비스가 common·configuration 을 project(":...") 로 참조한다.
+          context: .
+          file: ${{ matrix.dockerfile }}
+          # product 만 MODULE=... 을 넘기고, 나머지는 빈 값(그 Dockerfile 은 ARG 를 선언하지 않는다).
+          build-args: ${{ matrix.module && format('MODULE={0}', matrix.module) || '' }}
+          push: ${{ inputs.push }}
+          tags: ${{ steps.meta.outputs.tags }}
+          labels: ${{ steps.meta.outputs.labels }}
+          # 🔴 운영 노드는 x86 이다. 맥(arm64)에서 만든 이미지는 exec format error 로 안 뜬다.
+          platforms: linux/amd64
+          # 🔴 캐시를 서비스별로 나눈다 — 안 나누면 여러 job 이 같은 캐시를 서로 덮어써 매번 처음부터 빌드한다.
+          cache-from: type=gha,scope=${{ matrix.service }}
+          cache-to: type=gha,mode=max,scope=${{ matrix.service }}
+
+  # 추천 서버(Python) — 하나뿐이라 matrix 없이 따로 둔다.
+  image-recommendation:
+    name: 이미지 recommendation
+    needs: [test, changes]
+    if: needs.changes.outputs.recommendation == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+
+    steps:
+      - name: 체크아웃
+        uses: actions/checkout@v7
+
+      - name: Buildx 설정
+        uses: docker/setup-buildx-action@v4
+
+      - name: GHCR 로그인
+        if: inputs.push
+        uses: docker/login-action@v4
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+
+      # 🔴 V1(seoulection-server 저장소)의 seoulection-recommendation-server 와 이름을 나눈다.
+      #    그 패키지는 V1 저장소에 연결돼 있어 V2 CI 의 업로드가 거부될 수 있고, 같은 칸을 쓰면
+      #    sha 태그가 어느 저장소의 커밋인지 구분되지 않고 latest 를 서로 덮어쓴다.
+      - name: 이미지 이름·태그 계산
+        id: meta
+        uses: docker/metadata-action@v6
+        with:
+          images: ghcr.io/${{ github.repository_owner }}/seoulection-recommendation
+          tags: |
+            type=sha,prefix=sha-,format=short
+            type=raw,value=latest,enable={{is_default_branch}}
+
+      - name: 빌드 (push 면 업로드)
+        uses: docker/build-push-action@v7
+        with:
+          # Java 와 달리 자기 폴더만 컨텍스트로 쓴다.
+          context: ./recommendation-app
+          push: ${{ inputs.push }}
+          tags: ${{ steps.meta.outputs.tags }}
+          labels: ${{ steps.meta.outputs.labels }}
+          platforms: linux/amd64
+          cache-from: type=gha,scope=recommendation
+          cache-to: type=gha,mode=max,scope=recommendation
