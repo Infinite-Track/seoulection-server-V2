@@ -1,6 +1,7 @@
 package com.seoulection.survey.adapter.out.persistence.jpa;
 
 import com.seoulection.survey.domain.entity.SurveyQuestion;
+import com.seoulection.survey.domain.entity.SurveyQuestionRole;
 import com.seoulection.survey.domain.entity.SurveyQuestionTier;
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
@@ -48,7 +49,25 @@ public class SurveyQuestionJpaEntity {
     @Column(nullable = false, length = 32, columnDefinition = "varchar(32) default 'CORE'")
     private SurveyQuestionTier tier;
 
+    /**
+     * 이 문항의 답이 들어가는 지표({@code skin_score_policy.feature_key}). V11에서 추가. 점수 없는 문항은 null.
+     * FK는 마이그레이션이 건다 — 여기서 {@code @ManyToOne}으로 묶지 않는 이유는 survey와 skin 패키지가
+     * 영속 엔티티 수준에서 서로 참조하지 않게 하기 위해서다.
+     */
+    @Column(name = "feature_key", length = 64)
+    private String featureKey;
+
+    /** 같은 지표 안의 비중(0~100). {@code active}와 같은 이유로 기본값을 박는다(기존 행이 있는 테이블에 NOT NULL 추가). */
+    @Column(nullable = false, columnDefinition = "integer default 100")
+    private int weight;
+
+    /** 답을 점수에 어떻게 쓰나(CORE/MODIFIER/FLAG). 기본 CORE — 기존 점수 문항이 전부 CORE라 정확한 값이다. */
+    @Enumerated(EnumType.STRING)
+    @Column(nullable = false, length = 16, columnDefinition = "varchar(16) default 'SCORE'")
+    private SurveyQuestionRole role;
+
     SurveyQuestion toDomain() {
-        return new SurveyQuestion(questionKey, title, sortOrder, active, tier);
+        return new SurveyQuestion(questionKey, title, sortOrder, active, tier,
+                featureKey, weight, role == null ? SurveyQuestionRole.SCORE : role);
     }
 }
