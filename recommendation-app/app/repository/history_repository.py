@@ -18,6 +18,10 @@ def decode_cursor(cursor):
     except (ValueError, UnicodeError):
         raise ServiceError(400, "INVALID_CURSOR", "That recommendation cursor isn't valid.")
 
+def encode_cursor(stamp, identifier):
+    raw = f"{stamp.isoformat()}|{identifier}"
+    return base64.urlsafe_b64encode(raw.encode()).decode().rstrip("=")
+
 class HistoryRepository:
     def __init__(self, connection):
         self.connection = connection
@@ -72,9 +76,31 @@ class HistoryRepository:
         next_cursor = None
         if has_next:
             last = rows[-1]
-            raw = f"{last['recommended_at'].isoformat()}|{last['id']}"
-            next_cursor = base64.urlsafe_b64encode(raw.encode()).decode().rstrip("=")
+            next_cursor = encode_cursor(last['recommended_at'], last['id'])
         return {"items": [self.present(row) for row in rows], "next_cursor": next_cursor, "has_next": has_next}
+
+    def report_summaries(self, user_id, cursor, size):
+        """이 사용자가 추천을 받은 피부 리포트를 마지막 추천 시각 최신순(같으면 리포트 id 역순)으로 size+1 개까지.
+        커서는 (마지막 추천 시각, 리포트 id) 다 — 이력 item 커서와 같은 모양으로 싣는다."""
+        point = decode_cursor(cursor)
+        with self.connection.cursor(row_factory=dict_row) as db:
+            sql = """SELECT skin_report_id, max(recommended_at) AS last_recommended_at
+                     FROM recommendation_item WHERE user_id=%s GROUP BY skin_report_id"""
+            args = [user_id]
+            if point:
+                sql += " HAVING (max(recommended_at), skin_report_id) < (%s,%s)"
+                args.extend(point)
+            db.execute(sql + " ORDER BY last_recommended_at DESC, skin_report_id DESC LIMIT %s", (*args, size + 1))
+            return db.fetchall()
+
+    def report_items(self, user_id, report_ids):
+        """이 사용자의 해당 리포트들로 받은 추천 item 전부(순서 없음)."""
+        ids = list(dict.fromkeys(report_ids))
+        if not ids:
+            return []
+        with self.connection.cursor(row_factory=dict_row) as db:
+            db.execute("SELECT * FROM recommendation_item WHERE user_id=%s AND skin_report_id = ANY(%s)", (user_id, ids))
+            return [self.present(row) for row in db.fetchall()]
 
     def item(self, user_id, item_id):
         with self.connection.cursor(row_factory=dict_row) as db:
