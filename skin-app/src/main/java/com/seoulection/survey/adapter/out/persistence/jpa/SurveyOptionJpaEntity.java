@@ -57,7 +57,16 @@ public class SurveyOptionJpaEntity {
     @Column(nullable = false)
     private boolean active;
 
+    /** 이 선택지를 고르면 문항이 속한 지표 점수의 상한(0~100). V11에서 추가. 규칙 없는 보통 선택지는 null. */
+    @Column(name = "caps_feature_at")
+    private Integer capsFeatureAt;
+
+    /** 이 선택지를 고르면 피부과 진료 안내를 띄운다. V11에서 추가 — 기존 행이 있어 기본값을 박는다. */
+    @Column(name = "refer_dermatologist", nullable = false, columnDefinition = "boolean default false")
+    private boolean referDermatologist;
+
     SurveyOption toDomain() {
-        return new SurveyOption(id, questionKey, code, label, value, sortOrder, exclusive, active);
+        return new SurveyOption(id, questionKey, code, label, value, sortOrder, exclusive, active,
+                capsFeatureAt, referDermatologist);
     }
 }

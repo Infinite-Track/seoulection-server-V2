@@ -240,24 +240,24 @@ public class SurveyMasterDataSeeder implements ApplicationRunner {
     @Override
     public void run(ApplicationArguments args) {
         jdbcTemplate.update("""
-                insert into survey_question (question_key, title, sort_order, active, tier) values
-                    ('AVOIDANCE', 'Any of these apply to you?', 1, true, 'CORE'),
-                    ('WATER_DIRECT', 'How would you describe your skin''s hydration?', 2, true, 'CORE'),
-                    ('ROUGH_DIRECT', 'How would you describe your skin texture?', 3, true, 'CORE'),
-                    ('OILY_INTENSITY_DIRECT', 'How would you describe your skin''s oil level?', 4, true, 'CORE'),
-                    ('SENSITIVITY_DIRECT', 'How would you describe your skin''s overall sensitivity?', 5, true, 'CORE'),
-                    ('WATER_SITUATIONAL', 'How does your skin feel 30 minutes after cleansing, before applying any products?', 6, true, 'CORE'),
-                    ('ROUGH_SITUATIONAL', 'When you apply foundation or sunscreen, does it sit evenly, or does it lift in certain areas?', 7, true, 'CORE'),
-                    ('OILY_INTENSITY_SITUATIONAL', 'After your usual morning skincare routine — including sunscreen or makeup, if you use them — how soon does your skin start looking shiny or greasy?', 8, true, 'CORE'),
-                    ('SENSITIVITY_SITUATIONAL', 'When your skin encounters a change — such as a new skincare product, different weather, or stronger cleansing — how does it usually react?', 9, true, 'CORE'),
-                    ('SKIN_TYPE_CHECK', 'What''s your skin type?', 10, true, 'CORE'),
-                    ('AVOID_INGREDIENT', 'Any ingredients you''d rather avoid?', 11, true, 'CORE'),
-                    ('PORES_DIRECT', 'How visible are your pores?', 11, true, 'PHOTO_SUBSTITUTE'),
-                    ('BLACKHEAD_DIRECT', 'How would you describe the blackheads on your face?', 12, true, 'PHOTO_SUBSTITUTE'),
-                    ('MELANIN_DIRECT', 'How would you describe pigmentation on your face?', 13, true, 'PHOTO_SUBSTITUTE'),
-                    ('ACNE_DIRECT', 'How would you describe your current acne?', 14, true, 'PHOTO_SUBSTITUTE'),
-                    ('RED_SPOT_DIRECT', 'How would you describe redness on your face at rest?', 15, true, 'PHOTO_SUBSTITUTE'),
-                    ('WRINKLE_DIRECT', 'How would you describe your wrinkles at rest vs. in expression?', 16, true, 'PHOTO_SUBSTITUTE')
+                insert into survey_question (question_key, title, sort_order, active, tier, feature_key, weight, role) values
+                    ('AVOIDANCE', 'Any of these apply to you?', 1, true, 'CORE', null, 100, 'FLAG'),
+                    ('WATER_DIRECT', 'How would you describe your skin''s hydration?', 2, true, 'CORE', 'water_score', 50, 'SCORE'),
+                    ('ROUGH_DIRECT', 'How would you describe your skin texture?', 3, true, 'CORE', 'rough_score', 50, 'SCORE'),
+                    ('OILY_INTENSITY_DIRECT', 'How would you describe your skin''s oil level?', 4, true, 'CORE', 'oily_intensity_score', 50, 'SCORE'),
+                    ('SENSITIVITY_DIRECT', 'How would you describe your skin''s overall sensitivity?', 5, true, 'CORE', 'sensitivity_score', 50, 'SCORE'),
+                    ('WATER_SITUATIONAL', 'How does your skin feel 30 minutes after cleansing, before applying any products?', 6, true, 'CORE', 'water_score', 50, 'SCORE'),
+                    ('ROUGH_SITUATIONAL', 'When you apply foundation or sunscreen, does it sit evenly, or does it lift in certain areas?', 7, true, 'CORE', 'rough_score', 50, 'SCORE'),
+                    ('OILY_INTENSITY_SITUATIONAL', 'After your usual morning skincare routine — including sunscreen or makeup, if you use them — how soon does your skin start looking shiny or greasy?', 8, true, 'CORE', 'oily_intensity_score', 50, 'SCORE'),
+                    ('SENSITIVITY_SITUATIONAL', 'When your skin encounters a change — such as a new skincare product, different weather, or stronger cleansing — how does it usually react?', 9, true, 'CORE', 'sensitivity_score', 50, 'SCORE'),
+                    ('SKIN_TYPE_CHECK', 'What''s your skin type?', 10, true, 'CORE', null, 100, 'FLAG'),
+                    ('AVOID_INGREDIENT', 'Any ingredients you''d rather avoid?', 11, true, 'CORE', null, 100, 'FLAG'),
+                    ('PORES_DIRECT', 'How visible are your pores?', 11, true, 'PHOTO_SUBSTITUTE', 'pores_score', 100, 'SCORE'),
+                    ('BLACKHEAD_DIRECT', 'How would you describe the blackheads on your face?', 12, true, 'PHOTO_SUBSTITUTE', 'blackhead_score', 100, 'SCORE'),
+                    ('MELANIN_DIRECT', 'How would you describe pigmentation on your face?', 13, true, 'PHOTO_SUBSTITUTE', 'melanin_score', 100, 'SCORE'),
+                    ('ACNE_DIRECT', 'How would you describe your current acne?', 14, true, 'PHOTO_SUBSTITUTE', 'acne_score', 100, 'SCORE'),
+                    ('RED_SPOT_DIRECT', 'How would you describe redness on your face at rest?', 15, true, 'PHOTO_SUBSTITUTE', 'red_spot_score', 100, 'SCORE'),
+                    ('WRINKLE_DIRECT', 'How would you describe your wrinkles at rest vs. in expression?', 16, true, 'PHOTO_SUBSTITUTE', 'wrinkle_score', 100, 'SCORE')
                 on conflict (question_key) do nothing""");
 
         SEED_OPTIONS.forEach(o -> jdbcTemplate.update("""
