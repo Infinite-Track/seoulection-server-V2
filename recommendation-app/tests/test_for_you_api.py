@@ -1,4 +1,5 @@
 from unittest.mock import MagicMock, patch
+import pytest
 from fastapi.testclient import TestClient
 from app.main import app
 from app.core.errors import ServiceError
@@ -95,3 +96,51 @@ def test_catalog_bad_request_is_a_client_error_not_503():
             assert False, "expected ServiceError"
         except ServiceError as error:
             assert (error.status, error.code) == (400, "INVALID_PRODUCT_QUERY")
+
+
+def _priced(product_id, price):
+    return {**_item(product_id), "price": price}
+
+
+def test_for_you_price_range_is_inclusive_and_drops_unpriced_items():
+    """가격 범위(V1 #72): 양 끝 포함, 범위를 걸면 가격이 없는 상품은 빠진다 — "얼마 사이"에 드는지 알 수 없다."""
+    scored = [{"product_id": p, "filtered": False} for p in ("low", "min", "mid", "max", "high", "unpriced")]
+    catalog = [_priced("low", 9.99), _priced("min", 10), _priced("mid", 15.5), _priced("max", 29.99),
+               _priced("high", 30), _priced("unpriced", None)]
+    response, *_ = _call(scored, catalog, {"minPrice": "10", "maxPrice": "29.99"})
+    assert response.status_code == 200
+    assert [item["product_id"] for item in response.json()["items"]] == ["min", "mid", "max"]
+
+
+def test_for_you_price_range_accepts_one_side_or_equal_bounds():
+    scored = [{"product_id": p, "filtered": False} for p in ("cheap", "pricey", "unpriced")]
+    catalog = [_priced("cheap", 5), _priced("pricey", 50), _priced("unpriced", None)]
+    only_min, *_ = _call(scored, catalog, {"minPrice": "20"})
+    assert [item["product_id"] for item in only_min.json()["items"]] == ["pricey"]
+    only_max, *_ = _call(scored, catalog, {"maxPrice": "20"})
+    assert [item["product_id"] for item in only_max.json()["items"]] == ["cheap"]
+    equal, *_ = _call(scored, catalog, {"minPrice": "5", "maxPrice": "5.00"})
+    assert [item["product_id"] for item in equal.json()["items"]] == ["cheap"]
+
+
+def test_for_you_without_price_range_keeps_unpriced_items():
+    scored = [{"product_id": "unpriced", "filtered": False}]
+    response, *_ = _call(scored, [_priced("unpriced", None)])
+    assert [item["product_id"] for item in response.json()["items"]] == ["unpriced"]
+
+
+@pytest.mark.parametrize("params", [{"minPrice": "30", "maxPrice": "10"}, {"minPrice": "-1"}, {"maxPrice": "-0.01"}])
+def test_for_you_invalid_price_range_is_400_before_calling_services(params):
+    """최소가 최대보다 크거나 음수면 조용히 뒤집지 않고 INVALID_PRODUCT_QUERY(400) — 피부·상품 서비스를 부르지 않는다."""
+    response, recommend, catalog_call, skin_call = _call([], [], params)
+    assert response.status_code == 400
+    assert response.json()["error"]["code"] == "INVALID_PRODUCT_QUERY"
+    skin_call.assert_not_called()
+    catalog_call.assert_not_called()
+    recommend.assert_not_called()
+
+
+def test_for_you_price_not_a_number_is_400_not_500():
+    response, *_ = _call([], [], {"minPrice": "cheap"})
+    assert response.status_code == 400
+    assert response.json()["error"]["code"] == "INVALID_INPUT"
