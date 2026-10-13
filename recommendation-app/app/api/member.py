@@ -1,4 +1,5 @@
 import logging
+from decimal import Decimal, InvalidOperation
 from redis.exceptions import RedisError
 from fastapi import APIRouter, Depends, Query
 from pydantic import BaseModel, Field
@@ -105,11 +106,34 @@ def item(item_id: int, identity: Identity = Depends(current_identity)):
 FOR_YOU_MAX_PRODUCTS = 500
 
 
+def validate_price_range(min_price: Decimal | None, max_price: Decimal | None) -> None:
+    """가격 범위(달러) 검증 — product-app ProductPriceRange 와 같은 규칙이다(V1 #72).
+    음수이거나 min > max 면 조용히 뒤집지 않고 INVALID_PRODUCT_QUERY(400)로 거절한다. 양 끝이 같아도 된다."""
+    if (min_price is not None and min_price < 0) or (max_price is not None and max_price < 0) \
+            or (min_price is not None and max_price is not None and min_price > max_price):
+        raise ServiceError(400, "INVALID_PRODUCT_QUERY", "Please check your request.")
+
+
+def in_price_range(item: dict, min_price: Decimal | None, max_price: Decimal | None) -> bool:
+    """양 끝 포함(min <= price <= max). 범위를 하나라도 걸면 가격이 없는 상품은 빠진다 — "얼마 사이"에 드는지 알 수 없다."""
+    if min_price is None and max_price is None:
+        return True
+    if item.get("price") is None:
+        return False
+    try:
+        # JSON 숫자는 float 로 오므로 문자열을 거쳐 Decimal 로 비교한다(29.99 가 29.989999… 로 어긋나지 않게).
+        price = Decimal(str(item["price"]))
+    except InvalidOperation:
+        return False
+    return (min_price is None or price >= min_price) and (max_price is None or price <= max_price)
+
+
 @router.get("/api/v1/products/for-you")
 def products_for_you(brand: str | None = None, category: str | None = None,
                      avoidGroups: list[str] = Query(default_factory=list),
                      avoidIngredients: list[str] = Query(default_factory=list),
                      includeIngredients: list[str] = Query(default_factory=list),
+                     minPrice: Decimal | None = None, maxPrice: Decimal | None = None,
                      identity: Identity = Depends(current_identity)):
     """카테고리 탭의 "For Your Skin" 정렬(V1 #67) — 카탈로그 목록을 이 유저의 피부 적합도 순으로 돌려준다.
 
@@ -118,7 +142,12 @@ def products_for_you(brand: str | None = None, category: str | None = None,
 
     페이지네이션이 없다(has_next 는 항상 false) — 점수는 요청마다 계산되는 값이라 커서로 이어 읽을 기준이 없다.
     피부 리포트가 없으면 SKIN_REPORT_NOT_FOUND(400) — 클라이언트는 스캔으로 유도한다.
+
+    minPrice·maxPrice: 가격 범위(달러, 양 끝 포함, 한쪽만 줘도 됨) — 기본 목록과 같은 규칙이다(V1 #72).
+    음수이거나 minPrice > maxPrice 면 INVALID_PRODUCT_QUERY(400), 숫자가 아니면 INVALID_INPUT(400). 범위를 걸면 가격 없는 상품은 빠진다.
     """
+    # 피부·상품 서비스를 부르기 전에 거절한다.
+    validate_price_range(minPrice, maxPrice)
     try:
         skin = latest_skin_input(identity)
     except ServiceError as error:
@@ -145,7 +174,9 @@ def products_for_you(brand: str | None = None, category: str | None = None,
                          + [("includeIngredients", v) for v in includeIngredients])
     catalog = catalog_items(brand, category, ingredient_params)
     # 순위가 없는 상품은 뺀다: 기피에 걸렸거나, 추천 후보에 없어(정규화 데이터 없음) 적합도를 말할 수 없는 상품이다.
-    items = sorted((item for item in catalog.get("items", []) if item.get("product_id") in rank),
+    # 가격 범위는 카탈로그 응답의 price 로 여기서 거른다 — 카탈로그 내부 API 가 가격 조건을 받지 않는다.
+    items = sorted((item for item in catalog.get("items", [])
+                    if item.get("product_id") in rank and in_price_range(item, minPrice, maxPrice)),
                    key=lambda item: rank[item["product_id"]])
     return {"items": items, "next_cursor": None, "has_next": False}
 
