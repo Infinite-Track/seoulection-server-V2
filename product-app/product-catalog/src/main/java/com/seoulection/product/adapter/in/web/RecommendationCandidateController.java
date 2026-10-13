@@ -35,6 +35,8 @@ import java.util.Set;
  * <ul>
  *   <li>{@code alcohol_risk} — 건조 알코올({@link AvoidIngredientGroup#DRYING_ALCOHOL})이 든 상품이면 1.
  *       products_normalized 에 알코올 컬럼이 없어 전성분에서 직접 판정한다. 설문 ALCOHOL_SENSITIVE 하드 필터용.</li>
+ *   <li>{@code fragrance_ingredient_hit} — 전성분에 parfum/fragrance 표기가 있으면 1. 설문 FRAGRANCE_ALLERGY 하드 필터가
+ *       리뷰 분석값 {@code fragrance_risk} 와 함께 본다.</li>
  *   <li>{@code avoided_ingredient_hit} — 요청에 실려 온 기피 성분이 하나라도 든 상품이면 1.</li>
  * </ul>
  *
@@ -102,6 +104,14 @@ public class RecommendationCandidateController {
                         WHERE ingredient.product_id = normalized.product_id
                           AND %s IN (:dryingAlcohols)
                     ) THEN 1 ELSE 0 END AS alcohol_risk,
+                    -- fragrance_risk 는 리뷰 텍스트 분석값이라 전성분에 향료가 있어도 0일 수 있다(V1 #76).
+                    -- 표기가 "fragrance / parfum", "fragrance(parfum)"처럼 제각각이라 부분 일치로 본다
+                    -- (알코올과 달리 이 두 단어를 포함하는 무관한 성분이 없다).
+                    CASE WHEN EXISTS (
+                        SELECT 1 FROM product_ingredient ingredient
+                        WHERE ingredient.product_id = normalized.product_id
+                          AND lower(coalesce(ingredient.inci_name, '') || ' ' || ingredient.raw_name) ~ '(parfum|fragrance)'
+                    ) THEN 1 ELSE 0 END AS fragrance_ingredient_hit,
                     CASE WHEN EXISTS (
                         SELECT 1 FROM product_ingredient ingredient
                         WHERE ingredient.product_id = normalized.product_id

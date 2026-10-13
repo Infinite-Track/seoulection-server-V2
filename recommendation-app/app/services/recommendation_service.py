@@ -106,6 +106,7 @@ class RecommendationService:
             persist_exclusions: bool = True,
             avoid_ingredient_groups: list[str] = (),
             avoid_ingredient_names: list[str] = (),
+            skin_report_id: int | None = None,
     ):
         # user_id가 없으면 비회원 요청이다 — 신원이 없으니 남길 이력도, 뺄 이력도 없다.
         # (제외 목록 조회·기록을 아예 건드리지 않는다. 대충 지어낸 id로 흉내 내지 않는다 —
@@ -113,11 +114,13 @@ class RecommendationService:
         # api-server가 피부 결과 화면과 같은 정책으로 사진·설문을 이미 병합해 보낸다.
         user_features = {category.key: category.score for category in categories}
 
+        # 제외 목록은 피부 리포트 단위다(RecommendationExclusionRepository 주석). 회원 경로는 늘 리포트가 있다.
+        exclusion_scope = skin_report_id if user_id is not None else None
         excluded_product_ids = (
             self.recommendation_exclusion_repository.find_product_ids(
-                user_id=user_id,
+                skin_report_id=exclusion_scope,
             )
-            if user_id is not None
+            if exclusion_scope is not None
             else set()
         )
 
@@ -142,6 +145,10 @@ class RecommendationService:
                 continue
 
             filter_reasons = apply_hard_filter(avoidances, product)
+            # 하드 필터에 걸린 상품은 점수만 깎아 두면 후보가 limit보다 적은 카테고리에서 그대로
+            # 결과에 섞여 나간다(클라이언트는 filtered를 보지 않는다). 후보에서 아예 뺀다.
+            if filter_reasons:
+                continue
 
             scored = score_product(
                 user_features=user_features,
@@ -167,9 +174,9 @@ class RecommendationService:
         # (그 카테고리 상품 풀 안에서) 다시 top-limit을 요청한다.
         results = scored_products[:limit]
 
-        if user_id is not None and persist_exclusions:
+        if exclusion_scope is not None and persist_exclusions:
             self.recommendation_exclusion_repository.add(
-                user_id=user_id,
+                skin_report_id=exclusion_scope,
                 product_ids=[product.get("product_id") for product in results],
             )
 

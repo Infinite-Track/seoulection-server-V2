@@ -47,6 +47,7 @@ class RecommendationServiceTest(unittest.TestCase):
 
         results = service.recommend(
             user_id=7,
+            skin_report_id=11,
             skin_type_code="dry",
             categories=[SimpleNamespace(key="acne_score", score=0.8)],
             limit=2,
@@ -58,14 +59,14 @@ class RecommendationServiceTest(unittest.TestCase):
         )
         product_repository.find_all.assert_called_once_with(
             limit=500, avoid_ingredient_groups=(), avoid_ingredient_names=())
-        exclusion_repository.find_product_ids.assert_called_once_with(user_id=7)
+        exclusion_repository.find_product_ids.assert_called_once_with(skin_report_id=11)
         exclusion_repository.add.assert_called_once_with(
-            user_id=7,
+            skin_report_id=11,
             product_ids=["product-3", "product-2"],
         )
         self.assertEqual(2, score_product.call_count)
         self.assertEqual(
-            "v2.1",
+            "v2.2",
             score_product.call_args.kwargs["match_algorithm"].version,
         )
 
@@ -99,6 +100,7 @@ class RecommendationServiceTest(unittest.TestCase):
 
         results = service.recommend(
             user_id=7,
+            skin_report_id=11,
             skin_type_code="dry",
             categories=[],
             limit=5,
@@ -108,7 +110,7 @@ class RecommendationServiceTest(unittest.TestCase):
         self.assertEqual(["serum-1"], [product["product_id"] for product in results])
         self.assertEqual(1, score_product.call_count)
         exclusion_repository.add.assert_called_once_with(
-            user_id=7,
+            skin_report_id=11,
             product_ids=["serum-1"],
         )
 
@@ -153,6 +155,7 @@ class RecommendationServiceTest(unittest.TestCase):
 
         results = service.recommend(
             user_id=7,
+            skin_report_id=11,
             skin_type_code="dry",
             categories=[],
             limit=2,
@@ -198,6 +201,7 @@ class RecommendationServiceTest(unittest.TestCase):
 
         results = service.recommend(
             user_id=7,
+            skin_report_id=11,
             skin_type_code="dry",
             categories=[],
             limit=10,
@@ -249,19 +253,16 @@ class RecommendationServiceTest(unittest.TestCase):
 
         results = service.recommend(
             user_id=7,
+            skin_report_id=11,
             skin_type_code="dry",
             categories=[],
             limit=5,
             avoidances=["PREGNANT"],
         )
 
-        by_id = {product["product_id"]: product for product in results}
-        self.assertTrue(by_id["retinol-serum"]["filtered"])
-        self.assertEqual(
-            ["pregnancy_lactation_risk"],
-            by_id["retinol-serum"]["filter_reasons"],
-        )
-        self.assertFalse(by_id["gentle-toner"]["filtered"])
+        # 후보가 limit(5)보다 적어도 하드 필터에 걸린 상품으로 자리를 채우지 않는다.
+        self.assertEqual(["gentle-toner"], [product["product_id"] for product in results])
+        self.assertFalse(results[0]["filtered"])
 
     @patch("app.services.recommendation_service.score_product")
     def test_uses_categories_as_final_user_features(
@@ -291,6 +292,7 @@ class RecommendationServiceTest(unittest.TestCase):
 
         service.recommend(
             user_id=7,
+            skin_report_id=11,
             skin_type_code="dry",
             categories=[
                 SimpleNamespace(key="water_score", score=0.9),
@@ -302,6 +304,21 @@ class RecommendationServiceTest(unittest.TestCase):
             {"water_score": 0.9, "rough_score": 0.4},
             score_product.call_args.kwargs["user_features"],
         )
+
+    def test_new_skin_report_does_not_inherit_previous_report_exclusions(self):
+        # 제외 목록은 리포트 단위다 — 새 리포트로 요청하면 그 리포트의 키만 본다.
+        product_repository = MagicMock()
+        product_repository.find_all.return_value = []
+        exclusion_repository = MagicMock()
+        exclusion_repository.find_product_ids.return_value = set()
+        service = RecommendationService(
+            product_repository=product_repository,
+            recommendation_exclusion_repository=exclusion_repository,
+        )
+
+        service.recommend(user_id=7, skin_report_id=12, skin_type_code="", categories=[])
+
+        exclusion_repository.find_product_ids.assert_called_once_with(skin_report_id=12)
 
     @patch("app.services.recommendation_service.score_product")
     def test_guest_request_without_user_id_skips_exclusion_repository_entirely(

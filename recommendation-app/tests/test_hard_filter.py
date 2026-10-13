@@ -103,3 +103,14 @@ class HardFilterTest(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class FragranceIngredientHitTest(unittest.TestCase):
+    def test_fragrance_in_ingredients_blocks_even_when_review_risk_is_zero(self):
+        reasons = apply_hard_filter(
+            ["FRAGRANCE_ALLERGY"],
+            {"pregnancy_risk": 0, "fragrance_risk": 0, "fragrance_ingredient_hit": 1},
+        )
+
+        self.assertEqual(["fragrance_allergy_risk"], reasons)
+

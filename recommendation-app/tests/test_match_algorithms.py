@@ -65,8 +65,11 @@ class MatchAlgorithmTest(unittest.TestCase):
         self.assertAlmostEqual(0.04, result["dot_product"])
         self.assertAlmostEqual(0.04 / 0.4, result["match_score"])
 
-    def test_missing_algorithm_defaults_to_v2_1(self):
-        self.assertEqual("v2.1", resolve_match_algorithm(None).version)
+    def test_missing_algorithm_defaults_to_v2_2(self):
+        self.assertEqual("v2.2", resolve_match_algorithm(None).version)
+
+    def test_v2_1_stays_selectable_after_v2_2_becomes_default(self):
+        self.assertEqual("v2.1", resolve_match_algorithm("v2.1").version)
 
     def test_v2_stays_selectable_after_v2_1_becomes_default(self):
         self.assertEqual("v2", resolve_match_algorithm("v2").version)
@@ -134,3 +137,36 @@ class MatchAlgorithmTest(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class TopConcernWeightTest(unittest.TestCase):
+    def test_v22_prefers_product_aimed_at_the_biggest_concern(self):
+        # 주름 필요도가 가장 크고(0.9) 수분·색소는 중간(0.5)인 사용자.
+        user = {"wrinkle_score": 0.1, "water_score": 0.5, "melanin_score": 0.5}
+        focused = {"wrinkle": 90}
+        broad = {"water": 90, "melanin": 90}
+
+        v21 = resolve_match_algorithm("v2.1")
+        v22 = resolve_match_algorithm("v2.2")
+
+        self.assertLess(
+            calculate_match_score(user, focused, v21)["match_score"],
+            calculate_match_score(user, broad, v21)["match_score"],
+        )
+        self.assertGreater(
+            calculate_match_score(user, focused, v22)["match_score"],
+            calculate_match_score(user, broad, v22)["match_score"],
+        )
+
+    def test_v22_keeps_near_ties_near(self):
+        # 여드름 필요도 0.29, 민감도 0.28 — 거의 같은 고민은 거의 같은 무게로 남아야 한다.
+        user = {"acne_score": 0.71, "sensitivity_score": 0.72}
+        acne_only = {"acne": 50}
+        sensitivity_only = {"sensitivity": 50}
+
+        v22 = resolve_match_algorithm("v2.2")
+        acne_score = calculate_match_score(user, acne_only, v22)["match_score"]
+        sensitivity_score = calculate_match_score(user, sensitivity_only, v22)["match_score"]
+
+        self.assertLess(acne_score / sensitivity_score, 1.1)
+
