@@ -1,36 +1,54 @@
 package com.seoulection.survey.application.service;
 
+import com.seoulection.skin.domain.entity.SkinScorePolicy;
+import com.seoulection.skin.application.port.out.SkinScorePolicyRepository;
 import com.seoulection.skin.domain.vo.CategoryScore;
 import com.seoulection.survey.application.dto.command.SubmitSurveyCommand;
 import com.seoulection.survey.application.dto.result.SurveyDerivedInput;
-import com.seoulection.survey.domain.vo.AvoidIngredientNames;
 import com.seoulection.survey.domain.entity.SurveyAnswer;
 import com.seoulection.survey.domain.entity.SurveyOption;
+import com.seoulection.survey.domain.entity.SurveyQuestion;
+import com.seoulection.survey.domain.entity.SurveyQuestionRole;
 import com.seoulection.survey.application.port.out.SurveyAnswerRepository;
 import com.seoulection.survey.application.port.out.SurveyOptionRepository;
+import com.seoulection.survey.application.port.out.SurveyQuestionRepository;
+import com.seoulection.survey.domain.vo.AvoidIngredientNames;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 
+import java.util.ArrayList;
 import java.util.HashMap;
+import java.util.LinkedHashMap;
+import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
 import java.util.Set;
+import java.util.function.Function;
 import java.util.stream.Collectors;
 
 /**
  * 설문 답을 추천 계산 입력({@link SurveyDerivedInput})으로 옮긴다.
  *
- * <p>AVOIDANCE는 코드를 그대로 넘긴다 — recommendation-server의 하드 필터가 코드 자체로 판단한다.
- * WATER/ROUGH/OILY/SENSITIVITY는 직접·상황형 두 문항의 {@link SurveyOption#value}(0~100)를 평균한다.
- * PHOTO_SUBSTITUTE 문항(BLACKHEAD/MELANIN/ACNE/RED_SPOT/WRINKLE)은 직접형 문항 하나의 값을
- * 그대로, 사진 분석과 같은 스케일(0.0~1.0)의 {@link CategoryScore}로 만든다. 문항이 전부 무응답이면
- * 그 특징은 아예 만들지 않는다 — recommendation-server 쪽 기존 fallback이 "이 특징은 안 따진다"로 처리한다.
- * SKIN_TYPE_CHECK는 코드를 소문자로 바꿔 {@code skin_type_code} 후보로 내놓는다(회원 경로는 지금 이 값을
- * 안 쓰고 사진에서 온 것을 그대로 쓴다 — 비회원 설문 전용 경로를 위한 것).
+ * <p><b>어느 문항이 어느 지표에 몇 %로 들어가는지는 데이터다</b>({@code survey_question.feature_key / weight / role},
+ * V11). 전에는 이 클래스의 고정 목록이 그걸 정해서 관리자가 어드민에서 새 문항을 만들어도 추천 계산에는
+ * 조용히 빠졌다. 지금은 문항·선택지·정책을 <b>호출마다 다시 읽는다</b>(캐시 없음) — 어드민 수정이 재배포 없이
+ * 다음 추천 요청부터 반영돼야 하기 때문이다.
  *
- * <p>호출마다 {@link SurveyOptionRepository}를 다시 읽는다(캐시 없음) — 어드민이 어드민 화면에서
- * 선택지 점수를 바꾸면 재배포 없이 바로 다음 추천 요청부터 반영돼야 하기 때문이다.
+ * <p>계산 규칙:
+ * <ul>
+ *   <li>지표 점수 = Σ(답한 SCORE 문항의 선택지 value × weight) ÷ Σ(답한 SCORE 문항의 weight). "Not sure"(value null)는
+ *       답하지 않은 것으로 본다 — 두 문항 중 하나만 답해도 나머지로 계산되는 이유.</li>
+ *   <li>답한 SCORE 비중 합이 전체 SCORE 비중의 {@link SkinScorePolicy#minAnsweredWeight()} 미만이면 그 지표는 만들지 않는다.
+ *       recommendation-server의 fallback이 "이 특징은 안 따진다"로 처리한다.</li>
+ *   <li>고른 선택지에 {@link SurveyOption#capsFeatureAt()}가 있으면 그 지표 점수에 상한을 건다(결절 "예" → 여드름 ≤ 25).</li>
+ *   <li>{@link SurveyQuestionRole#MODIFIER} 문항은 산식에 넣지 않고 {@link SurveyDerivedInput#modifiers()}로만 전달한다.</li>
+ *   <li><b>비활성 문항의 답도 버리지 않는다.</b> 설문을 개편하면 옛 문항은 {@code active = false}가 되지만, 아직 새 설문을
+ *       다시 하지 않은 사용자는 옛 답으로 계속 추천을 받아야 한다. 지표마다 <b>활성 문항의 답이 하나라도 있으면 활성
+ *       문항만</b>으로, 하나도 없으면 비활성 문항의 답으로 계산한다(둘을 섞지 않는다 — 새 설문을 한 사용자의 점수에
+ *       옛 답이 끼어들면 안 된다).</li>
+ *   <li>AVOIDANCE·AVOID_INGREDIENT는 코드를 그대로, SKIN_TYPE_CHECK는 소문자 코드를 넘긴다(전과 같음).</li>
+ * </ul>
  */
 @Service
 @RequiredArgsConstructor
@@ -44,28 +62,19 @@ public class SurveyFeatureResolver {
 
     private static final String SKIN_TYPE_CHECK = "SKIN_TYPE_CHECK";
 
-    private record FeatureQuestions(String featureKey, String label, List<String> questionKeys) {
-    }
+    /**
+     * 같은 지표의 SCORE 답끼리 "일관됐다"고 볼 최대 차이(0~100 점수 기준). 4칸 척도(0/33/66/100)의 한 칸이다.
+     * 문항을 5칸(0/25/50/75/100)으로 바꾸면 25로 내려야 한 칸 차이만 통과한다.
+     */
+    static final int CONSISTENT_SPREAD = 33;
 
-    private static final List<FeatureQuestions> FEATURE_QUESTIONS = List.of(
-            new FeatureQuestions("water_score", "Hydration", List.of("WATER_DIRECT", "WATER_SITUATIONAL")),
-            new FeatureQuestions("rough_score", "Texture", List.of("ROUGH_DIRECT", "ROUGH_SITUATIONAL")),
-            new FeatureQuestions("pores_score", "Pores", List.of("PORES_DIRECT")),
-            new FeatureQuestions("oily_intensity_score", "Oiliness",
-                    List.of("OILY_INTENSITY_DIRECT", "OILY_INTENSITY_SITUATIONAL")),
-            new FeatureQuestions("sensitivity_score", "Sensitivity",
-                    List.of("SENSITIVITY_DIRECT", "SENSITIVITY_SITUATIONAL")),
-            // PHOTO_SUBSTITUTE 문항 — 직접형 하나뿐이라 평균 없이 그 값 그대로 쓴다.
-            // 사진이 있으면 API 병합기가 항목별 신뢰도 정책으로 함께 반영한다.
-            new FeatureQuestions("blackhead_score", "Blackheads", List.of("BLACKHEAD_DIRECT")),
-            new FeatureQuestions("melanin_score", "Pigmentation", List.of("MELANIN_DIRECT")),
-            new FeatureQuestions("acne_score", "Acne", List.of("ACNE_DIRECT")),
-            new FeatureQuestions("red_spot_score", "Redness", List.of("RED_SPOT_DIRECT")),
-            new FeatureQuestions("wrinkle_score", "Wrinkles", List.of("WRINKLE_DIRECT"))
-    );
+    /** 정책 행이 없는 지표(있어선 안 되지만 FK가 없는 테스트 환경 등)에 쓰는 기본 최소 응답 비중. V11 기본값과 같다. */
+    private static final double DEFAULT_MIN_ANSWERED_WEIGHT = 0.5;
 
     private final SurveyAnswerRepository surveyAnswerRepository;
     private final SurveyOptionRepository surveyOptionRepository;
+    private final SurveyQuestionRepository surveyQuestionRepository;
+    private final SkinScorePolicyRepository skinScorePolicyRepository;
 
     /** 회원 경로 — 저장된(제출 완료된) 답을 읽는다. */
     public SurveyDerivedInput resolve(Long userId) {
@@ -103,26 +112,60 @@ public class SurveyFeatureResolver {
     private SurveyDerivedInput resolveFrom(Map<String, List<String>> codesByQuestion) {
         List<String> avoidances = codesByQuestion.getOrDefault(AVOIDANCE, List.of());
 
-        List<ResolvedFeature> resolvedFeatures = FEATURE_QUESTIONS.stream()
-                .map(featureQuestions -> resolveFeature(featureQuestions, codesByQuestion))
-                .filter(Objects::nonNull)
+        // 지표에 묶인 문항을 비활성까지 본다(옛 답 보존 — 클래스 주석). 답이 없는 문항은 선택지 카탈로그를 조회하지 않는다.
+        List<SurveyQuestion> featureQuestions = surveyQuestionRepository.findAllOrdered().stream()
+                .filter(q -> q.featureKey() != null)
                 .toList();
-        List<CategoryScore> categoryScores = resolvedFeatures.stream().map(ResolvedFeature::score).toList();
-        Set<String> consistentFeatureKeys = resolvedFeatures.stream()
-                .filter(ResolvedFeature::consistent)
-                .map(feature -> feature.score().key())
-                .collect(Collectors.toUnmodifiableSet());
+        Map<String, SurveyOption> selectedByQuestion = new HashMap<>();
+        for (SurveyQuestion question : featureQuestions) {
+            SurveyOption selected = resolveSelectedOption(question.questionKey(), codesByQuestion);
+            if (selected != null) {
+                selectedByQuestion.put(question.questionKey(), selected);
+            }
+        }
+
+        Map<String, SkinScorePolicy> policies = skinScorePolicyRepository.findAll().stream()
+                .collect(Collectors.toMap(SkinScorePolicy::featureKey, Function.identity(), (a, b) -> a));
+
+        // 지표 순서는 문항 노출 순서에서 처음 나타난 순서다 — 매 호출 같은 순서여야 응답 배열이 흔들리지 않는다.
+        Map<String, List<SurveyQuestion>> questionsByFeature = featureQuestions.stream()
+                .collect(Collectors.groupingBy(SurveyQuestion::featureKey, LinkedHashMap::new, Collectors.toList()));
+
+        List<CategoryScore> categoryScores = new ArrayList<>();
+        Set<String> consistentFeatureKeys = new LinkedHashSet<>();
+        for (Map.Entry<String, List<SurveyQuestion>> entry : questionsByFeature.entrySet()) {
+            String featureKey = entry.getKey();
+            SkinScorePolicy policy = policies.get(featureKey);
+            ResolvedFeature resolved = resolveFeature(featureKey, entry.getValue(), selectedByQuestion, policy);
+            if (resolved == null) {
+                continue;
+            }
+            categoryScores.add(resolved.score());
+            if (resolved.consistent()) {
+                consistentFeatureKeys.add(featureKey);
+            }
+        }
+
+        Map<String, Double> modifiers = new LinkedHashMap<>();
+        for (SurveyQuestion question : featureQuestions) {
+            if (question.role() != SurveyQuestionRole.MODIFIER || !question.active()) continue;
+            SurveyOption selected = selectedByQuestion.get(question.questionKey());
+            if (selected != null && selected.value() != null) {
+                modifiers.put(question.questionKey(), selected.value() / 100.0);
+            }
+        }
+
+        boolean dermatologistReferral = selectedByQuestion.values().stream()
+                .anyMatch(SurveyOption::referDermatologist);
 
         String skinTypeCode = resolveSkinTypeCode(codesByQuestion);
-
         List<String> avoidIngredientGroups = codesByQuestion.getOrDefault(AVOID_INGREDIENT, List.of());
-
         List<String> avoidIngredientNames =
                 codesByQuestion.getOrDefault(AvoidIngredientNames.QUESTION_KEY, List.of());
 
         return new SurveyDerivedInput(
-                avoidances, categoryScores, skinTypeCode, consistentFeatureKeys,
-                avoidIngredientGroups, avoidIngredientNames);
+                avoidances, List.copyOf(categoryScores), skinTypeCode, Set.copyOf(consistentFeatureKeys),
+                avoidIngredientGroups, avoidIngredientNames, Map.copyOf(modifiers), dermatologistReferral);
     }
 
     private String resolveSkinTypeCode(Map<String, List<String>> codesByQuestion) {
@@ -136,39 +179,93 @@ public class SurveyFeatureResolver {
     private record ResolvedFeature(CategoryScore score, boolean consistent) {
     }
 
+    /**
+     * 한 지표의 점수. 활성 문항으로 먼저 계산하고, 활성 문항에 답이 하나도 없으면 비활성(개편 전) 문항의 답으로
+     * 계산한다. 답이 모자라면 null.
+     */
     private ResolvedFeature resolveFeature(
-            FeatureQuestions featureQuestions,
-            Map<String, List<String>> codesByQuestion
+            String featureKey,
+            List<SurveyQuestion> questions,
+            Map<String, SurveyOption> selectedByQuestion,
+            SkinScorePolicy policy
     ) {
-        List<Integer> answeredValues = featureQuestions.questionKeys().stream()
-                .map(questionKey -> resolveAnsweredValue(questionKey, codesByQuestion))
-                .filter(Objects::nonNull)
-                .toList();
+        List<SurveyQuestion> active = questions.stream().filter(SurveyQuestion::active).toList();
+        ResolvedFeature fromActive = resolveFeatureFrom(featureKey, active, selectedByQuestion, policy);
+        if (fromActive != null || hasAnyAnswer(active, selectedByQuestion)) {
+            // 활성 문항에 답이 있으면 그 결과가 null(최소 비중 미달)이어도 옛 답으로 메우지 않는다.
+            return fromActive;
+        }
+        List<SurveyQuestion> legacy = questions.stream().filter(q -> !q.active()).toList();
+        return resolveFeatureFrom(featureKey, legacy, selectedByQuestion, policy);
+    }
 
+    private static boolean hasAnyAnswer(List<SurveyQuestion> questions, Map<String, SurveyOption> selectedByQuestion) {
+        return questions.stream().filter(SurveyQuestion::scoresFeature).anyMatch(q -> {
+            SurveyOption selected = selectedByQuestion.get(q.questionKey());
+            return selected != null && selected.value() != null;
+        });
+    }
+
+    /** {@code questions}(활성 또는 비활성 한쪽)만으로 SCORE 문항 가중 평균 + 선택지 상한. */
+    private ResolvedFeature resolveFeatureFrom(
+            String featureKey,
+            List<SurveyQuestion> questions,
+            Map<String, SurveyOption> selectedByQuestion,
+            SkinScorePolicy policy
+    ) {
+        List<SurveyQuestion> core = questions.stream().filter(SurveyQuestion::scoresFeature).toList();
+        int totalWeight = core.stream().mapToInt(SurveyQuestion::weight).sum();
+
+        int answeredWeight = 0;
+        double weightedSum = 0;
+        List<Integer> answeredValues = new ArrayList<>();
+        for (SurveyQuestion question : core) {
+            SurveyOption selected = selectedByQuestion.get(question.questionKey());
+            if (selected == null || selected.value() == null) continue;
+            answeredValues.add(selected.value());
+            answeredWeight += question.weight();
+            weightedSum += selected.value() * (double) question.weight();
+        }
         if (answeredValues.isEmpty()) {
             return null;
         }
 
-        double average = answeredValues.stream().mapToInt(Integer::intValue).average().orElseThrow();
-        boolean consistent = featureQuestions.questionKeys().size() == 1
-                || (answeredValues.size() == featureQuestions.questionKeys().size()
+        double minRatio = policy == null ? DEFAULT_MIN_ANSWERED_WEIGHT : policy.minAnsweredWeight();
+        if (totalWeight > 0 && answeredWeight < minRatio * totalWeight - 1e-9) {
+            return null;
+        }
+
+        // 비중이 전부 0인(관리자가 그렇게 둔) 지표는 단순 평균으로 떨어진다 — 0으로 나누지 않는다.
+        double score = answeredWeight > 0
+                ? weightedSum / answeredWeight
+                : answeredValues.stream().mapToInt(Integer::intValue).average().orElseThrow();
+
+        // 상한은 역할과 무관하게 이 지표에 묶인 모든 문항의 선택지에서 찾는다(결절 FLAG 문항이 여드름 점수를 누른다).
+        for (SurveyQuestion question : questions) {
+            SurveyOption selected = selectedByQuestion.get(question.questionKey());
+            if (selected != null && selected.capsFeatureAt() != null) {
+                score = Math.min(score, selected.capsFeatureAt());
+            }
+        }
+
+        boolean consistent = answeredValues.size() == 1
+                || (answeredWeight == totalWeight
                 && answeredValues.stream().mapToInt(Integer::intValue).max().orElseThrow()
-                - answeredValues.stream().mapToInt(Integer::intValue).min().orElseThrow() <= 33);
-        return new ResolvedFeature(
-                new CategoryScore(featureQuestions.featureKey(), featureQuestions.label(), average / 100.0),
-                consistent);
+                - answeredValues.stream().mapToInt(Integer::intValue).min().orElseThrow() <= CONSISTENT_SPREAD);
+
+        String label = policy == null ? featureKey : policy.label();
+        return new ResolvedFeature(new CategoryScore(featureKey, label, score / 100.0), consistent);
     }
 
-    private Integer resolveAnsweredValue(String questionKey, Map<String, List<String>> codesByQuestion) {
+    /** 이 문항에 답했으면 고른 선택지(첫 코드 기준), 아니면 null. 답이 없으면 카탈로그를 읽지 않는다. */
+    private SurveyOption resolveSelectedOption(String questionKey, Map<String, List<String>> codesByQuestion) {
         List<String> codes = codesByQuestion.get(questionKey);
         if (codes == null || codes.isEmpty()) {
             return null;
         }
-
         String selectedCode = codes.get(0);
         return surveyOptionRepository.findCatalog(questionKey).options().stream()
                 .filter(option -> option.code().equals(selectedCode))
-                .map(SurveyOption::value)
                 .filter(Objects::nonNull)
                 .findFirst()
                 .orElse(null);

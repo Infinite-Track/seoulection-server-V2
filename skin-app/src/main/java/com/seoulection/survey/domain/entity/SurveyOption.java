@@ -20,6 +20,9 @@ package com.seoulection.survey.domain.entity;
  *                     단일 선택 문항은 모든 선택지를 exclusive로 둬서 "최대 1개 선택"을 강제한다.
  * @param active       노출 여부. <b>삭제는 soft delete</b>({@code active=false})다 — 하드 삭제하면 이미 이 코드를
  *                     담은 응답의 문구를 되찾을 수 없다.
+ * @param capsFeatureAt 이 선택지를 고르면 문항이 속한 지표 점수에 거는 상한(0~100). 예: 결절 "예" → 여드름 점수
+ *                     최대 25. 염증성 여드름이 적어도 결절이 있으면 "약한 피부"로 처리되지 않게 한다. 없으면 {@code null}.
+ * @param referDermatologist 이 선택지를 고르면 결과 화면에 피부과 진료 안내를 띄운다(예: 깊은 덩어리, 부음·발진).
  */
 public record SurveyOption(
         Long id,
@@ -29,6 +32,14 @@ public record SurveyOption(
         Integer value,
         int sortOrder,
         boolean exclusive,
-        boolean active
+        boolean active,
+        Integer capsFeatureAt,
+        boolean referDermatologist
 ) {
+
+    /** 규칙 없는 보통 선택지(옛 호출부 호환). */
+    public SurveyOption(Long id, String questionKey, String code, String label, Integer value,
+                        int sortOrder, boolean exclusive, boolean active) {
+        this(id, questionKey, code, label, value, sortOrder, exclusive, active, null, false);
+    }
 }
