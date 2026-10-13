@@ -61,17 +61,12 @@ docker compose -f docker-compose-local.yml up -d postgres redis
 IntelliJ 실행 환경변수:
 
 ```dotenv
-SPRING_DATASOURCE_URL=jdbc:postgresql://localhost:5433/product-db
-SPRING_DATASOURCE_USERNAME=postgres
-SPRING_DATASOURCE_PASSWORD=
-REDIS_HOST=localhost
-REDIS_PORT=6380
-SERVER_PORT=8085
-MANAGEMENT_PORT=9095
-# JWT_SECRET은 루트 .env에서 함께 로드한다.
+# DB·Redis·Mongo·포트는 application.properties 기본값이 V2 로컬 compose 호스트 포트
+# (postgres 5543 · redis 6680 · mongo 27018, catalog 8185/9185 · admin 8188/9188)에 맞춰져 있어 따로 줄 필요가 없다.
+# JWT_SECRET·SERVICE_API_KEY만 루트 .env에서 함께 로드한다.
 ```
 
-Compose 내부 주소는 `postgres:5432`, 호스트(IntelliJ) 주소는 `localhost:5433`이다.
+Compose 내부 주소는 `postgres:5432`, 호스트(IntelliJ) 주소는 `localhost:5543`이다.
 DB 3개는 같은 포트를 사용하며 URL 끝의 DB 이름으로 구분한다.
 Compose의 Product DB 연결은 `PRODUCT_DATASOURCE_URL`, `PRODUCT_DB_USERNAME`,
 `PRODUCT_DB_PASSWORD`로 재정의할 수 있다. 기존 DB 계정 정책은 변경하지 않는다.
@@ -98,7 +93,7 @@ Compose는 루트 `.env`를 읽어 각 서비스에 같은 키를 전달한다.
 호스트에서 직접 실행할 때(IntelliJ 의 Java main · `bootRun`)는 Run Configuration 의 환경변수 파일 로드 기능으로
 루트 `.env`와 서비스 `.env.local`을 함께 지정한다. Spring Boot 자체는 dotenv 파일을 자동으로 읽지 않는다.
 (2026-09-21 이전에는 `run-local.sh` 가 이 일을 했다 — 서비스 셋에만 있고 실제 로컬 실행은 compose 라 지웠다.)
-Compose용 DB 주소는 `postgres:5432`, 서비스 `.env.local`은 호스트용 `localhost:5433`이다.
+Compose용 DB 주소는 `postgres:5432`, 서비스 `.env.local`은 호스트용 `localhost:5543`이다.
 
 셸에 별도로 export한 `JWT_SECRET`이 있으면 Compose는 `.env`보다 그 값을 우선한다.
 루트 파일로 통일하려면 해당 셸 변수를 해제한 뒤 Compose를 실행한다.
