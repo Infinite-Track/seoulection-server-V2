@@ -29,9 +29,12 @@ public class SkinScorePolicyJpaEntity {
     private double goodBoundary;
     @Column(name = "policy_version", nullable = false, length = 32)
     private String policyVersion;
+    /** 설문 리졸버가 이 지표를 계산하려면 답한 SCORE 비중이 전체의 몇 이상이어야 하나. V11에서 추가. */
+    @Column(name = "min_answered_weight", nullable = false, columnDefinition = "float(53) default 0.5")
+    private double minAnsweredWeight;
 
     SkinScorePolicy toDomain() {
         return new SkinScorePolicy(featureKey, label, surveyReliability, photoReliability,
-                inconsistentSurveyFactor, badBoundary, goodBoundary, policyVersion);
+                inconsistentSurveyFactor, badBoundary, goodBoundary, policyVersion, minAnsweredWeight);
     }
 }
