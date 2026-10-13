@@ -1,11 +1,13 @@
 package com.seoulection.configuration.security;
 
+import com.seoulection.common.logging.RequestLogKeys;
 import jakarta.servlet.FilterChain;
 import jakarta.servlet.ServletException;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
+import org.slf4j.MDC;
 import org.springframework.dao.DataAccessException;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpStatus;
@@ -58,6 +60,8 @@ public class JwtAuthenticationFilter extends RequestIdentityFilter {
                 AuthenticatedUser user = tokenVerifier.verify(token);
                 var authentication = new UsernamePasswordAuthenticationToken(user, null, List.of());
                 SecurityContextHolder.getContext().setAuthentication(authentication);
+                // 이 요청의 모든 로그 줄에 userId가 붙는다. 지우는 건 RequestLoggingFilter(configuration:web)의 finally가 한다.
+                MDC.put(RequestLogKeys.USER_ID, String.valueOf(user.userId()));
             } catch (UnauthenticatedException e) {
                 // 위조·만료·취소 — 인증 없이 통과시킨다. 보호 엔드포인트면 EntryPoint가 401을 낸다.
                 SecurityContextHolder.clearContext();
