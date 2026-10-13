@@ -34,6 +34,9 @@ dependencies {
     // 토큰 검증 — identity·api-server 와 **같은 구현**(NimbusTokenVerifier)을 쓴다.
     // 게이트웨이 전용 검증기를 따로 두면 두 구현이 조용히 어긋난다(취소 검사를 한쪽만 하는 식).
     implementation(project(":configuration:security"))
+    // 요청 로그·요청 ID(RequestLoggingFilter, V1 #75) — 유일한 외부 진입점이라 401 로 막힌 요청까지 여기서만 남는다.
+    // 자동 설정으로 붙으므로 스캔 범위(GatewayApplication)는 넓히지 않는다. 예외 핸들러 부모는 상속하지 않으니 쓰이지 않는다.
+    implementation(project(":configuration:web"))
     // ⚠️ configuration:security 는 아래 둘을 compileOnly 로만 갖는다 — **쓰는 쪽이 제공**해야 한다(#34).
     //    빠뜨리면 컴파일은 되고 기동 시 NoClassDefFoundError 가 난다.
     //    jose: 서명·만료 검사(Nimbus). 🔴 jjwt 를 쓰지 말 것 — Jackson 2 를 끌고 온다(#14).

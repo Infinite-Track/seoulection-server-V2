@@ -1,9 +1,11 @@
 package com.seoulection.configuration.security;
 
+import com.seoulection.common.logging.RequestLogKeys;
 import jakarta.servlet.FilterChain;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
+import org.slf4j.MDC;
 import org.springframework.mock.web.MockFilterChain;
 import org.springframework.mock.web.MockHttpServletRequest;
 import org.springframework.mock.web.MockHttpServletResponse;
@@ -31,6 +33,7 @@ class HeaderAuthenticationFilterTest {
     @AfterEach
     void clearContext() {
         SecurityContextHolder.clearContext();
+        MDC.clear();
     }
 
     @Test
@@ -47,6 +50,22 @@ class HeaderAuthenticationFilterTest {
         assertThat(user.tokenId()).isEqualTo(TOKEN_ID);
         // 초 단위로 실어 나르므로 초 단위까지만 일치한다
         assertThat(user.expiresAt().getEpochSecond()).isEqualTo(EXPIRES_AT.getEpochSecond());
+    }
+
+    @Test
+    @DisplayName("신원을 복원하면 userId 를 MDC 에 남긴다 — 요청 로그 줄에 붙는다(V1 #75)")
+    void putsUserIdIntoMdc() throws Exception {
+        doFilter(requestWith(String.valueOf(USER_ID), TOKEN_ID, String.valueOf(EXPIRES_AT.getEpochSecond())));
+
+        assertThat(MDC.get(RequestLogKeys.USER_ID)).isEqualTo(String.valueOf(USER_ID));
+    }
+
+    @Test
+    @DisplayName("신원을 못 읽으면 MDC 에 userId 를 남기지 않는다")
+    void noUserIdInMdcWithoutIdentity() throws Exception {
+        doFilter(requestWith(String.valueOf(USER_ID), null, String.valueOf(EXPIRES_AT.getEpochSecond())));
+
+        assertThat(MDC.get(RequestLogKeys.USER_ID)).isNull();
     }
 
     @Test

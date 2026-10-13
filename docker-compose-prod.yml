@@ -23,11 +23,26 @@
 #       이미지 태그에는 기본값이 없다(`:?`) — latest 로 조용히 폴백하면 롤백할 이름이 남지 않는다.
 #       그 한 줄이 곧 배포 버튼이자 "이 버전을 이때 배포했다"는 기록이다.
 
+# 로그 회전 — 컨테이너마다 100MB × 3개(최대 300MB). 넘으면 가장 오래된 파일부터 지운다.
+# 왜 여기 적나: 지금 EC2 는 /etc/docker/daemon.json 에 같은 값이 있어 동작은 같다. 하지만 그 파일은
+#   저장소 밖(서버에만)에 있어서, 인스턴스를 새로 만들면 조용히 사라지고 로그가 무제한으로 쌓인다
+#   → 디스크가 차면 postgres 쓰기·백업부터 실패한다. 설정을 compose 에 두면 서버가 바뀌어도 따라온다.
+#   요청 로그(RequestLoggingFilter)를 추가해 로그 양도 늘어난다.
+# ⚠️ 이 블록이나 각 서비스의 logging: 을 바꾸면, 값이 같아도 compose 는 "설정 변경"으로 보고
+#    다음 up -d 에서 컨테이너를 재생성한다. redis 는 볼륨이 없어 재생성 = 전원 로그아웃이다.
+#    (V1 #75 에서 처음 넣을 때 한 번 감수했다. V2 는 이 블록을 처음 넣는 배포에서 같은 대가를 치른다.)
+x-logging: &default-logging
+  driver: json-file
+  options:
+    max-size: "100m"
+    max-file: "3"
+
 services:
   postgres:
     image: postgres:17
     container_name: seoulection-pg
     restart: unless-stopped
+    logging: *default-logging
     environment:
       POSTGRES_DB: seoulection
       POSTGRES_USER: postgres
@@ -50,6 +65,7 @@ services:
     image: mongo:8
     container_name: seoulection-mongo
     restart: unless-stopped
+    logging: *default-logging
     # ⚠️ 인증을 켜지 않았다. 포트를 퍼블리시하지 않아 compose 네트워크 밖에서는 닿을 수 없기 때문이다.
     #    EC2에 셸 접근이 가능한 사람은 여전히 접근할 수 있다 — 그 선을 넘겨야 하면
     #    MONGO_INITDB_ROOT_USERNAME/PASSWORD 를 켜고 MONGODB_URI 에 자격증명을 넣어야 한다.
@@ -67,6 +83,7 @@ services:
     image: redis:8
     container_name: seoulection-redis
     restart: unless-stopped
+    logging: *default-logging
     # 토큰 상태(리프레시 보관·블랙리스트)는 전부 TTL로 만료되는 단명 데이터 → volume 없음.
     # ⚠️ 재시작하면 전원 로그아웃된다(리프레시 토큰이 사라지므로). 의도된 트레이드오프다.
     healthcheck:
@@ -81,6 +98,7 @@ services:
     image: "ghcr.io/infinite-track/seoulection-recommendation-server:${RECOMMENDATION_IMAGE_TAG:? .env에 sha-<커밋7자리> 를 지정할 것}"
     container_name: seoulection-recommendation-server
     restart: unless-stopped
+    logging: *default-logging
     environment:
       DATABASE_URL: postgresql://postgres:${POSTGRES_PASSWORD}@postgres:5432/seoulection
       REDIS_URL: redis://redis:6379/0
@@ -98,6 +116,7 @@ services:
     image: "ghcr.io/infinite-track/seoulection-api-server:${API_IMAGE_TAG:?.env에 sha-<커밋7자리> 를 지정할 것. latest 금지 — 롤백 대상을 지목할 수 없다}"
     container_name: seoulection-api-server
     restart: unless-stopped
+    logging: *default-logging
     environment:
       SPRING_DATASOURCE_URL: jdbc:postgresql://postgres:5432/seoulection
       SPRING_DATASOURCE_USERNAME: postgres
@@ -200,6 +219,7 @@ services:
     image: caddy:2-alpine
     container_name: seoulection-caddy
     restart: unless-stopped
+    logging: *default-logging
     ports:
       - "80:80"
       - "443:443"
@@ -232,6 +252,7 @@ services:
     image: "ghcr.io/infinite-track/seoulection-admin:${ADMIN_IMAGE_TAG:?.env에 형제 저장소의 sha-<커밋7자리> 를 지정할 것. 모르면 latest}"
     container_name: seoulection-admin-server
     restart: unless-stopped
+    logging: *default-logging
     environment:
       MONGODB_URI: mongodb://mongo:27017/seoulection
       # 설문 문항·선택지 마스터만 Postgres다(youtubers·videos·products는 그대로 Mongo).
@@ -278,6 +299,7 @@ services:
     image: prom/prometheus:v3.1.0
     container_name: seoulection-prometheus
     restart: unless-stopped
+    logging: *default-logging
     user: "65534:65534"   # nobody. 볼륨 소유권이 root 로 잡히는 것을 막는다.
     command:
       - '--config.file=/etc/prometheus/prometheus.yml'
@@ -307,6 +329,7 @@ services:
     image: grafana/grafana-oss:11.4.0
     container_name: seoulection-grafana
     restart: unless-stopped
+    logging: *default-logging
     environment:
       # 🔴 기본값을 주지 않는다. Grafana 의 기본 자격증명은 admin/admin 이라, 값이 비면
       #    "주소만 알면 누구나 들어오는" 상태로 뜬다. 값이 없으면 기동 전에 멈추는 쪽이 낫다.
@@ -344,6 +367,7 @@ services:
     image: gcr.io/cadvisor/cadvisor:v0.49.1
     container_name: seoulection-cadvisor
     restart: unless-stopped
+    logging: *default-logging
     command:
       # 필요한 것만 켠다. 기본값은 지표를 과하게 뽑아 4GB 인스턴스에서 메모리를 크게 먹는다.
       - '--docker_only=true'
@@ -366,6 +390,7 @@ services:
     image: prom/node-exporter:v1.8.2
     container_name: seoulection-node-exporter
     restart: unless-stopped
+    logging: *default-logging
     pid: host
     command:
       - '--path.procfs=/host/proc'

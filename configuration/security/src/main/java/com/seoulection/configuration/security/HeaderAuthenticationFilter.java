@@ -1,11 +1,13 @@
 package com.seoulection.configuration.security;
 
+import com.seoulection.common.logging.RequestLogKeys;
 import jakarta.servlet.FilterChain;
 import jakarta.servlet.ServletException;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+import org.slf4j.MDC;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
 import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
 import org.springframework.security.core.context.SecurityContextHolder;
@@ -44,6 +46,9 @@ public class HeaderAuthenticationFilter extends RequestIdentityFilter {
         if (user != null) {
             SecurityContextHolder.getContext().setAuthentication(
                     new UsernamePasswordAuthenticationToken(user, null, List.of()));
+            // JwtAuthenticationFilter 와 같다 — header 모드 서비스의 로그 줄에도 userId가 붙는다.
+            // 지우는 건 RequestLoggingFilter(configuration:web)의 finally가 한다.
+            MDC.put(RequestLogKeys.USER_ID, String.valueOf(user.userId()));
         } else {
             // 신원을 못 읽었으면 비운 채 통과시킨다. 보호 엔드포인트면 EntryPoint 가 401 을 낸다.
             // ⚠️ 여기서 "익명이지만 통과"로 처리하면 안 된다 — SecurityContext 를 비우는 것이
