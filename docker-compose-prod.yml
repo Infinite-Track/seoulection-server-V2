@@ -287,8 +287,10 @@ services:
       #    둘 중 먼저 걸리는 쪽이 적용된다.
       - '--storage.tsdb.retention.time=15d'
       - '--storage.tsdb.retention.size=2GB'
-      # 관리 API(삭제·재시작)를 열지 않는다. 인증이 없으므로 네트워크에 닿는 누구든 쓸 수 있게 된다.
-      - '--web.enable-lifecycle=false'
+      # 관리 API(삭제·재시작)는 열지 않는다. 인증이 없으므로 네트워크에 닿는 누구든 쓸 수 있게 된다.
+      # 🔴 '--web.enable-lifecycle=false' 를 넣지 말 것. 이 플래그는 값을 받지 않는 "켜기" 스위치라
+      #    'unexpected false' 로 기동이 실패하고 재시작만 반복한다. 플래그가 없는 것이 곧 꺼짐이다
+      #    (likely-mistakes #28).
     volumes:
       - ./monitoring/prometheus.yml:/etc/prometheus/prometheus.yml:ro
       - prod-prometheus-data:/prometheus
