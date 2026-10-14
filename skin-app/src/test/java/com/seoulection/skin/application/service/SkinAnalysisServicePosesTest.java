@@ -13,6 +13,8 @@ import com.seoulection.skin.application.port.out.SkinAnalyzer;
 import com.seoulection.skin.application.port.out.SkinReportRepository;
 import com.seoulection.survey.application.service.SurveyFeatureResolver;
 import com.seoulection.survey.application.dto.result.SurveyDerivedInput;
+import com.seoulection.skin.domain.exception.SkinAnalysisException;
+import com.seoulection.skin.domain.exception.SkinAnalysisException.Reason;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
@@ -26,12 +28,15 @@ import java.util.List;
 import java.util.Map;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyInt;
 import static org.mockito.ArgumentMatchers.anyList;
 import static org.mockito.ArgumentMatchers.anyLong;
 import static org.mockito.ArgumentMatchers.anyString;
+import static org.mockito.Mockito.doThrow;
 import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
@@ -112,5 +117,57 @@ class SkinAnalysisServicePosesTest {
         ArgumentCaptor<SkinAnalysisRaw> captor = ArgumentCaptor.forClass(SkinAnalysisRaw.class);
         verify(rawRepository).save(captor.capture());
         assertThat(captor.getValue().poses()).containsExactly("front");
+    }
+
+    @Test
+    @DisplayName("★ 얼굴 미검출이면 방금 쓴 1회를 되돌리고, 예외는 그대로 올린다")
+    void noFace_refundsQuota() {
+        SkinImageSet images = SkinImageSet.frontOnly(PHOTO);
+        when(analyzer.analyze(images)).thenThrow(new SkinAnalysisException(Reason.NO_FACE, "422"));
+
+        assertThatThrownBy(() -> service.analyze(images, 7L, null))
+                .isInstanceOf(SkinAnalysisException.class)
+                .extracting(e -> ((SkinAnalysisException) e).reason()).isEqualTo(Reason.NO_FACE);
+
+        // 차감과 같은 키여야 실제로 돌아간다 — 키가 어긋나면 되돌림이 허공에 간다.
+        verify(rateLimiter).tryConsume(org.mockito.ArgumentMatchers.eq("analyze:user:7"), anyInt(), any());
+        verify(rateLimiter).refund("analyze:user:7");
+    }
+
+    @Test
+    @DisplayName("얼굴 미검출 외의 실패(형식 거절·분석기 장애)는 되돌리지 않는다")
+    void otherFailures_doNotRefund() {
+        SkinImageSet images = SkinImageSet.frontOnly(PHOTO);
+        when(analyzer.analyze(images))
+                .thenThrow(new SkinAnalysisException(Reason.BAD_IMAGE, "400"))
+                .thenThrow(new SkinAnalysisException(Reason.ANALYZER_UNAVAILABLE, "503"));
+
+        assertThatThrownBy(() -> service.analyze(images, 7L, null)).isInstanceOf(SkinAnalysisException.class);
+        assertThatThrownBy(() -> service.analyze(images, 7L, null)).isInstanceOf(SkinAnalysisException.class);
+
+        verify(rateLimiter, never()).refund(anyString());
+    }
+
+    @Test
+    @DisplayName("되돌림이 실패해도(Redis 장애) 사용자는 500이 아니라 얼굴 미검출 안내를 받는다")
+    void refundFailure_doesNotMaskNoFace() {
+        SkinImageSet images = SkinImageSet.frontOnly(PHOTO);
+        when(analyzer.analyze(images)).thenThrow(new SkinAnalysisException(Reason.NO_FACE, "422"));
+        doThrow(new IllegalStateException("redis down")).when(rateLimiter).refund(anyString());
+
+        assertThatThrownBy(() -> service.analyze(images, 7L, null))
+                .isInstanceOf(SkinAnalysisException.class)
+                .extracting(e -> ((SkinAnalysisException) e).reason()).isEqualTo(Reason.NO_FACE);
+    }
+
+    @Test
+    @DisplayName("성공한 분석은 되돌리지 않는다")
+    void success_doesNotRefund() {
+        SkinImageSet images = SkinImageSet.frontOnly(PHOTO);
+        when(analyzer.analyze(images)).thenReturn(resultWithRaw());
+
+        service.analyze(images, 7L, null);
+
+        verify(rateLimiter, never()).refund(anyString());
     }
 }
