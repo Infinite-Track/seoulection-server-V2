@@ -55,3 +55,90 @@ jobs:
       push: true
       # 버튼 실행이면 전부, main push 면 바뀐 서비스만
       build-all: ${{ github.event_name == 'workflow_dispatch' }}
+
+  # ── 배포 요청: gitops 저장소의 values/prod/<앱>.yaml 에 새 이미지 태그를 적어 PR 을 연다.
+  #    머지는 사람이 한다 → 머지되면 ArgoCD(automated) 가 3분 안에 적용한다. 그래서 여기엔 클러스터 권한이 없다.
+  #    gitops 에 쓰는 권한은 GitHub App(seoulection-ci: Contents·Pull requests write, gitops 저장소에만 설치)의 짧은 토큰으로 얻는다.
+  #      Variables: GITOPS_APP_ID      Secrets: GITOPS_APP_PRIVATE_KEY
+  deploy-request:
+    name: gitops 태그 갱신 PR
+    needs: pipeline
+    # 이미지를 하나라도 만들었을 때만
+    if: needs.pipeline.outputs.java-services != '[]' || needs.pipeline.outputs.recommendation == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: read            # 이 저장소는 읽기만. gitops 쓰기는 아래 App 토큰이 한다
+    steps:
+      - name: gitops 쓰기용 토큰 발급 (GitHub App, 1시간짜리)
+        id: app-token
+        uses: actions/create-github-app-token@v2
+        with:
+          app-id: ${{ vars.GITOPS_APP_ID }}
+          private-key: ${{ secrets.GITOPS_APP_PRIVATE_KEY }}
+          owner: ${{ github.repository_owner }}
+          repositories: seoulection-gitops
+
+      - name: gitops 체크아웃
+        uses: actions/checkout@v7
+        with:
+          repository: ${{ github.repository_owner }}/seoulection-gitops
+          token: ${{ steps.app-token.outputs.token }}
+          persist-credentials: true
+
+      - name: values/prod 의 image.tag 갱신
+        id: bump
+        env:
+          JAVA_SERVICES: ${{ needs.pipeline.outputs.java-services }}
+          RECOMMENDATION: ${{ needs.pipeline.outputs.recommendation }}
+          SHA: ${{ github.sha }}
+        run: |
+          TAG="sha-${SHA::7}"                      # _pipeline.yml 의 type=sha,format=short 와 같은 규칙
+          # 서비스 이름(이미지) → gitops values 파일. 🔴 새 서비스가 생기면 여기도 추가
+          declare -A FILE=(
+            [gateway]=gateway [identity]=identity-app [skin]=skin-app
+            [product-catalog]=product-app [product-admin]=product-admin
+            [notification]=notification-app [recommendation]=recommendation-app
+          )
+          SERVICES=$(jq -r '.[].service' <<<"$JAVA_SERVICES")
+          [ "$RECOMMENDATION" = "true" ] && SERVICES="$SERVICES recommendation"
+          CHANGED=""
+          for s in $SERVICES; do
+            f="values/prod/${FILE[$s]}.yaml"
+            [ -f "$f" ] || { echo "🔴 $f 가 없다 — FILE 매핑 확인"; exit 1; }
+            # "  tag: sha-xxxxxxx" 한 줄만 바꾼다 (주석·순서 보존)
+            sed -i -E "s|^(\s*tag:\s*)sha-[0-9a-f]+|\1${TAG}|" "$f"
+            git diff --quiet -- "$f" || CHANGED="$CHANGED ${FILE[$s]}"
+          done
+          echo "tag=$TAG" >> "$GITHUB_OUTPUT"
+          echo "changed=${CHANGED# }" >> "$GITHUB_OUTPUT"
+          git --no-pager diff
+
+      - name: PR 생성
+        if: steps.bump.outputs.changed != ''
+        env:
+          GH_TOKEN: ${{ steps.app-token.outputs.token }}
+          TAG: ${{ steps.bump.outputs.tag }}
+          CHANGED: ${{ steps.bump.outputs.changed }}
+          SRC_SHA: ${{ github.sha }}
+          SRC_REPO: ${{ github.repository }}
+        run: |
+          BRANCH="deploy/${TAG}"
+          git config user.name  "seoulection-ci[bot]"
+          git config user.email "seoulection-ci[bot]@users.noreply.github.com"
+          git checkout -b "$BRANCH"
+          git commit -am "deploy: ${CHANGED// /, } → ${TAG}"
+          git push -u origin "$BRANCH"
+          gh pr create --base main --head "$BRANCH" \
+            --title "deploy: ${CHANGED// /, } → ${TAG}" \
+            --body "$(printf '%s\n' \
+              "seoulection-server-V2 ${SRC_SHA} 의 이미지로 운영 태그를 올린다." \
+              "" \
+              "- 원본 커밋: https://github.com/${SRC_REPO}/commit/${SRC_SHA}" \
+              "- 바뀐 앱: ${CHANGED// /, }" \
+              "" \
+              "머지하면 ArgoCD(automated) 가 3분 안에 적용한다. 되돌리려면 이 PR 을 revert.")"
+
+      - name: 바뀐 것이 없음
+        if: steps.bump.outputs.changed == ''
+        run: echo "values/prod 의 태그가 이미 ${{ steps.bump.outputs.tag }} 다 — PR 없음"

@@ -24,6 +24,14 @@ on:
       build-all:
         type: boolean
         required: true
+    outputs:
+      # cd.yml 의 배포 요청 job 이 읽는다 — 이번 실행에서 이미지를 만든 서비스
+      java-services:
+        description: '빌드한 Java 서비스 matrix(JSON). 없으면 []'
+        value: ${{ jobs.changes.outputs.java }}
+      recommendation:
+        description: 'recommendation 을 빌드했으면 true'
+        value: ${{ jobs.changes.outputs.recommendation }}
 
 jobs:
   # ═══════════════════════════════════════════════════════════════════════════
