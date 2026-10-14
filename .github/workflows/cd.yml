@@ -56,8 +56,9 @@ jobs:
       # 버튼 실행이면 전부, main push 면 바뀐 서비스만
       build-all: ${{ github.event_name == 'workflow_dispatch' }}
 
-  # ── 배포 요청: gitops 저장소의 values/prod/<앱>.yaml 에 새 이미지 태그를 적어 PR 을 연다.
-  #    머지는 사람이 한다 → 머지되면 ArgoCD(automated) 가 3분 안에 적용한다. 그래서 여기엔 클러스터 권한이 없다.
+  # ── 배포 요청: gitops 저장소의 values/prod/<앱>.yaml 에 새 이미지 태그를 적어 PR 을 열고 바로 머지한다.
+  #    머지되면 ArgoCD(automated) 가 3분 안에 적용한다. 그래서 여기엔 클러스터 권한이 없다.
+  #    🔴 지금은 dev 단계라 자동 머지. 운영 전환 때는 마지막 `gh pr merge` 한 줄을 지워 사람이 머지하게 한다.
   #    gitops 에 쓰는 권한은 GitHub App(seoulection-ci: Contents·Pull requests write, gitops 저장소에만 설치)의 짧은 토큰으로 얻는다.
   #      Variables: GITOPS_APP_ID      Secrets: GITOPS_APP_PRIVATE_KEY
   deploy-request:
@@ -138,6 +139,8 @@ jobs:
               "- 바뀐 앱: ${CHANGED// /, }" \
               "" \
               "머지하면 ArgoCD(automated) 가 3분 안에 적용한다. 되돌리려면 이 PR 을 revert.")"
+          # 🔴 지금은 dev 단계라 바로 머지한다 (코드 머지 = 배포). 운영 전환 때는 아래 한 줄을 지워 사람이 머지하게 한다.
+          gh pr merge "$BRANCH" --squash --delete-branch
 
       - name: 바뀐 것이 없음
         if: steps.bump.outputs.changed == ''
