@@ -77,6 +77,26 @@ Producer 멱등성은 DB 갱신/소비자 부수효과의 exactly-once를 보장
 주의: import한 파일이 import를 선언한 동일 문서보다 우선하므로, 같은 키를 동일 문서에 넣지 말고
 `application-prod.yml` 등의 프로필 문서 또는 환경변수로 재정의한다.
 
+## 계약 이벤트 소비 — `contractEventKafkaListenerContainerFactory` (2026-10-15)
+
+seoulection-event-contracts 의 이벤트(예: `identity.user.deleted.v1`)는 **타입 헤더 없는 순수 JSON** 이라 위 기본 팩토리
+(JacksonJson + 타입 헤더)로는 읽을 수 없다. `ContractEventListenerAutoConfiguration` 이 별도 팩토리를 만든다.
+
+```java
+@KafkaListener(topics = "${...}", containerFactory = ContractEventListenerAutoConfiguration.CONTRACT_EVENT_LISTENER_CONTAINER_FACTORY)
+public void on(String payload) { /* JSON 을 직접 해석하고 eventType·schemaVersion 확인 */ }
+```
+
+| 영역 | 기본 팩토리 | 계약 이벤트 팩토리 |
+|---|---|---|
+| value | JacksonJson + 타입 헤더 | **String** |
+| 실패 | 컨테이너 정지 | **무제한 재시도**(1s→최대 60s), 어떤 예외도 건너뛰지 않음 |
+| 토픽 없음 | 기동 실패 | **기동은 한다** — 리스너만 계속 시도(그동안 소비 0) |
+
+- 🔴 `containerFactory` 를 빠뜨리면 기본 팩토리로 붙어 **메시지를 못 읽는다**(기동은 정상이라 눈치채기 어렵다).
+- 🔴 `group-id` 는 서비스마다 달라야 한다 — 같으면 이벤트를 나눠 받아 서로의 몫을 놓친다.
+- 깨진 메시지는 그 파티션을 멈춘다 → consumer lag 알림이 필요하다.
+
 ## 직접 결정/설정할 체크리스트
 
 - [ ] **연결:** 환경별 `KAFKA_BOOTSTRAP_SERVERS`, 브로커 `advertised.listeners`, DNS/포트/방화벽.
