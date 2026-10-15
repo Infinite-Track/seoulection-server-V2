@@ -2,6 +2,7 @@ package com.seoulection.skin.application.port.out;
 
 import com.seoulection.skin.domain.entity.SkinAnalysisRaw;
 
+import java.util.Collection;
 import java.util.Optional;
 
 /**
@@ -13,4 +14,7 @@ public interface SkinAnalysisRawRepository {
     SkinAnalysisRaw save(SkinAnalysisRaw raw);
 
     Optional<SkinAnalysisRaw> findById(String id);
+
+    /** 회원 탈퇴 — 원본 응답을 지운다. 이미 없는 id 는 무시한다(멱등). */
+    void deleteAllById(Collection<String> ids);
 }

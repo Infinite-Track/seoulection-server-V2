@@ -110,6 +110,12 @@ class HistoryRepository:
             raise ServiceError(404,"RECOMMENDATION_ITEM_NOT_FOUND","That recommendation isn't available.")
         return self.present(row)
 
+    def delete_all_of(self, user_id):
+        """회원 탈퇴 — 이 사용자의 추천 이력을 전부 지운다. 몇 번 불러도 결과가 같다(멱등). 지운 건수를 돌려준다."""
+        with self.connection.cursor() as db:
+            db.execute("DELETE FROM recommendation_item WHERE user_id=%s", (user_id,))
+            return db.rowcount
+
     @staticmethod
     def present(row):
         snapshot = row["snapshot"]

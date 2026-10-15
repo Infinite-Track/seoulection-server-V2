@@ -56,6 +56,19 @@ LEGACY_DATABASE_URL은 기존 Java API 클라이언트를 위한 호환 경로�
 운영 Compose는 기존 Java 경로를 유지한다. 운영 DB 이전과 새 서비스 배포·Gateway 전환은 별도 작업이다.
 전환 후 ENABLE_LEGACY_ENGINE_API=false로 두고 LEGACY_DATABASE_URL을 제거한다.
 
+## 회원 탈퇴 이벤트 (identity.user.deleted.v1)
+
+탈퇴한 사용자의 추천 이력(recommendation_item)을 지운다 — `app/events/user_deleted.py`. FastAPI 프로세스 안 스레드로 돈다(lifespan).
+Java 서비스(skin·product·notification)의 계약 이벤트 소비와 같은 규칙이다: 타입 헤더 없는 순수 JSON 을 `eventType`·`schemaVersion` 으로 판단,
+**성공한 뒤에만 커밋**, 실패하면 **건너뛰지 않고** 같은 메시지로 되감아 1초→최대 1분 간격으로 끝없이 재시도.
+
+- `KAFKA_BOOTSTRAP_SERVERS` 는 기본값이 없다 — 비면 기동 실패. 그룹은 `KAFKA_CONSUMER_GROUP_ID`(기본 `recommendation`) — 🔴 다른 서비스와 같으면 안 된다.
+- 소비 스레드가 죽으면 `/health` 가 503 을 준다(API 만 살아 있으면 탈퇴 정리가 멈춘 걸 모른다).
+- 깨진 메시지는 그 파티션을 멈춘다(커밋하지 않는다) — consumer lag 로 발견한다.
+- Redis 의 재추천 제외 키는 사용자가 아니라 리포트 단위이고 30일 TTL 로 사라지므로 지우지 않는다.
+- 단위 테스트(`tests/test_user_deleted_consumer.py`)는 가짜 consumer 로 본다. 실제 브로커 확인은 로컬 compose 로.
+- 호스트에서 직접 띄울 때는 `KAFKA_BOOTSTRAP_SERVERS=localhost:9094` 를 준다.
+
 ## 검증
 
 DATABASE_URL=postgresql://localhost/test REDIS_URL=redis://localhost:6379 python -m pytest -q

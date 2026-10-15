@@ -5,6 +5,7 @@ import com.seoulection.skin.application.port.out.SkinAnalysisRawRepository;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Repository;
 
+import java.util.Collection;
 import java.util.Optional;
 
 /**
@@ -25,5 +26,10 @@ public class SkinAnalysisRawRepositoryImpl implements SkinAnalysisRawRepository 
     @Override
     public Optional<SkinAnalysisRaw> findById(String id) {
         return mongoRepository.findById(id).map(SkinAnalysisRawDocument::toDomain);
+    }
+
+    @Override
+    public void deleteAllById(Collection<String> ids) {
+        mongoRepository.deleteAllById(ids);
     }
 }

@@ -17,6 +17,9 @@ public interface ProductLikeRepository {
 
     boolean exists(UserId userId, ProductId productId);
 
+    /** 회원 탈퇴 — 그 사용자의 좋아요를 전부 지운다. 몇 번 불러도 결과가 같다(멱등). @return 지운 건수 */
+    int deleteAllByUser(UserId userId);
+
     List<ProductLike> findHistory(
             UserId userId,
             ProductLikeCursor cursor,

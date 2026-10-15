@@ -12,6 +12,8 @@ dependencies {
 	implementation(project(":configuration:web"))
 	implementation(project(":configuration:persistence"))
 	implementation(project(":configuration:security"))
+	// 회원 탈퇴 이벤트(identity.user.deleted.v1) 소비. 공통 기본값·계약 이벤트 팩토리를 쓰려면 application.properties 의 import 도 필요하다.
+	implementation(project(":configuration:kafka"))
 	implementation("org.springdoc:springdoc-openapi-starter-webmvc-ui:2.8.6")
 	implementation("org.springframework.boot:spring-boot-starter-actuator")
 	// Prometheus 스크레이프 형식(/actuator/prometheus). runtimeOnly인 이유는 코드에서 import할 일이
@@ -41,6 +43,7 @@ dependencies {
 	testImplementation("org.testcontainers:testcontainers-junit-jupiter")
 	testImplementation("org.testcontainers:testcontainers-postgresql")
 	testImplementation("org.testcontainers:testcontainers-mongodb")
+	testImplementation("org.testcontainers:testcontainers-kafka")
 	// ⚠️ Redis용 Testcontainers 모듈은 없다(TC 2.0 BOM에 testcontainers-redis 부재).
 	// GenericContainer("redis:8") + @ServiceConnection으로 붙인다 — research.md R3.
 }
@@ -56,4 +59,7 @@ tasks.withType<Test> {
     // ⚠️ 빠뜨리면 내부 API 테스트가 전부 403 이 된다(필터는 빈 키를 fail-closed 로 거부).
     // src/test/resources/application.properties 로 주지 않는 이유: main 의 파일을 통째로 가린다(#34).
     environment("SERVICE_API_KEY", "test-only-service-key")
+    // Kafka 주소는 TestcontainersConfiguration 의 컨테이너(@ServiceConnection)가 덮어쓴다. 이 값은 공통 설정의
+    // ${KAFKA_BOOTSTRAP_SERVERS} 자리표시자를 채우는 용도일 뿐이다 — 없으면 "Could not resolve placeholder" 로 죽는다.
+    environment("KAFKA_BOOTSTRAP_SERVERS", "replaced-by-testcontainers:9092")
 }

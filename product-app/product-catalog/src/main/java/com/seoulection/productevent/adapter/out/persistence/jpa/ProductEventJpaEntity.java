@@ -24,7 +24,9 @@ public class ProductEventJpaEntity {
     @GeneratedValue(strategy = GenerationType.IDENTITY)
     private Long id;
 
-    @Column(name = "user_id", nullable = false)
+    // nullable — 탈퇴한 회원의 기록은 user_id 가 NULL 이다(V13, ProductEventRepository.detachUser).
+    // 새 기록은 서비스가 늘 userId 를 채운다.
+    @Column(name = "user_id")
     private Long userId;
 
     @Column(name = "product_id", nullable = false, length = 64)
