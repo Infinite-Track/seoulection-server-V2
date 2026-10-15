@@ -22,6 +22,7 @@
 #    뛰어 이 스테이지 비용이 수십 배가 된다(skin-app/build 만 82MB).
 #
 # 실측(2026-09-03): 컨텍스트 1.01MB · 이 스테이지 ~1.2초 · 남는 것 파일 17 + 디렉터리 44.
+# syntax=docker/dockerfile:1.7
 FROM eclipse-temurin:25-jdk AS buildfiles
 WORKDIR /src
 COPY . .
@@ -44,7 +45,9 @@ RUN chmod +x ./gradlew
 # ⚠️ 캐시 마운트(--mount=type=cache)로 바꾸지 말 것 — 마운트 내용물은 레이어에 남지 않고
 #    BuildKit 의 캐시 exporter 도 그것만은 내보내지 않아, 매번 새 러너인 CI 에서는 효과가 0이다.
 # ⚠️ 모듈 경로(:skin-app:)를 빼고 부르지 말 것 — 전 서브프로젝트의 의존성을 다 받는다.
-RUN ./gradlew :skin-app:resolveDependencies --no-daemon
+RUN --mount=type=secret,id=codeartifact_auth_token,env=CODEARTIFACT_AUTH_TOKEN \
+    --mount=type=secret,id=codeartifact_maven_url,env=CODEARTIFACT_MAVEN_URL \
+    CODEARTIFACT_USERNAME=aws ./gradlew :skin-app:resolveDependencies --no-daemon
 
 # ─────────────────────────────────────────────────────────────────────────────
 # 3단계: 소스는 **자기 의존 그래프에 있는 것만**, 마지막에
@@ -57,7 +60,9 @@ COPY skin-app/src ./skin-app/src
 
 # 🔴 여기서 `build`/`assemble` 을 돌리지 말 것 — `jar` 태스크가 *-plain.jar 를 하나 더 만들어
 #    아래 COPY 의 *.jar 글로브가 둘을 매치하고 "last argument is not a directory" 로 실패한다.
-RUN ./gradlew :skin-app:bootJar --no-daemon
+RUN --mount=type=secret,id=codeartifact_auth_token,env=CODEARTIFACT_AUTH_TOKEN \
+    --mount=type=secret,id=codeartifact_maven_url,env=CODEARTIFACT_MAVEN_URL \
+    CODEARTIFACT_USERNAME=aws ./gradlew :skin-app:bootJar --no-daemon
 
 FROM eclipse-temurin:25-jre
 

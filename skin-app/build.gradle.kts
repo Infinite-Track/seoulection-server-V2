@@ -12,6 +12,8 @@ dependencies {
 	implementation(project(":configuration:web"))
 	implementation(project(":configuration:persistence"))
 	implementation(project(":configuration:security"))
+	implementation(project(":configuration:kafka"))
+	implementation("com.seoulection:event-contracts:0.4.0")
 	implementation("org.springdoc:springdoc-openapi-starter-webmvc-ui:2.8.6")
 	implementation("org.springframework.boot:spring-boot-starter-actuator")
 	// Prometheus 스크레이프 형식(/actuator/prometheus). runtimeOnly인 이유는 코드에서 import할 일이

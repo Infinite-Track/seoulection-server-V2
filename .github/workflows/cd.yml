@@ -50,6 +50,7 @@ jobs:
     permissions:
       contents: read
       packages: write         # GHCR 업로드는 이 파일에서만 허용
+      id-token: write         # CodeArtifact 읽기 Role을 OIDC로 맡는다
     uses: ./.github/workflows/_pipeline.yml
     with:
       push: true

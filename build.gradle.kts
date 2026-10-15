@@ -22,6 +22,16 @@ subprojects {
 
     repositories {
         mavenCentral()
+        System.getenv("CODEARTIFACT_MAVEN_URL")?.let { endpoint ->
+            maven {
+                name = "seoulectionCodeArtifact"
+                url = uri(endpoint)
+                credentials {
+                    username = System.getenv("CODEARTIFACT_USERNAME") ?: "aws"
+                    password = System.getenv("CODEARTIFACT_AUTH_TOKEN")
+                }
+            }
+        }
     }
 
     // Spring 의존성 버전표. 각 모듈은 버전 없이 이름만 적는다.

@@ -20,6 +20,8 @@ version = "0.0.1-SNAPSHOT"
 dependencies {
     implementation(project(":configuration:web"))
     implementation(project(":configuration:security"))
+    implementation(project(":configuration:kafka"))
+    implementation("com.seoulection:event-contracts:0.4.0")
     implementation("org.springframework.boot:spring-boot-starter-jdbc")
     implementation("org.springframework.boot:spring-boot-starter-data-mongodb")
     implementation("org.springframework.boot:spring-boot-starter-security")

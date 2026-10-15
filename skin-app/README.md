@@ -17,3 +17,21 @@ Docker 실행은 docker compose -f docker-compose-local.yml up --build skin-app.
 어드민의 설문 DB 연결 변경은 아직 적용하지 않았다. 새 skin-db에는 기존 분석·설문 답변이 자동 이전되지 않는다.
 FastAPI 추천 서비스는 소유권 확인을 거친 리포트·설문 입력을 이 서비스 API로 받는다.
 비회원 설문 계산용 내부 API는 SERVICE_API_KEY로 인증하고 답변을 저장하지 않는다.
+
+## 이벤트 계약과 Kafka
+
+빌드할 때 private CodeArtifact의 `com.seoulection:event-contracts:0.4.0`을 읽는다. 로컬에서는
+AWS SSO 로그인 후 다음 세 환경변수를 셸 또는 IntelliJ Gradle 환경에 넣는다.
+
+```sh
+export CODEARTIFACT_USERNAME=aws
+export CODEARTIFACT_AUTH_TOKEN="$(aws codeartifact get-authorization-token --domain seoulection --domain-owner 091974775936 --region us-east-1 --profile seoulection --query authorizationToken --output text)"
+export CODEARTIFACT_MAVEN_URL="$(aws codeartifact get-repository-endpoint --domain seoulection --domain-owner 091974775936 --repository packages --format maven --region us-east-1 --profile seoulection --query repositoryEndpoint --output text)"
+```
+
+실행 시에는 `KAFKA_BOOTSTRAP_SERVERS`가 필수다. `KAFKA_CONSUMER_GROUP_ID`는 생략하면
+`skin-app`을 사용한다. CodeArtifact 값은 빌드 시에만 필요하며 실행 이미지에는 넣지 않는다.
+
+`skin.analysis.completed.v1`을 소비하면 요청 상태를 DB에 저장하고
+`GET /api/v1/skin/analysis-requests/{requestId}/events` SSE로 본인 요청의 결과를 전달한다.
+연결 전에 결과가 도착해도 DB의 완료 payload를 즉시 재전송하므로 재접속으로 복구할 수 있다.

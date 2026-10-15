@@ -49,6 +49,7 @@ jobs:
     permissions:
       contents: read
       pull-requests: read     # paths-filter 가 PR 의 바뀐 파일 목록을 읽는 데 필요
+      id-token: write         # CodeArtifact 읽기 Role을 OIDC로 맡는다
     uses: ./.github/workflows/_pipeline.yml
     with:
       push: false             # 빌드만

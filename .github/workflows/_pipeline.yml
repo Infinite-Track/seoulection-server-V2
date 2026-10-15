@@ -1,5 +1,11 @@
 name: pipeline
 
+env:
+  AWS_REGION: ${{ vars.AWS_REGION }}
+  CODEARTIFACT_DOMAIN: ${{ vars.CODEARTIFACT_DOMAIN }}
+  CODEARTIFACT_DOMAIN_OWNER: ${{ vars.CODEARTIFACT_DOMAIN_OWNER }}
+  CODEARTIFACT_REPOSITORY: ${{ vars.CODEARTIFACT_REPOSITORY }}
+
 # ─────────────────────────────────────────────────────────────────────────────
 # CI·CD 공통 본체. 혼자서는 실행되지 않고 ci.yml(PR)·cd.yml(main)이 "호출"한다(재사용 워크플로).
 #   1) changes : 무엇이 바뀌었는지 판정하고, 빌드할 Java 서비스 목록을 만든다
@@ -177,6 +183,18 @@ jobs:
       - name: Gradle 설정 및 캐시
         uses: gradle/actions/setup-gradle@v6
 
+      - name: CodeArtifact 읽기 권한
+        uses: aws-actions/configure-aws-credentials@v5
+        with:
+          role-to-assume: ${{ vars.CODEARTIFACT_READ_ROLE_ARN }}
+          aws-region: ${{ env.AWS_REGION }}
+
+      - name: CodeArtifact Gradle 설정
+        run: |
+          echo "CODEARTIFACT_USERNAME=aws" >> "$GITHUB_ENV"
+          echo "CODEARTIFACT_AUTH_TOKEN=$(aws codeartifact get-authorization-token --domain "$CODEARTIFACT_DOMAIN" --domain-owner "$CODEARTIFACT_DOMAIN_OWNER" --query authorizationToken --output text)" >> "$GITHUB_ENV"
+          echo "CODEARTIFACT_MAVEN_URL=$(aws codeartifact get-repository-endpoint --domain "$CODEARTIFACT_DOMAIN" --domain-owner "$CODEARTIFACT_DOMAIN_OWNER" --repository "$CODEARTIFACT_REPOSITORY" --format maven --query repositoryEndpoint --output text)" >> "$GITHUB_ENV"
+
       # JWT_SECRET은 build.gradle.kts의 tasks.withType<Test>가 주입한다 → 저장소 시크릿 등록 불필요.
       # Testcontainers(postgres:17·mongo:8·redis:8)는 ubuntu-latest에 내장된 Docker를 쓴다.
       - name: 테스트
@@ -248,6 +266,21 @@ jobs:
       - name: Buildx 설정
         uses: docker/setup-buildx-action@v4
 
+      - name: CodeArtifact 읽기 권한
+        uses: aws-actions/configure-aws-credentials@v5
+        with:
+          role-to-assume: ${{ vars.CODEARTIFACT_READ_ROLE_ARN }}
+          aws-region: ${{ env.AWS_REGION }}
+
+      - name: CodeArtifact Docker secret 준비
+        id: codeartifact
+        run: |
+          TOKEN=$(aws codeartifact get-authorization-token --domain "$CODEARTIFACT_DOMAIN" --domain-owner "$CODEARTIFACT_DOMAIN_OWNER" --query authorizationToken --output text)
+          ENDPOINT=$(aws codeartifact get-repository-endpoint --domain "$CODEARTIFACT_DOMAIN" --domain-owner "$CODEARTIFACT_DOMAIN_OWNER" --repository "$CODEARTIFACT_REPOSITORY" --format maven --query repositoryEndpoint --output text)
+          echo "::add-mask::$TOKEN"
+          echo "token=$TOKEN" >> "$GITHUB_OUTPUT"
+          echo "endpoint=$ENDPOINT" >> "$GITHUB_OUTPUT"
+
       # 업로드하지 않으면 로그인도 필요 없다.
       - name: GHCR 로그인
         if: inputs.push
@@ -285,6 +318,9 @@ jobs:
           # 🔴 캐시를 서비스별로 나눈다 — 안 나누면 여러 job 이 같은 캐시를 서로 덮어써 매번 처음부터 빌드한다.
           cache-from: type=gha,scope=${{ matrix.service }}
           cache-to: type=gha,mode=max,scope=${{ matrix.service }}
+          secrets: |
+            codeartifact_auth_token=${{ steps.codeartifact.outputs.token }}
+            codeartifact_maven_url=${{ steps.codeartifact.outputs.endpoint }}
 
   # 추천 서버(Python) — 하나뿐이라 matrix 없이 따로 둔다.
   image-recommendation:
