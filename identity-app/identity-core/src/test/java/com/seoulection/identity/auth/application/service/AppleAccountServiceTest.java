@@ -5,6 +5,7 @@ import com.seoulection.identity.auth.application.dto.command.SocialLoginCommand;
 import com.seoulection.identity.auth.application.dto.result.UserResult;
 import com.seoulection.identity.auth.application.port.out.SocialIdTokenVerifier.SocialAccount;
 import com.seoulection.identity.auth.application.port.out.UserAccountPort;
+import com.seoulection.identity.auth.application.port.out.UserDeletionEvents;
 import com.seoulection.identity.auth.domain.exception.AuthException;
 import com.seoulection.identity.auth.domain.exception.AuthException.Reason;
 import com.seoulection.identity.auth.domain.model.UserAccount;
@@ -28,7 +29,7 @@ import static org.mockito.Mockito.verify;
 class AppleAccountServiceTest {
 
     private final UserAccountPort userAccounts = mock(UserAccountPort.class);
-    private final AccountService service = new AccountService(userAccounts);
+    private final AccountService service = new AccountService(userAccounts, mock(UserDeletionEvents.class));
 
     private static final SocialLoginCommand NO_SIGNUP_INFO = new SocialLoginCommand("token", null, null);
     private static final SocialLoginCommand WITH_SIGNUP_INFO = new SocialLoginCommand("token", true, 2000);

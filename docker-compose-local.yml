@@ -197,6 +197,52 @@ services:
       retries: 10
       start_period: 5s
 
+  # ── Kafka (2026-10-14 추가) — 회원 탈퇴 이벤트(identity.user.deleted.v1) 발행 검증용 단일 브로커.
+  #    운영은 EC2 3대(kafka-{1,2,3}.kafka.internal:9092, 복제 3)다. 같은 이미지·같은 KRaft 방식이고 대수·복제만 다르다.
+  #    ⚠️ 리스너가 둘이다 — 컨테이너끼리는 kafka:9092, 내 PC(bootRun·CLI)에서는 localhost:9094.
+  #       하나로 합치면 advertised 주소가 한쪽에서 안 풀려 "연결은 되는데 메시지가 안 간다"가 된다.
+  kafka:
+    image: apache/kafka:4.3.1
+    container_name: seoulection-v2-local-kafka
+    environment:
+      KAFKA_NODE_ID: 1
+      KAFKA_PROCESS_ROLES: broker,controller
+      KAFKA_LISTENERS: INTERNAL://:9092,HOST://:9094,CONTROLLER://:9093
+      KAFKA_ADVERTISED_LISTENERS: INTERNAL://kafka:9092,HOST://localhost:9094
+      KAFKA_LISTENER_SECURITY_PROTOCOL_MAP: INTERNAL:PLAINTEXT,HOST:PLAINTEXT,CONTROLLER:PLAINTEXT
+      KAFKA_INTER_BROKER_LISTENER_NAME: INTERNAL
+      KAFKA_CONTROLLER_LISTENER_NAMES: CONTROLLER
+      KAFKA_CONTROLLER_QUORUM_VOTERS: 1@kafka:9093
+      KAFKA_OFFSETS_TOPIC_REPLICATION_FACTOR: 1
+      KAFKA_TRANSACTION_STATE_LOG_REPLICATION_FACTOR: 1
+      KAFKA_TRANSACTION_STATE_LOG_MIN_ISR: 1
+      # 운영과 같이 끈다 — 오타 난 토픽 이름이 조용히 새 토픽이 되는 것을 막는다. 토픽은 kafka-init 이 만든다.
+      KAFKA_AUTO_CREATE_TOPICS_ENABLE: "false"
+      KAFKA_LOG_DIRS: /var/lib/kafka/data
+    ports:
+      - "127.0.0.1:9094:9094"
+    volumes:
+      - local-kafkadata-v3:/var/lib/kafka/data
+    healthcheck:
+      test: ["CMD", "/opt/kafka/bin/kafka-broker-api-versions.sh", "--bootstrap-server", "kafka:9092"]
+      interval: 5s
+      timeout: 10s
+      retries: 20
+      start_period: 15s
+
+  # 토픽 생성 — 한 번 돌고 끝난다(이미 있으면 그대로 둔다). identity 가 service_completed_successfully 로 기다린다
+  # (그래야 `up --wait` 가 이 컨테이너의 종료를 실패로 보지 않는다 — likely-mistakes #39).
+  # 토픽 목록·설정의 원본은 seoulection-event-contracts/topics.md 다.
+  kafka-init:
+    image: apache/kafka:4.3.1
+    container_name: seoulection-v2-local-kafka-init
+    entrypoint: ["/opt/kafka/bin/kafka-topics.sh", "--bootstrap-server", "kafka:9092",
+                 "--create", "--if-not-exists", "--topic", "identity.user.deleted.v1",
+                 "--partitions", "3", "--replication-factor", "1"]
+    depends_on:
+      kafka:
+        condition: service_healthy
+
   admin-server:
     image: seoulection-admin:local
     build:
@@ -307,6 +353,8 @@ services:
       SPRING_FLYWAY_ENABLED: "true"
       # 내부 API(/internal/**)의 서비스 키(ServiceKeyFilter). 🔴 비우면 알림 수신 대상 조회가 403 이다.
       SERVICE_API_KEY: "${SERVICE_API_KEY:?루트 .env에 SERVICE_API_KEY를 설정하세요}"
+      # 회원 탈퇴 이벤트 발행(outbox 릴레이). 🔴 identity 에는 기본값이 없다 — 빠뜨리면 기동 실패.
+      KAFKA_BOOTSTRAP_SERVERS: kafka:9092
     ports:
       # 127.0.0.1 에만 연다 — 내부 API 는 서비스 키로 잠갔지만, 같은 Wi-Fi 에 문 자체를 열어 둘 이유가 없다.
       # (token 모드라 사용자 API 는 우회해도 스스로 검증한다.) 🔴 T023 에서 닫는다. 운영에서는 처음부터 열지 않는다.
@@ -316,6 +364,9 @@ services:
         condition: service_healthy
       redis:
         condition: service_healthy
+      # 토픽이 있어야 릴레이가 보낸다(없으면 발행이 실패해 outbox 에 쌓이기만 한다 — 유실은 아니다).
+      kafka-init:
+        condition: service_completed_successfully
 
   # ── gateway (2026-09-03 추가, T017~T027)
   #    외부 트래픽의 진입점. 토큰을 전체 검증하고 신원 헤더를 다시 써서 하류로 넘긴다(T038n·T038o).
@@ -408,3 +459,4 @@ services:
 volumes:
   local-pgdata-v3:
   local-mongodata-v3:
+  local-kafkadata-v3:

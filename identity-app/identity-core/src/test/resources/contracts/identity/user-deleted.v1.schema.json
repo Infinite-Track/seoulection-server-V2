@@ -1,0 +1,32 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://github.com/Infinite-Track/seoulection-event-contracts/schemas/identity/user-deleted.v1.schema.json",
+  "title": "UserDeleted v1",
+  "description": "회원이 탈퇴했다. topic=identity.user.deleted.v1, key=userId(문자열).",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["eventId", "eventType", "schemaVersion", "occurredAt", "userId"],
+  "properties": {
+    "eventId": {
+      "description": "이벤트 고유 ID. 소비자의 중복 제거 기준.",
+      "type": "string",
+      "format": "uuid"
+    },
+    "eventType": {
+      "const": "USER_DELETED"
+    },
+    "schemaVersion": {
+      "const": 1
+    },
+    "occurredAt": {
+      "description": "탈퇴가 일어난 시각(UTC, ISO-8601).",
+      "type": "string",
+      "format": "date-time"
+    },
+    "userId": {
+      "description": "탈퇴한 사용자의 identity users.id. key 와 같은 값이다.",
+      "type": "integer",
+      "minimum": 1
+    }
+  }
+}

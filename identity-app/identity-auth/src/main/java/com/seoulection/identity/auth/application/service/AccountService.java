@@ -8,6 +8,7 @@ import com.seoulection.identity.auth.application.dto.command.SocialLoginCommand;
 import com.seoulection.identity.auth.application.port.in.SignUpUseCase;
 import com.seoulection.identity.auth.application.port.out.SocialIdTokenVerifier;
 import com.seoulection.identity.auth.application.port.out.UserAccountPort;
+import com.seoulection.identity.auth.application.port.out.UserDeletionEvents;
 import com.seoulection.identity.auth.application.dto.result.UserResult;
 import com.seoulection.identity.auth.domain.model.UserAccount;
 import com.seoulection.identity.auth.domain.exception.AuthException;
@@ -17,7 +18,9 @@ import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.security.crypto.bcrypt.BCryptPasswordEncoder;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
 
+import java.time.Instant;
 import java.util.Optional;
 import java.util.UUID;
 
@@ -32,6 +35,7 @@ import java.util.UUID;
 public class AccountService implements SignUpUseCase {
 
     private final UserAccountPort userAccounts;
+    private final UserDeletionEvents deletionEvents;
     private final PasswordEncoder passwordEncoder = new BCryptPasswordEncoder();
 
     @Override
@@ -168,10 +172,16 @@ public class AccountService implements SignUpUseCase {
      * 입력할 비밀번호가 없으므로 액세스 토큰의 사용자 식별만 사용한다. soft-delete는 어댑터의
      * {@code @SQLDelete}가 처리하며, 이후 {@code @SQLRestriction}으로 이 유저는 모든 조회에서 사라진다.
      *
+     * <p>🔴 soft-delete 와 탈퇴 이벤트 기록은 <b>한 트랜잭션</b>이다 — 둘 중 하나만 남으면 다른 서비스에
+     * 개인정보가 영영 남거나(이벤트 유실), 탈퇴하지 않은 사용자의 데이터가 지워진다(이벤트만 커밋).
+     *
      * <p><b>기존 세션 무효화는 여기서 하지 않는다.</b> 토큰을 아는 {@link AuthService}가 이 메서드 뒤에 이어서 한다.
      */
+    @Transactional
     public void withdraw(Long userId) {
-        userAccounts.delete(require(userId).id());
+        Long id = require(userId).id();
+        userAccounts.delete(id);
+        deletionEvents.recordDeleted(id, Instant.now());
     }
 
     /**
