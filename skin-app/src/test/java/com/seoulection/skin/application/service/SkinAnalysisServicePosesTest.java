@@ -18,6 +18,8 @@ import com.seoulection.skin.domain.exception.SkinAnalysisException.Reason;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.EnumSource;
 import org.mockito.ArgumentCaptor;
 import org.springframework.test.util.ReflectionTestUtils;
 
@@ -134,18 +136,18 @@ class SkinAnalysisServicePosesTest {
         verify(rateLimiter).refund("analyze:user:7");
     }
 
-    @Test
-    @DisplayName("얼굴 미검출 외의 실패(형식 거절·분석기 장애)는 되돌리지 않는다")
-    void otherFailures_doNotRefund() {
+    @ParameterizedTest
+    @EnumSource(Reason.class)
+    @DisplayName("★ 사진 형식 거절·분석기 장애 등 모든 분석 실패는 되돌린다 — 결과 없이 횟수만 잃지 않게")
+    void everyAnalysisFailure_refundsQuota(Reason reason) {
         SkinImageSet images = SkinImageSet.frontOnly(PHOTO);
-        when(analyzer.analyze(images))
-                .thenThrow(new SkinAnalysisException(Reason.BAD_IMAGE, "400"))
-                .thenThrow(new SkinAnalysisException(Reason.ANALYZER_UNAVAILABLE, "503"));
+        when(analyzer.analyze(images)).thenThrow(new SkinAnalysisException(reason, "detail"));
 
-        assertThatThrownBy(() -> service.analyze(images, 7L, null)).isInstanceOf(SkinAnalysisException.class);
-        assertThatThrownBy(() -> service.analyze(images, 7L, null)).isInstanceOf(SkinAnalysisException.class);
+        assertThatThrownBy(() -> service.analyze(images, 7L, null))
+                .isInstanceOf(SkinAnalysisException.class)
+                .extracting(e -> ((SkinAnalysisException) e).reason()).isEqualTo(reason);
 
-        verify(rateLimiter, never()).refund(anyString());
+        verify(rateLimiter).refund("analyze:user:7");
     }
 
     @Test

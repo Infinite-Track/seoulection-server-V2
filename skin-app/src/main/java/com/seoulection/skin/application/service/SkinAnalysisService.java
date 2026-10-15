@@ -68,7 +68,7 @@ public class SkinAnalysisService {
         try {
             result = skinAnalyzer.analyze(images);
         } catch (SkinAnalysisException e) {
-            refundIfNoFace(e, userId);
+            refundQuota(e, userId);
             throw e;
         }
 
@@ -118,23 +118,24 @@ public class SkinAnalysisService {
     }
 
     /**
-     * 얼굴 미검출이면 방금 쓴 1회를 돌려준다. 한도가 7일 2회라, 안 돌려주면 사진을 잘못 찍은 두 번으로
-     * 일주일 동안 분석을 못 하게 된다(2026-10-13 운영에서 실제로 발생).
+     * 분석 결과를 주지 못했으면 방금 쓴 1회를 돌려준다. 사유를 가리지 않는다 —
+     * 사진 문제(얼굴 미검출·형식 거절)든 분석기 장애든, 사용자는 <b>결과 없이</b> 횟수만 잃게 된다.
+     * 한도가 7일 2회라 안 돌려주면 실패 두 번으로 일주일 동안 분석을 못 한다(2026-10-13 운영에서 실제 발생).
      *
-     * <p>⚠️ 되돌림 횟수에 상한이 없다 — 얼굴 없는 사진을 반복해 보내면 외부 API 호출도 무제한이 된다.
-     * 벤더가 422를 과금하는지 확인되면 이 정책을 다시 볼 것(2026-10-14 결정).
+     * <p>사유를 나열하지 않고 예외 전체에 거는 이유: 새 실패 사유가 생겨도 "결과 없음 = 차감 없음"이
+     * 자동으로 유지된다. 차감해야 하는 실패가 생기면 그때 여기서 제외할 것.
      *
-     * <p>되돌림이 실패해도(Redis 장애) 원래 예외(얼굴 미검출 안내)를 가리지 않는다 — 1회를 잃는 쪽이
+     * <p>⚠️ 되돌림 횟수에 상한이 없다 — 실패하는 사진을 반복해 보내면 외부 API 호출도 무제한이 된다.
+     * 벤더가 실패 응답(422·400)을 과금하는지 확인되면 이 정책을 다시 볼 것(2026-10-14 결정).
+     *
+     * <p>되돌림이 실패해도(Redis 장애) 원래 예외(사용자 안내)를 가리지 않는다 — 1회를 잃는 쪽이
      * 사용자에게 500을 주는 것보다 낫다.
      */
-    private void refundIfNoFace(SkinAnalysisException e, Long userId) {
-        if (e.reason() != SkinAnalysisException.Reason.NO_FACE) {
-            return;
-        }
+    private void refundQuota(SkinAnalysisException e, Long userId) {
         try {
             rateLimiter.refund(quotaKey(userId));
         } catch (RuntimeException refundFailure) {
-            log.warn("얼굴 미검출 분석 횟수 되돌림 실패: userId={}", userId, refundFailure);
+            log.warn("분석 실패 횟수 되돌림 실패: userId={}, reason={}", userId, e.reason(), refundFailure);
         }
     }
 
