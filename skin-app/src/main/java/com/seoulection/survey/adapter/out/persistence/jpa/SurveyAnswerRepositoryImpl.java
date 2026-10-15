@@ -41,4 +41,9 @@ public class SurveyAnswerRepositoryImpl implements SurveyAnswerRepository {
     public List<SurveyAnswer> findByUserId(Long userId) {
         return jpaRepository.findByUserId(userId).stream().map(SurveyAnswerJpaEntity::toDomain).toList();
     }
+
+    @Override
+    public int deleteAllByUserId(Long userId) {
+        return jpaRepository.deleteAllByUserId(userId);
+    }
 }

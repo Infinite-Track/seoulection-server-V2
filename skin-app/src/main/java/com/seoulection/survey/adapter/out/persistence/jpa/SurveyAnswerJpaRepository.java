@@ -1,6 +1,9 @@
 package com.seoulection.survey.adapter.out.persistence.jpa;
 
 import org.springframework.data.jpa.repository.JpaRepository;
+import org.springframework.data.jpa.repository.Modifying;
+import org.springframework.data.jpa.repository.Query;
+import org.springframework.data.repository.query.Param;
 
 import java.util.List;
 
@@ -11,4 +14,8 @@ import java.util.List;
 interface SurveyAnswerJpaRepository extends JpaRepository<SurveyAnswerJpaEntity, Long> {
 
     List<SurveyAnswerJpaEntity> findByUserId(Long userId);
+
+    @Modifying
+    @Query("delete from SurveyAnswerJpaEntity answer where answer.userId = :userId")
+    int deleteAllByUserId(@Param("userId") Long userId);
 }

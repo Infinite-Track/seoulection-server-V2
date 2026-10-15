@@ -15,6 +15,12 @@ class Settings(BaseSettings):
     enable_legacy_engine_api: bool = False
     redis_url: str
     recommendation_exclusion_ttl_days: int = 30
+    # 회원 탈퇴 이벤트 소비(app/events/user_deleted.py). 🔴 주소는 기본값이 없다 — 비면 기동 실패(조용히 소비를 안 하지 않게).
+    kafka_bootstrap_servers: str = ""
+    kafka_consumer_group_id: str = "recommendation"
+    user_deleted_topic: str = "identity.user.deleted.v1"
+    # 테스트용 스위치 — 끄면 소비 스레드를 띄우지 않는다. 운영·compose 에서는 켜 둔다.
+    user_deleted_consumer_enabled: bool = True
 
     model_config = SettingsConfigDict(env_file=".env", extra="ignore")
 

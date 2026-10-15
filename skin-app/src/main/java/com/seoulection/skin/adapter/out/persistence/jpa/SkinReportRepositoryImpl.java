@@ -5,6 +5,7 @@ import com.seoulection.skin.application.port.out.SkinReportRepository;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Repository;
 
+import java.util.List;
 import java.util.Optional;
 
 /**
@@ -30,5 +31,15 @@ public class SkinReportRepositoryImpl implements SkinReportRepository {
     @Override
     public Optional<SkinReport> findLatestByUserId(Long userId) {
         return jpaRepository.findFirstByUserIdOrderByAnalyzedAtDesc(userId).map(SkinReportJpaEntity::toDomain);
+    }
+
+    @Override
+    public List<String> findRawIdsByUserId(Long userId) {
+        return jpaRepository.findRawIdsByUserId(userId);
+    }
+
+    @Override
+    public int deleteAllByUserId(Long userId) {
+        return jpaRepository.deleteAllByUserId(userId);
     }
 }

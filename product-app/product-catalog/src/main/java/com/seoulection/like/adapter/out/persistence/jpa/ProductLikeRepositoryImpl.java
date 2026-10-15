@@ -43,6 +43,11 @@ public class ProductLikeRepositoryImpl implements ProductLikeRepository {
     }
 
     @Override
+    public int deleteAllByUser(UserId userId) {
+        return jpaRepository.deleteAllByUserId(userId.value());
+    }
+
+    @Override
     public List<ProductLike> findHistory(
             UserId userId,
             ProductLikeCursor cursor,

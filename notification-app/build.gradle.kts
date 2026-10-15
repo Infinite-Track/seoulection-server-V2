@@ -35,6 +35,7 @@ dependencies {
     testImplementation("org.springframework.security:spring-security-test")
     testImplementation("org.testcontainers:testcontainers-junit-jupiter")
     testImplementation("org.testcontainers:testcontainers-postgresql")
+    testImplementation("org.testcontainers:testcontainers-kafka")
     // ⚠️ Redis 용 Testcontainers 모듈은 없다(#15) — GenericContainer("redis:8") + @ServiceConnection(name = "redis").
 }
 
@@ -46,4 +47,7 @@ tasks.withType<Test> {
     // 관리자 API(/internal/v1/admin/**)의 서비스 키(ServiceKeyFilter) — 운영과 같은 주입 경로(환경변수). 테스트 전용 값.
     // ⚠️ 빠뜨리면 관리자 API 테스트가 전부 403 이 된다(필터는 빈 키를 fail-closed 로 거부).
     environment("SERVICE_API_KEY", "test-only-service-key")
+    // Kafka 주소는 TestcontainersConfiguration 의 컨테이너(@ServiceConnection)가 덮어쓴다. 이 값은 공통 설정의
+    // ${KAFKA_BOOTSTRAP_SERVERS} 자리표시자를 채우는 용도일 뿐이다 — 없으면 "Could not resolve placeholder" 로 죽는다.
+    environment("KAFKA_BOOTSTRAP_SERVERS", "replaced-by-testcontainers:9092")
 }

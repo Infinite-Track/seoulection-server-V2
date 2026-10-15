@@ -75,4 +75,9 @@ public class DeviceRegistrationRepositoryImpl implements DeviceRegistrationRepos
                 })
                 .orElse(false);
     }
+
+    @Override
+    public int deleteAllOf(Long userId) {
+        return jpaRepository.deleteAllByUserId(userId);
+    }
 }
