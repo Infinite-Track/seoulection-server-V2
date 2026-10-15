@@ -33,6 +33,18 @@ public interface RateLimiter {
     Decision tryConsume(String key, int limit, Duration window);
 
     /**
+     * 직전 {@link #tryConsume}로 쓴 1회를 되돌린다. 호출자의 책임이 아닌 실패(예: 사진에서 얼굴 미검출)를
+     * 횟수에서 빼기 위한 것이다.
+     *
+     * <p><b>창은 건드리지 않는다</b> — 남은 TTL을 그대로 두어 되돌림이 차단을 연장하거나 리셋하지 않는다.
+     * 키가 이미 만료됐거나 값이 0이면 아무것도 하지 않는다. 없는 키에 {@code DECR}을 하면
+     * <b>TTL 없는 음수 키</b>가 생겨 그 사용자에게 영구히 여분 횟수가 생긴다.
+     *
+     * <p>⚠️ <b>허용된 호출에 대해서만</b> 부를 것. 막힌 호출을 되돌리면 실제로 쓰지 않은 횟수가 생긴다.
+     */
+    void refund(String key);
+
+    /**
      * @param allowed    한도 안이면 {@code true}
      * @param retryAfter 창이 끝날 때까지 남은 시간. {@code allowed=true}일 때도 채워진다(정보성).
      */

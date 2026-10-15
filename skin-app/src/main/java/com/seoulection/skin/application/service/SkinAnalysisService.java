@@ -11,7 +11,9 @@ import com.seoulection.skin.domain.entity.SkinReport;
 import com.seoulection.skin.application.port.out.SkinAnalysisRawRepository;
 import com.seoulection.skin.application.port.out.SkinReportRepository;
 import com.seoulection.survey.application.service.SurveyFeatureResolver;
+import com.seoulection.skin.domain.exception.SkinAnalysisException;
 import lombok.RequiredArgsConstructor;
+import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Service;
 
@@ -35,6 +37,7 @@ import com.seoulection.skin.application.port.out.SkinAnalyzer;
  * <p>저장소는 도메인 포트({@link SkinReportRepository}/{@link SkinAnalysisRawRepository})에만
  * 의존하고 JPA/Mongo 구현은 모른다.
  */
+@Slf4j
 @Service
 @RequiredArgsConstructor
 public class SkinAnalysisService {
@@ -61,7 +64,13 @@ public class SkinAnalysisService {
         // ⚠️ 분석 <b>전에</b> 센다. 분석 뒤에 세면 이미 유료 API를 부른 뒤라 막는 의미가 없다.
         consumeQuota(userId);
 
-        SkinAnalysisResult result = skinAnalyzer.analyze(images);
+        SkinAnalysisResult result;
+        try {
+            result = skinAnalyzer.analyze(images);
+        } catch (SkinAnalysisException e) {
+            refundQuota(e, userId);
+            throw e;
+        }
 
         // 1) 원본(있으면) → 원본 저장소 먼저. 부여된 id를 가공 행이 가리킨다(원본 없는 Mock은 rawId=null).
         //    몇 장·어느 각도로 분석했는지(poses)를 원본 옆에 남긴다 — 1장·3장 원본은 의미가 다르다.
@@ -99,12 +108,38 @@ public class SkinAnalysisService {
      */
     private void consumeQuota(Long userId) {
         RateLimiter.Decision decision =
-                rateLimiter.tryConsume("analyze:user:" + userId, analyzeLimit, analyzeWindow);
+                rateLimiter.tryConsume(quotaKey(userId), analyzeLimit, analyzeWindow);
         if (!decision.allowed()) {
             throw new RateLimitExceededException(
                     "Skin analysis is limited to %2$d times every %1$d days.".formatted(analyzeWindow.toDays(), analyzeLimit),
                     decision.retryAfter(),
                     "분석 한도 초과: userId=%d, limit=%d".formatted(userId, analyzeLimit));
         }
+    }
+
+    /**
+     * 분석 결과를 주지 못했으면 방금 쓴 1회를 돌려준다. 사유를 가리지 않는다 —
+     * 사진 문제(얼굴 미검출·형식 거절)든 분석기 장애든, 사용자는 <b>결과 없이</b> 횟수만 잃게 된다.
+     * 한도가 7일 2회라 안 돌려주면 실패 두 번으로 일주일 동안 분석을 못 한다(2026-10-13 운영에서 실제 발생).
+     *
+     * <p>사유를 나열하지 않고 예외 전체에 거는 이유: 새 실패 사유가 생겨도 "결과 없음 = 차감 없음"이
+     * 자동으로 유지된다. 차감해야 하는 실패가 생기면 그때 여기서 제외할 것.
+     *
+     * <p>⚠️ 되돌림 횟수에 상한이 없다 — 실패하는 사진을 반복해 보내면 외부 API 호출도 무제한이 된다.
+     * 벤더가 실패 응답(422·400)을 과금하는지 확인되면 이 정책을 다시 볼 것(2026-10-14 결정).
+     *
+     * <p>되돌림이 실패해도(Redis 장애) 원래 예외(사용자 안내)를 가리지 않는다 — 1회를 잃는 쪽이
+     * 사용자에게 500을 주는 것보다 낫다.
+     */
+    private void refundQuota(SkinAnalysisException e, Long userId) {
+        try {
+            rateLimiter.refund(quotaKey(userId));
+        } catch (RuntimeException refundFailure) {
+            log.warn("분석 실패 횟수 되돌림 실패: userId={}, reason={}", userId, e.reason(), refundFailure);
+        }
+    }
+
+    private static String quotaKey(Long userId) {
+        return "analyze:user:" + userId;
     }
 }
