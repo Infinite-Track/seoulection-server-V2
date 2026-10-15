@@ -49,9 +49,9 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 @SpringBootTest
 @AutoConfigureMockMvc
 @Import(TestcontainersConfiguration.class)
-class UserWithdrawnEventPublishingTest {
+class UserDeletedEventPublishingTest {
 
-    private static final String TOPIC = "identity.user.withdrawn";
+    private static final String TOPIC = "identity.user.deleted.v1";
     private static final String PASSWORD = "pw123456";
 
     @Autowired MockMvc mockMvc;
@@ -76,7 +76,7 @@ class UserWithdrawnEventPublishingTest {
 
     @Test
     @DisplayName("★ 탈퇴하면 같은 트랜잭션에서 outbox 에 쌓이고, 릴레이가 key=userId 로 계약대로 발행한다")
-    void withdrawalIsPublishedPerContract() throws Exception {
+    void deletionIsPublishedPerContract() throws Exception {
         long userId = signUpAndWithdraw();
 
         Map<String, Object> row = jdbc.queryForMap(
@@ -92,7 +92,7 @@ class UserWithdrawnEventPublishingTest {
         JsonNode payload = objectMapper.readTree(record.value());
         assertThat(payload.isObject()).as("문자열로 한 번 더 감싸지면 안 된다: %s", record.value()).isTrue();
         assertMatchesSchema(payload);
-        assertThat(payload.get("eventType").asString()).isEqualTo("USER_WITHDRAWN");
+        assertThat(payload.get("eventType").asString()).isEqualTo("USER_DELETED");
         assertThat(payload.get("schemaVersion").asInt()).isEqualTo(1);
         assertThat(payload.get("userId").asLong()).isEqualTo(userId);
         assertThat(UUID.fromString(payload.get("eventId").asString())).isEqualTo(row.get("event_id"));
@@ -102,7 +102,7 @@ class UserWithdrawnEventPublishingTest {
     /** 스키마 사본의 필드 목록과 정확히 같아야 한다 — 빠진 필드도(required), 모르는 필드도(additionalProperties=false) 안 된다. */
     private void assertMatchesSchema(JsonNode payload) throws Exception {
         JsonNode schema = objectMapper.readTree(
-                new ClassPathResource("contracts/identity/user-withdrawn.v1.schema.json").getInputStream());
+                new ClassPathResource("contracts/identity/user-deleted.v1.schema.json").getInputStream());
         Set<String> declared = new HashSet<>(schema.get("properties").propertyNames());
         Set<String> required = new HashSet<>();
         schema.get("required").forEach(n -> required.add(n.asString()));
@@ -152,7 +152,7 @@ class UserWithdrawnEventPublishingTest {
     }
 
     private long signUpAndWithdraw() throws Exception {
-        String email = "withdrawn-event-%s@b.com".formatted(System.nanoTime());
+        String email = "deleted-event-%s@b.com".formatted(System.nanoTime());
         mockMvc.perform(post("/api/v1/auth/signup")
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("""

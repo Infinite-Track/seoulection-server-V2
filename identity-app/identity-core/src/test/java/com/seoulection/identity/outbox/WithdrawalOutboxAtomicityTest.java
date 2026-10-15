@@ -1,7 +1,7 @@
 package com.seoulection.identity.outbox;
 
 import com.seoulection.identity.TestcontainersConfiguration;
-import com.seoulection.identity.auth.application.port.out.UserWithdrawalEvents;
+import com.seoulection.identity.auth.application.port.out.UserDeletionEvents;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -41,12 +41,12 @@ class WithdrawalOutboxAtomicityTest {
     @Autowired MockMvc mockMvc;
     @Autowired ObjectMapper objectMapper;
     @Autowired JdbcTemplate jdbc;
-    @MockitoBean UserWithdrawalEvents withdrawalEvents;
+    @MockitoBean UserDeletionEvents deletionEvents;
 
     @Test
     @DisplayName("★ 이벤트 기록이 실패하면 탈퇴도 롤백된다 — 계정이 그대로 살아 있다")
     void failedEventRecordRollsBackWithdrawal() throws Exception {
-        willThrow(new IllegalStateException("outbox down")).given(withdrawalEvents).recordWithdrawn(anyLong(), any());
+        willThrow(new IllegalStateException("outbox down")).given(deletionEvents).recordDeleted(anyLong(), any());
         String email = "atomic-%s@b.com".formatted(System.nanoTime());
         signUp(email);
         JsonNode login = login(email);

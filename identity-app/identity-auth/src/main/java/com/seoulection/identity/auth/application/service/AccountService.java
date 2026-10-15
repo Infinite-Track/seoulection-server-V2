@@ -8,7 +8,7 @@ import com.seoulection.identity.auth.application.dto.command.SocialLoginCommand;
 import com.seoulection.identity.auth.application.port.in.SignUpUseCase;
 import com.seoulection.identity.auth.application.port.out.SocialIdTokenVerifier;
 import com.seoulection.identity.auth.application.port.out.UserAccountPort;
-import com.seoulection.identity.auth.application.port.out.UserWithdrawalEvents;
+import com.seoulection.identity.auth.application.port.out.UserDeletionEvents;
 import com.seoulection.identity.auth.application.dto.result.UserResult;
 import com.seoulection.identity.auth.domain.model.UserAccount;
 import com.seoulection.identity.auth.domain.exception.AuthException;
@@ -35,7 +35,7 @@ import java.util.UUID;
 public class AccountService implements SignUpUseCase {
 
     private final UserAccountPort userAccounts;
-    private final UserWithdrawalEvents withdrawalEvents;
+    private final UserDeletionEvents deletionEvents;
     private final PasswordEncoder passwordEncoder = new BCryptPasswordEncoder();
 
     @Override
@@ -181,7 +181,7 @@ public class AccountService implements SignUpUseCase {
     public void withdraw(Long userId) {
         Long id = require(userId).id();
         userAccounts.delete(id);
-        withdrawalEvents.recordWithdrawn(id, Instant.now());
+        deletionEvents.recordDeleted(id, Instant.now());
     }
 
     /**

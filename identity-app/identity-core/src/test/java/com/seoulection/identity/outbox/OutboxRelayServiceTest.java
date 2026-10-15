@@ -62,7 +62,7 @@ class OutboxRelayServiceTest {
         final Map<Long, String> failures = new HashMap<>();
 
         void add(long id, String key) {
-            rows.add(new PendingMessage(id, "identity.user.withdrawn", key, "{}"));
+            rows.add(new PendingMessage(id, "identity.user.deleted.v1", key, "{}"));
         }
 
         @Override

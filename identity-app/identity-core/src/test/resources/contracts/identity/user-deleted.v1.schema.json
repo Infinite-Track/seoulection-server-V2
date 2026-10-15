@@ -1,8 +1,8 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
-  "$id": "https://github.com/Infinite-Track/seoulection-event-contracts/schemas/identity/user-withdrawn.v1.schema.json",
-  "title": "UserWithdrawn v1",
-  "description": "회원이 탈퇴했다. topic=identity.user.withdrawn, key=userId(문자열).",
+  "$id": "https://github.com/Infinite-Track/seoulection-event-contracts/schemas/identity/user-deleted.v1.schema.json",
+  "title": "UserDeleted v1",
+  "description": "회원이 탈퇴했다. topic=identity.user.deleted.v1, key=userId(문자열).",
   "type": "object",
   "additionalProperties": false,
   "required": ["eventId", "eventType", "schemaVersion", "occurredAt", "userId"],
@@ -13,7 +13,7 @@
       "format": "uuid"
     },
     "eventType": {
-      "const": "USER_WITHDRAWN"
+      "const": "USER_DELETED"
     },
     "schemaVersion": {
       "const": 1
