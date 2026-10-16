@@ -13,13 +13,13 @@ spring:
         "[enable.idempotence]": true
     consumer:
       key-deserializer: org.apache.kafka.common.serialization.StringDeserializer
-      value-deserializer: org.springframework.kafka.support.serializer.JacksonJsonDeserializer
+      # Python 등 다른 언어의 producer는 Spring의 __TypeId__ 헤더를 보내지 않는다.
+      # 공통 경계에서는 JSON 문자열로 받고 각 consumer가 계약 DTO로 명시적으로 파싱한다.
+      value-deserializer: org.apache.kafka.common.serialization.StringDeserializer
       enable-auto-commit: false
       auto-offset-reset: earliest
       properties:
         "[allow.auto.create.topics]": false
-        "[spring.json.use.type.headers]": true
-        "[spring.json.trusted.packages]": ${KAFKA_TRUSTED_PACKAGES:com.seoulection.contract}
     admin:
       auto-create: false
     listener:
