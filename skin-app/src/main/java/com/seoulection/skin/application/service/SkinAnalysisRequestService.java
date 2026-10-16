@@ -51,6 +51,7 @@ public class SkinAnalysisRequestService {
                             AnalysisRequestedV1.AnalysisRequestedV1ImagesItemPose.valueOf(image.pose()),
                             image.bucket(), image.key()))
                     .toList();
+            // 계약 0.5.0 부터 sharpness 는 이벤트에 싣지 않는다 — 사진 품질 원자료는 1)의 리포트(photo_sharpness)에만 남는다.
             var event = new AnalysisRequestedV1(
                     UUID.randomUUID().toString(),
                     AnalysisRequestedV1.EVENT_TYPE,
@@ -58,8 +59,7 @@ public class SkinAnalysisRequestService {
                     Instant.now(),
                     requestId,
                     userId.toString(),
-                    eventImages,
-                    sharpness);
+                    eventImages);
             kafka.send(AnalysisRequestedV1.TOPIC, requestId, event).get(10, TimeUnit.SECONDS);
             return SkinAnalysisRequestResult.pending(requestId, report);
         } catch (Exception exception) {

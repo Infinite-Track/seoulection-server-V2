@@ -20,7 +20,7 @@ FastAPI 추천 서비스는 소유권 확인을 거친 리포트·설문 입력�
 
 ## 이벤트 계약과 Kafka
 
-빌드할 때 private CodeArtifact의 `com.seoulection:event-contracts:0.4.0`을 읽는다. 로컬에서는
+빌드할 때 private CodeArtifact의 `com.seoulection:event-contracts:0.5.0`을 읽는다. 로컬에서는
 AWS SSO 로그인 후 다음 세 환경변수를 셸 또는 IntelliJ Gradle 환경에 넣는다.
 
 ```sh

@@ -65,7 +65,6 @@ class SkinAnalysisRequestServiceTest {
         assertThat(event.requestId()).isEqualTo(result.requestId());
         assertThat(event.userId()).isEqualTo("42");
         assertThat(event.images()).hasSize(3);
-        assertThat(event.sharpness()).isEqualTo(0.91);
         assertThat(result.status()).isEqualTo("PENDING");
         assertThat(result.report()).as("AILabTools 결과를 바로 돌려준다").isSameAs(REPORT);
     }
