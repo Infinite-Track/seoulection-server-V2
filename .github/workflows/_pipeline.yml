@@ -163,8 +163,11 @@ jobs:
     needs: changes          # changes 가 끝나야 시작하고, 그 결과를 needs.changes.outputs.* 로 읽는다
     runs-on: ubuntu-latest
     # 테스트에는 읽기만 있으면 된다(cd 에서 받은 업로드 권한도 여기선 내려놓는다).
+    # ⚠️ job 에 permissions 를 적으면 호출자(ci·cd)가 준 권한을 **전부** 덮어쓴다 — id-token 을 여기 다시 적지 않으면
+    #    OIDC 토큰이 없어 configure-aws-credentials 가 "Could not load credentials" 로 죽는다(PR #44 에서 겪음).
     permissions:
       contents: read
+      id-token: write         # CodeArtifact 읽기 Role 을 OIDC 로 맡는다(계약 JAR 내려받기)
     # Testcontainers가 컨테이너를 못 받고 매달리면 러너가 6시간까지 돈다. 상한을 둔다.
     timeout-minutes: 20
     steps:
