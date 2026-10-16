@@ -28,11 +28,15 @@ public class SkinAnalysisRequestJpaEntity {
 
     private Instant completedAt;
 
+    /** 요청 시점에 만든 리포트(AILabTools 결과). 모델 결과는 이 리포트의 model_* 컬럼에 붙는다. V14 이전 행은 null. */
+    private Long reportId;
+
     protected SkinAnalysisRequestJpaEntity() { }
 
-    public SkinAnalysisRequestJpaEntity(String requestId, Long userId) {
+    public SkinAnalysisRequestJpaEntity(String requestId, Long userId, Long reportId) {
         this.requestId = requestId;
         this.userId = userId;
+        this.reportId = reportId;
         this.status = "PENDING";
         this.createdAt = Instant.now();
     }
@@ -47,4 +51,5 @@ public class SkinAnalysisRequestJpaEntity {
     public Long getUserId() { return userId; }
     public String getStatus() { return status; }
     public String getResultPayload() { return resultPayload; }
+    public Long getReportId() { return reportId; }
 }

@@ -2,6 +2,7 @@ package com.seoulection.skin.application.dto.result;
 
 import com.seoulection.skin.domain.entity.SkinReport;
 import com.seoulection.skin.domain.vo.CategoryScore;
+import com.seoulection.skin.domain.vo.ModelAnalysisResult;
 
 import java.time.Instant;
 import java.util.List;
@@ -12,7 +13,9 @@ public record SkinAnalysisReportResult(
         String skinTypeCode,
         List<CategoryScore> categories,
         List<String> topConcerns,
-        Instant analyzedAt
+        Instant analyzedAt,
+        /** 자체 모델 워커 결과(비동기 경로). 아직 안 왔거나 동기 경로면 null — 프론트는 없는 것으로 다룬다. */
+        ModelAnalysisResult modelResult
 ) {
     public static SkinAnalysisReportResult of(Long skinReportId, SkinCategoryReport report) {
         return new SkinAnalysisReportResult(
@@ -21,14 +24,15 @@ public record SkinAnalysisReportResult(
                 report.skinTypeCode(),
                 report.categories(),
                 report.topConcerns(),
-                report.analyzedAt()
+                report.analyzedAt(),
+                null
         );
     }
 
     public static SkinAnalysisReportResult of(Long skinReportId, SkinCategoryReport report,
                                               List<CategoryScore> categories) {
         return new SkinAnalysisReportResult(skinReportId, report.skinType(), report.skinTypeCode(),
-                categories, report.topConcerns(), report.analyzedAt());
+                categories, report.topConcerns(), report.analyzedAt(), null);
     }
 
     /**
@@ -42,12 +46,13 @@ public record SkinAnalysisReportResult(
                 report.skinTypeCode(),
                 report.categories(),
                 report.topConcerns(),
-                report.analyzedAt()
+                report.analyzedAt(),
+                report.modelResult()
         );
     }
 
     public static SkinAnalysisReportResult from(SkinReport report, List<CategoryScore> categories) {
         return new SkinAnalysisReportResult(report.id(), report.skinType(), report.skinTypeCode(), categories,
-                report.topConcerns(), report.analyzedAt());
+                report.topConcerns(), report.analyzedAt(), report.modelResult());
     }
 }

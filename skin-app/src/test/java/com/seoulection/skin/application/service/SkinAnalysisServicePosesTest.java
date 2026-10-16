@@ -79,7 +79,7 @@ class SkinAnalysisServicePosesTest {
         when(reportRepository.save(any(SkinReport.class))).thenAnswer(invocation -> {
             SkinReport r = invocation.getArgument(0);
             return new SkinReport(1L, r.userId(), r.rawId(), r.skinType(), r.skinTypeCode(),
-                    r.categories(), r.topConcerns(), r.analyzedAt(), r.photoSharpness());
+                    r.categories(), r.topConcerns(), r.analyzedAt(), r.photoSharpness(), null);
         });
     }
 

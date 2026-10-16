@@ -2,6 +2,7 @@ package com.seoulection.skin.adapter.out.persistence.jpa;
 
 import com.seoulection.skin.domain.entity.SkinReport;
 import com.seoulection.skin.domain.vo.CategoryScore;
+import com.seoulection.skin.domain.vo.ModelAnalysisResult;
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
 import jakarta.persistence.GeneratedValue;
@@ -15,6 +16,7 @@ import org.hibernate.type.SqlTypes;
 
 import java.time.Instant;
 import java.util.List;
+import java.util.Map;
 
 /**
  * 가공 리포트(Postgres)의 <b>영속성 엔티티</b>. 순수 도메인 {@link SkinReport}과 분리해
@@ -65,6 +67,19 @@ public class SkinReportJpaEntity {
 
     private Instant expiredLastSentAt;
 
+    // ── 자체 모델 워커 결과(V14). 비동기 경로의 완료 이벤트가 채운다. 동기 경로·미완료면 전부 null.
+    //    11지표(categories)와 구조가 달라 섞지 않고 원형대로 둔다 — ModelAnalysisResult 참조.
+    private Double modelTotalScore;
+    private Double modelSkinAge;
+    @JdbcTypeCode(SqlTypes.JSON)
+    @Column(columnDefinition = "jsonb")
+    private Map<String, Double> modelRegionScores;
+    @JdbcTypeCode(SqlTypes.JSON)
+    @Column(columnDefinition = "jsonb")
+    private Map<String, Object> modelMetrics;
+    private String modelVersion;
+    private Instant modelCompletedAt;
+
     private SkinReportJpaEntity(Long id, Long userId, String rawId, String skinType, String skinTypeCode,
                                 List<CategoryScore> categories, List<String> topConcerns, Instant analyzedAt,
                                 Double photoSharpness) {
@@ -87,7 +102,27 @@ public class SkinReportJpaEntity {
 
     SkinReport toDomain() {
         return new SkinReport(
-                id, userId, rawId, skinType, skinTypeCode, categories, topConcerns, analyzedAt, photoSharpness);
+                id, userId, rawId, skinType, skinTypeCode, categories, topConcerns, analyzedAt, photoSharpness,
+                modelResult());
+    }
+
+    private ModelAnalysisResult modelResult() {
+        if (modelCompletedAt == null) return null;
+        return new ModelAnalysisResult(modelTotalScore, modelRegionScores, modelMetrics, modelSkinAge,
+                modelVersion, modelCompletedAt);
+    }
+
+    /**
+     * 모델 워커 결과를 붙인다. 같은 이벤트가 두 번 와도(최소 1회 전달) 같은 값을 다시 쓸 뿐이라 멱등이다.
+     * ⚠️ {@link #fromDomain} 으로 새 엔티티를 만들어 save 하지 말 것 — 만료 알림 컬럼이 0 으로 덮인다. 영속 엔티티를 고친다.
+     */
+    public void attachModelResult(ModelAnalysisResult result) {
+        this.modelTotalScore = result.totalScore();
+        this.modelSkinAge = result.skinAge();
+        this.modelRegionScores = result.regionScores();
+        this.modelMetrics = result.metrics();
+        this.modelVersion = result.modelVersion();
+        this.modelCompletedAt = result.completedAt();
     }
 
     public void markExpiredReminderSent(Instant sentAt) {

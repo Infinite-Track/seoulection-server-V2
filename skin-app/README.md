@@ -45,12 +45,20 @@ AWS에서는 access key를 컨테이너 환경변수로 저장하지 않고 Pod 
 `s3:PutObject`, `s3:GetObject`, `s3:DeleteObject` 최소 권한을 준다. 객체 key는
 `analysis/{requestId}/{front|left|right}`이고 public ACL이나 presigned URL은 이벤트에 넣지 않는다.
 
-`POST /api/v1/skin/analysis-requests`는 사진 저장과 요청 이벤트 발행을 마치면
-`202 Accepted`와 `{ "requestId": "...", "status": "PENDING" }`을 반환한다.
+`POST /api/v1/skin/analysis-requests`는 **동기 경로와 같은 분석을 먼저** 한다 — 분석 횟수 차감 →
+`SKIN_ANALYZER`(운영은 AILabTools) 호출 → 원문을 Mongo `skin_analysis_raw`에 → 가공 결과를 Postgres `skin_report`에.
+그 다음 사진을 S3에 저장하고, 요청 행(`skin_analysis_request.report_id`가 그 리포트를 가리킨다)을 커밋한 뒤 요청 이벤트를
+발행한다. 응답은 `202 Accepted`와 `{ "requestId": "...", "status": "PENDING", "report": { ...동기 /analyze 와 같은 리포트 } }`다.
+프론트는 `report`를 바로 보여 주고 모델 결과는 SSE로 받는다. 동기 분석이 실패하면(한도 초과·얼굴 미검출) 모델 요청은 만들지 않는다.
+S3·Kafka 단계가 실패하면 요청 행·S3 객체는 되돌리지만 리포트는 남는다(이미 과금된 유효한 분석이라 프로필에서 볼 수 있어야 한다).
 
-`skin.analysis.completed.v1`을 소비하면 요청 상태를 DB에 저장하고
+`skin.analysis.completed.v1`을 소비하면 요청 상태·본문을 DB에 저장하고, 성공이면 요청이 가리키는 `skin_report`의
+`model_*` 컬럼(전체 점수·부위별 점수·세부 지표·피부 나이·모델 버전·완료 시각, V14)에 모델 결과를 붙인다. 모델 결과는 11지표와
+구조가 달라 `categories`에 섞지 않고 원형대로 두며, 저장된 프로필 조회(`SkinAnalysisReportResult.modelResult`)에 함께 나간다.
+실패(`FAILED`)는 요청 상태만 바꾼다. 저장이 커밋된 뒤
 `GET /api/v1/skin/analysis-requests/{requestId}/events` SSE로 본인 요청의 결과를 전달한다.
 연결 전에 결과가 도착해도 DB의 완료 payload를 즉시 재전송하므로 재접속으로 복구할 수 있다.
+회원 탈퇴 시 `skin_analysis_request`도 함께 지운다.
 
 마지막 피부 리포트가 기본 14일을 넘으면 매일 03:00 UTC 스캔에서
 `skin.analysis.expired.v1`을 발행한다. 같은 리포트의 재알림은 기본 7일 간격이며 DB의

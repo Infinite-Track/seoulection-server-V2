@@ -1,6 +1,7 @@
 package com.seoulection.skin.domain.entity;
 
 import com.seoulection.skin.domain.vo.CategoryScore;
+import com.seoulection.skin.domain.vo.ModelAnalysisResult;
 
 import java.time.Instant;
 import java.util.List;
@@ -27,6 +28,8 @@ import java.util.List;
  * @param photoSharpness 프론트가 촬영 시점에 계산해 <b>선택으로</b> 함께 보낸 사진 선명도(0.0~1.0).
  *                       안 보내면 {@code null}. 서버는 품질 원자료로만 보관하며, 이 값을 사진 비중으로
  *                       직접 사용하지 않는다.
+ * @param modelResult    자체 모델 워커의 결과(비동기 경로, {@code skin.analysis.completed.v1}). 아직 안 왔거나
+ *                       동기 경로로만 분석했으면 {@code null}.
  */
 public record SkinReport(
         Long id,
@@ -37,7 +40,8 @@ public record SkinReport(
         List<CategoryScore> categories,
         List<String> topConcerns,
         Instant analyzedAt,
-        Double photoSharpness
+        Double photoSharpness,
+        ModelAnalysisResult modelResult
 ) {
 
     /** 아직 저장되지 않은 신규 리포트(id 미부여). */
@@ -46,6 +50,6 @@ public record SkinReport(
                                 List<CategoryScore> categories, List<String> topConcerns,
                                 Instant analyzedAt, Double photoSharpness) {
         return new SkinReport(null, userId, rawId, skinType, skinTypeCode,
-                categories, topConcerns, analyzedAt, photoSharpness);
+                categories, topConcerns, analyzedAt, photoSharpness, null);
     }
 }
