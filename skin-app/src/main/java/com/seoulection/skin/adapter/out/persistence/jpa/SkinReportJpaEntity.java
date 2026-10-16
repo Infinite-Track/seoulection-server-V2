@@ -60,6 +60,11 @@ public class SkinReportJpaEntity {
     @Column
     private Double photoSharpness;
 
+    @Column(nullable = false)
+    private int expiredReminderSequence;
+
+    private Instant expiredLastSentAt;
+
     private SkinReportJpaEntity(Long id, Long userId, String rawId, String skinType, String skinTypeCode,
                                 List<CategoryScore> categories, List<String> topConcerns, Instant analyzedAt,
                                 Double photoSharpness) {
@@ -72,6 +77,7 @@ public class SkinReportJpaEntity {
         this.topConcerns = topConcerns;
         this.analyzedAt = analyzedAt;
         this.photoSharpness = photoSharpness;
+        this.expiredReminderSequence = 0;
     }
 
     static SkinReportJpaEntity fromDomain(SkinReport r) {
@@ -83,4 +89,14 @@ public class SkinReportJpaEntity {
         return new SkinReport(
                 id, userId, rawId, skinType, skinTypeCode, categories, topConcerns, analyzedAt, photoSharpness);
     }
+
+    public void markExpiredReminderSent(Instant sentAt) {
+        this.expiredReminderSequence++;
+        this.expiredLastSentAt = sentAt;
+    }
+
+    public Long getId() { return id; }
+    public Long getUserId() { return userId; }
+    public Instant getAnalyzedAt() { return analyzedAt; }
+    public int getExpiredReminderSequence() { return expiredReminderSequence; }
 }

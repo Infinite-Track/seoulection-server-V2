@@ -51,3 +51,9 @@ AWS에서는 access key를 컨테이너 환경변수로 저장하지 않고 Pod 
 `skin.analysis.completed.v1`을 소비하면 요청 상태를 DB에 저장하고
 `GET /api/v1/skin/analysis-requests/{requestId}/events` SSE로 본인 요청의 결과를 전달한다.
 연결 전에 결과가 도착해도 DB의 완료 payload를 즉시 재전송하므로 재접속으로 복구할 수 있다.
+
+마지막 피부 리포트가 기본 14일을 넘으면 매일 03:00 UTC 스캔에서
+`skin.analysis.expired.v1`을 발행한다. 같은 리포트의 재알림은 기본 7일 간격이며 DB의
+`expired_reminder_sequence`/`expired_last_sent_at`으로 중복과 순서를 관리한다. 새 분석 리포트가
+생기면 새 행의 sequence가 0에서 다시 시작한다. 환경별로 `SKIN_EXPIRATION_THRESHOLD`,
+`SKIN_EXPIRATION_REMINDER_INTERVAL`, `SKIN_EXPIRATION_BATCH_SIZE`, `SKIN_EXPIRATION_CRON`을 덮어쓸 수 있다.
