@@ -57,6 +57,8 @@ subprojects {
         // ⚠️ 모듈이 늘 때마다 빠뜨리기 쉬워 루트로 올렸다(2026-09-02). 빠뜨리면 그 모듈의 모든
         //    @SpringBootTest 가 "Could not resolve placeholder 'jwt.secret'" 로 죽는다.
         environment("JWT_SECRET", "test-only-secret-key-not-for-production-32b+")
+        environment("KAFKA_BOOTSTRAP_SERVERS", "localhost:9092")
+        systemProperty("spring.kafka.listener.auto-startup", "false")
     }
 
     // 의존성만 미리 해석해 Docker 레이어에 굽는 용도(각 서비스 Dockerfile 2단계).

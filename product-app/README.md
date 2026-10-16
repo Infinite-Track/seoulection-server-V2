@@ -48,6 +48,10 @@ docker build -f product-app/Dockerfile --build-arg MODULE=product-admin   -t seo
 CodeArtifact 인증 방법은 `skin-app/README.md`와 동일하다. CI와 Docker 빌드는 GitHub OIDC
 읽기 Role로 임시 토큰을 받아 BuildKit secret으로만 전달하므로 이미지 레이어에는 토큰이 남지 않는다.
 
+`pipeline.product.summarized.v1`을 받으면 이벤트의 `mongoId`로 `products_summarized`를 검증하고,
+같은 ASIN의 `products_normalized` Mongo 문서를 읽어 PostgreSQL `products_normalized`에 upsert한다.
+`products_catalog`에 ASIN이 아직 없거나 정규화 필드가 누락되면 offset을 커밋하지 않는다.
+
 ## 로컬 Compose의 공용 PostgreSQL 서버
 
 PostgreSQL 컨테이너 하나에 `product-db`, `skin-db`, `recommendation-db`를 생성한다.
