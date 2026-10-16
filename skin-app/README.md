@@ -36,7 +36,7 @@ export CODEARTIFACT_MAVEN_URL="$(aws codeartifact get-repository-endpoint --doma
 
 ```dotenv
 SKIN_IMAGES_BUCKET=private-skin-image-bucket
-AWS_REGION=ap-northeast-2
+AWS_REGION=us-east-1
 # AWS 밖의 로컬 S3 호환 저장소에서만 지정
 S3_ENDPOINT=http://localhost:9000
 ```
