@@ -42,6 +42,8 @@ COPY common/src ./common/src
 COPY configuration/web ./configuration/web
 COPY configuration/persistence ./configuration/persistence
 COPY configuration/security ./configuration/security
+# 회원 탈퇴 이벤트 소비(2026-10-15). ⚠️ 빠뜨리면 로컬·CI 는 통과하고 이미지 빌드에서만 죽는다.
+COPY configuration/kafka ./configuration/kafka
 COPY notification-app/src ./notification-app/src
 # ⚠️ 하위 모듈(core·admin)의 소스도 가져온다 — 부모 src 만 복사하면 이미지 안에서만 "cannot find symbol" 로 죽는다.
 COPY notification-app/notification-core/src ./notification-app/notification-core/src

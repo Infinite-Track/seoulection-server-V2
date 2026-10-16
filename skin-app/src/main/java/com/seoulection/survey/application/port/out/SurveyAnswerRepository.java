@@ -19,4 +19,7 @@ public interface SurveyAnswerRepository {
 
     /** 사용자가 지금까지 낸 모든 답. 한 번도 제출한 적 없으면 빈 목록. */
     List<SurveyAnswer> findByUserId(Long userId);
+
+    /** 회원 탈퇴 — 이 사용자의 설문 답을 전부 지운다. 멱등. @return 지운 건수 */
+    int deleteAllByUserId(Long userId);
 }

@@ -8,6 +8,7 @@
 // ⚠️ like·productevent 를 별도 모듈로 쪼개지 않는다. 셋 다 같은 JPA/Postgres 스택이라
 //    모듈로 갈라도 얻는 것이 방향 강제뿐인데, 그건 패키지 경계로 지킬 수 있다.
 //    내부 방향: like → product, productevent (역방향 없음, 2026-09-08 확인).
+//    userdeletion(회원 탈퇴 이벤트 소비, 2026-10-15) → like, productevent — 역방향 없음.
 plugins {
 	// java · io.spring.dependency-management · toolchain · repositories 는 루트 build.gradle.kts 의
 	// subprojects 블록이 전 모듈에 준다. 여기 있는 건 "이 모듈은 배포 단위"라는 선언뿐이다.
@@ -22,6 +23,8 @@ dependencies {
 	implementation(project(":configuration:web"))
 	implementation(project(":configuration:persistence"))
 	implementation(project(":configuration:security"))
+	// 회원 탈퇴 이벤트(identity.user.deleted.v1) 소비. 공통 기본값·계약 이벤트 팩토리를 쓰려면 application.properties 의 import 도 필요하다.
+	implementation(project(":configuration:kafka"))
 	implementation("org.springdoc:springdoc-openapi-starter-webmvc-ui:2.8.6")
 	implementation("org.springframework.boot:spring-boot-starter-actuator")
 	// Prometheus 스크레이프 형식(/actuator/prometheus). runtimeOnly인 이유는 코드에서 import할 일이
@@ -49,6 +52,7 @@ dependencies {
 	testImplementation("org.springframework.security:spring-security-test")
 	testImplementation("org.testcontainers:testcontainers-junit-jupiter")
 	testImplementation("org.testcontainers:testcontainers-postgresql")
+	testImplementation("org.testcontainers:testcontainers-kafka")
 	// ⚠️ Redis용 Testcontainers 모듈은 없다(TC 2.0 BOM에 testcontainers-redis 부재).
 	// GenericContainer("redis:8") + @ServiceConnection으로 붙인다 — research.md R3.
 }
@@ -65,4 +69,7 @@ tasks.withType<Test> {
     // ⚠️ 빠뜨리면 내부 API 테스트가 전부 403 이 된다(필터는 빈 키를 fail-closed 로 거부).
     // src/test/resources/application.properties 로 주지 않는 이유: main 의 파일을 통째로 가린다(#34).
     environment("SERVICE_API_KEY", "test-only-service-key")
+    // Kafka 주소는 TestcontainersConfiguration 의 컨테이너(@ServiceConnection)가 덮어쓴다. 이 값은 공통 설정의
+    // ${KAFKA_BOOTSTRAP_SERVERS} 자리표시자를 채우는 용도일 뿐이다 — 없으면 "Could not resolve placeholder" 로 죽는다.
+    environment("KAFKA_BOOTSTRAP_SERVERS", "replaced-by-testcontainers:9092")
 }

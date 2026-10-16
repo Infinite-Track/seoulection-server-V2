@@ -75,4 +75,9 @@ public class NotificationRepositoryImpl implements NotificationRepository {
                 })
                 .orElse(false);
     }
+
+    @Override
+    public int deleteAllOf(Long userId) {
+        return jpaRepository.deleteAllByUserId(userId);
+    }
 }

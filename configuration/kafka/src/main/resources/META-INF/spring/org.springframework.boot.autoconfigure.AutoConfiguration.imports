@@ -1,1 +1,2 @@
 com.seoulection.configuration.kafka.SeoulectionKafkaAutoConfiguration
+com.seoulection.configuration.kafka.ContractEventListenerAutoConfiguration

@@ -1,6 +1,7 @@
 package com.seoulection.skin.adapter.out.persistence.jpa;
 
 import org.springframework.data.jpa.repository.JpaRepository;
+import org.springframework.data.jpa.repository.Modifying;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
 
@@ -17,6 +18,7 @@ public interface SkinReportJpaRepository extends JpaRepository<SkinReportJpaEnti
     /** 최신 리포트 하나. {@code First}라 LIMIT 1이 나가므로 이력 전체를 읽어오지 않는다. */
     Optional<SkinReportJpaEntity> findFirstByUserIdOrderByAnalyzedAtDesc(Long userId);
 
+    /** 만료 알림 대상 — 사용자별 최신 리포트 중 기준일을 넘긴 것. 스케줄러 인스턴스가 여럿이어도 겹치지 않게 행을 잠근다. */
     @Query(value = """
             select report.*
             from skin_report report
@@ -36,4 +38,11 @@ public interface SkinReportJpaRepository extends JpaRepository<SkinReportJpaEnti
             @Param("expiredBefore") Instant expiredBefore,
             @Param("remindBefore") Instant remindBefore,
             @Param("batchSize") int batchSize);
+
+    @Query("select report.rawId from SkinReportJpaEntity report where report.userId = :userId and report.rawId is not null")
+    List<String> findRawIdsByUserId(@Param("userId") Long userId);
+
+    @Modifying
+    @Query("delete from SkinReportJpaEntity report where report.userId = :userId")
+    int deleteAllByUserId(@Param("userId") Long userId);
 }

@@ -59,6 +59,8 @@ COPY common/src ./common/src
 COPY configuration/web ./configuration/web
 COPY configuration/persistence ./configuration/persistence
 COPY configuration/security ./configuration/security
+# 회원 탈퇴 이벤트 소비(2026-10-15). ⚠️ 빠뜨리면 로컬·CI 는 통과하고 이미지 빌드에서만 죽는다.
+COPY configuration/kafka ./configuration/kafka
 # ⚠️ 만들 모듈의 소스만 복사한다. 두 실행 모듈은 서로 참조하지 않으므로(settings.gradle.kts) 상대 소스는 필요 없다 —
 #    복사하면 상대 모듈을 고칠 때마다 이 이미지의 캐시가 깨진다.
 COPY product-app/${MODULE}/src ./product-app/${MODULE}/src

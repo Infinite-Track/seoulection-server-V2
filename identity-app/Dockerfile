@@ -40,6 +40,8 @@ COPY common/src ./common/src
 COPY configuration/web ./configuration/web
 COPY configuration/persistence ./configuration/persistence
 COPY configuration/security ./configuration/security
+# 회원 탈퇴 이벤트 발행(2026-10-14). ⚠️ 빠뜨리면 로컬·CI 는 통과하고 이미지 빌드에서만 죽는다.
+COPY configuration/kafka ./configuration/kafka
 COPY identity-app ./identity-app
 
 # 🔴 `build`/`assemble` 을 돌리지 말 것 — *-plain.jar 가 하나 더 생겨 아래 *.jar 글로브가 깨진다.

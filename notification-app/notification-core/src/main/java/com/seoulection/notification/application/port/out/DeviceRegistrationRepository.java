@@ -35,4 +35,10 @@ public interface DeviceRegistrationRepository {
      * @return 실제로 해제했으면 true. 없음·남의 것·이미 해제는 false(호출자는 구분해 알리지 않는다).
      */
     boolean revokeOwned(Long userId, String deviceToken);
+
+    /**
+     * 회원 탈퇴 — 이 사용자의 기기 등록을 <b>행째 지운다</b>(해제 시각만 남기는 {@link #revoke(Long)} 와 다르다).
+     * 기기 토큰은 그 사람의 단말을 가리키는 개인 정보다. 멱등. @return 지운 건수
+     */
+    int deleteAllOf(Long userId);
 }

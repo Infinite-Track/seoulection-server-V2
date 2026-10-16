@@ -34,6 +34,10 @@ interface ProductLikeJpaRepository extends JpaRepository<ProductLikeJpaEntity, L
             @Param("productId") String productId
     );
 
+    @Modifying
+    @Query("delete from ProductLikeJpaEntity productLike where productLike.userId = :userId")
+    int deleteAllByUserId(@Param("userId") Long userId);
+
     boolean existsByUserIdAndProductId(Long userId, String productId);
 
     List<ProductLikeJpaEntity> findByUserIdOrderByCreatedAtDescProductIdDesc(

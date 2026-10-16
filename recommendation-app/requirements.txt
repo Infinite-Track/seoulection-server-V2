@@ -5,3 +5,4 @@ psycopg[binary]
 redis
 
 httpx
+confluent-kafka

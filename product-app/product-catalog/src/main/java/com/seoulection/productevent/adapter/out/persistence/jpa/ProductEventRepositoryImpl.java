@@ -22,4 +22,9 @@ public class ProductEventRepositoryImpl implements ProductEventRepository {
                 event.occurredAt()
         ));
     }
+
+    @Override
+    public int detachUser(Long userId) {
+        return jpaRepository.detachUser(userId);
+    }
 }

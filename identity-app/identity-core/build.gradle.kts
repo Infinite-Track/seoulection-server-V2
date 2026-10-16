@@ -22,6 +22,11 @@ tasks.withType<Test> {
     // 내부 API(/internal/**)의 서비스 키 — 운영과 같은 주입 경로(환경변수)를 태운다. 테스트 전용 값.
     // ⚠️ 빠뜨리면 내부 API 테스트가 전부 403 이 된다(ServiceKeyFilter 는 빈 키를 fail-closed 로 거부).
     environment("SERVICE_API_KEY", "test-only-service-key")
+    // Kafka 주소는 TestcontainersConfiguration 의 컨테이너(@ServiceConnection)가 덮어쓴다. 이 값은 공통 설정의
+    // ${KAFKA_BOOTSTRAP_SERVERS} 자리표시자를 채우는 용도일 뿐이다 — 없으면 컨텍스트가 "Could not resolve placeholder" 로 죽는다.
+    environment("KAFKA_BOOTSTRAP_SERVERS", "replaced-by-testcontainers:9092")
+    // 테스트는 릴레이를 직접 부른다. 백그라운드 회차가 같은 행을 먼저 잠그면 단언이 흔들린다.
+    environment("IDENTITY_OUTBOX_RELAY_ENABLED", "false")
 }
 
 dependencies {
@@ -29,6 +34,8 @@ dependencies {
     // common·configuration:security 는 auth 가 api 로 물려준다. configuration:web(예외 핸들러 부모)·persistence(BaseEntity·JPA 감사)는 직접 쓴다.
     implementation(project(":configuration:web"))
     implementation(project(":configuration:persistence"))
+    // 회원 탈퇴 이벤트 발행(outbox 릴레이). 공통 기본값(acks=all·멱등성)을 쓰려면 application.properties 의 import 도 필요하다.
+    implementation(project(":configuration:kafka"))
     // ⚠️ auth 가 compileOnly 로 선언한 스타터는 여기서 실제로 제공해야 한다.
     //    빠뜨리면 컴파일은 되고 런타임에 NoClassDefFoundError 가 난다.
     implementation("org.springframework.boot:spring-boot-starter-data-redis")
@@ -43,4 +50,5 @@ dependencies {
     testImplementation("org.springframework.security:spring-security-test")
     testImplementation("org.testcontainers:testcontainers-junit-jupiter")
     testImplementation("org.testcontainers:testcontainers-postgresql")
+    testImplementation("org.testcontainers:testcontainers-kafka")
 }

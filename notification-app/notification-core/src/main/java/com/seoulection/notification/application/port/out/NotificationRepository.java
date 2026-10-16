@@ -27,4 +27,7 @@ public interface NotificationRepository {
 
     /** 읽음 처리. 남의 알림을 읽음 처리할 수 없도록 userId 를 함께 받는다. */
     boolean markRead(Long id, Long userId);
+
+    /** 회원 탈퇴 — 이 사용자의 알림을 전부 지운다. 멱등. @return 지운 건수 */
+    int deleteAllOf(Long userId);
 }

@@ -2,6 +2,7 @@ package com.seoulection.skin.application.port.out;
 
 import com.seoulection.skin.domain.entity.SkinReport;
 
+import java.util.List;
 import java.util.Optional;
 
 /**
@@ -22,4 +23,10 @@ public interface SkinReportRepository {
      * <p>가입만 하고 아직 분석하지 않은 사용자는 <b>빈 값</b>이다 — 오류가 아니라 정상 상태다.
      */
     Optional<SkinReport> findLatestByUserId(Long userId);
+
+    /** 회원 탈퇴 — 이 사용자의 리포트가 가리키는 원본(Mongo) id 들. 원본 없는 리포트(Mock)는 빠진다. */
+    List<String> findRawIdsByUserId(Long userId);
+
+    /** 회원 탈퇴 — 이 사용자의 리포트를 전부 지운다. 멱등. @return 지운 건수 */
+    int deleteAllByUserId(Long userId);
 }

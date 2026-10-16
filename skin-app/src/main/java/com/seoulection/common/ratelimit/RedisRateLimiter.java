@@ -27,15 +27,14 @@ public class RedisRateLimiter implements RateLimiter {
     /**
      * 증가 · 최초 1회 만료 설정 · 잔여 TTL 조회를 한 번에 한다.
      *
-     * <p>{@code count == 1}일 때만 {@code EXPIRE}하는 것이 핵심이다 — 매번 걸면 두드릴 때마다 창이
-     * 연장되어 <b>차단이 영원히 풀리지 않는다.</b> 뒤의 {@code ttl < 0} 가드는 어떤 이유로든 만료가
-     * 빠진 키(예: 이 스크립트 이전 버전이 남긴 키)를 스스로 고치기 위한 것이다.
+     * <p><b>만료가 없을 때만</b> {@code EXPIRE}하는 것이 핵심이다 — 매번 걸면 두드릴 때마다 창이
+     * 연장되어 <b>차단이 영원히 풀리지 않는다.</b> 새 키는 {@code INCR} 직후 TTL이 없으므로 여기서 창이 시작된다.
+     *
+     * <p>⚠️ "{@code count == 1}이면 첫 호출"로 판정하지 말 것 — {@link #refund}가 값을 0으로 내린 키에서
+     * 다음 호출이 1이 되어 <b>창이 리셋(연장)된다</b>(2026-10-14 테스트로 확인).
      */
     private static final RedisScript<List> SCRIPT = new DefaultRedisScript<>("""
             local count = redis.call('INCR', KEYS[1])
-            if count == 1 then
-              redis.call('EXPIRE', KEYS[1], ARGV[2])
-            end
             local ttl = redis.call('TTL', KEYS[1])
             if ttl < 0 then
               redis.call('EXPIRE', KEYS[1], ARGV[2])
@@ -46,6 +45,20 @@ public class RedisRateLimiter implements RateLimiter {
             end
             return {1, ttl}
             """, List.class);
+
+    /**
+     * 키가 있고 1 이상일 때만 1 내린다. {@code DECR}은 TTL을 유지하므로 창이 그대로 남는다.
+     *
+     * <p>조회와 감소를 한 스크립트로 묶는다 — 따로 하면 그 사이에 키가 만료되어 {@code DECR}이
+     * <b>TTL 없는 -1 키</b>를 만든다.
+     */
+    private static final RedisScript<Long> REFUND_SCRIPT = new DefaultRedisScript<>("""
+            local count = tonumber(redis.call('GET', KEYS[1]))
+            if count and count > 0 then
+              return redis.call('DECR', KEYS[1])
+            end
+            return 0
+            """, Long.class);
 
     private final StringRedisTemplate redis;
 
@@ -62,5 +75,10 @@ public class RedisRateLimiter implements RateLimiter {
         boolean allowed = ((Number) result.get(0)).intValue() == 1;
         Duration retryAfter = Duration.ofSeconds(((Number) result.get(1)).longValue());
         return new Decision(allowed, retryAfter);
+    }
+
+    @Override
+    public void refund(String key) {
+        redis.execute(REFUND_SCRIPT, List.of(key));
     }
 }
