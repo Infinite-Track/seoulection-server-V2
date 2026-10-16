@@ -32,6 +32,22 @@ export CODEARTIFACT_MAVEN_URL="$(aws codeartifact get-repository-endpoint --doma
 실행 시에는 `KAFKA_BOOTSTRAP_SERVERS`가 필수다. `KAFKA_CONSUMER_GROUP_ID`는 생략하면
 `skin-app`을 사용한다. CodeArtifact 값은 빌드 시에만 필요하며 실행 이미지에는 넣지 않는다.
 
+비동기 사진 분석에는 다음 실행 환경도 필요하다.
+
+```dotenv
+SKIN_IMAGES_BUCKET=private-skin-image-bucket
+AWS_REGION=ap-northeast-2
+# AWS 밖의 로컬 S3 호환 저장소에서만 지정
+S3_ENDPOINT=http://localhost:9000
+```
+
+AWS에서는 access key를 컨테이너 환경변수로 저장하지 않고 Pod Identity/IRSA로 해당 bucket의
+`s3:PutObject`, `s3:GetObject`, `s3:DeleteObject` 최소 권한을 준다. 객체 key는
+`analysis/{requestId}/{front|left|right}`이고 public ACL이나 presigned URL은 이벤트에 넣지 않는다.
+
+`POST /api/v1/skin/analysis-requests`는 사진 저장과 요청 이벤트 발행을 마치면
+`202 Accepted`와 `{ "requestId": "...", "status": "PENDING" }`을 반환한다.
+
 `skin.analysis.completed.v1`을 소비하면 요청 상태를 DB에 저장하고
 `GET /api/v1/skin/analysis-requests/{requestId}/events` SSE로 본인 요청의 결과를 전달한다.
 연결 전에 결과가 도착해도 DB의 완료 payload를 즉시 재전송하므로 재접속으로 복구할 수 있다.
