@@ -56,12 +56,16 @@ public class TestcontainersConfiguration {
     @Bean
     SubscribedTopics subscribedTopics(KafkaContainer kafka) throws Exception {
         try (Admin admin = Admin.create(Map.of(AdminClientConfig.BOOTSTRAP_SERVERS_CONFIG, kafka.getBootstrapServers()))) {
-            admin.createTopics(List.of(new NewTopic(SubscribedTopics.USER_DELETED, 3, (short) 1))).all().get();
+            admin.createTopics(List.of(
+                    new NewTopic(SubscribedTopics.USER_DELETED, 3, (short) 1),
+                    // 분석 완료 리스너는 기본 팩토리(missing-topics-fatal=true)라 토픽이 없으면 컨텍스트 자체가 안 뜬다.
+                    new NewTopic(SubscribedTopics.ANALYSIS_COMPLETED, 3, (short) 1))).all().get();
         }
         return new SubscribedTopics();
     }
 
     public record SubscribedTopics() {
         public static final String USER_DELETED = "identity.user.deleted.v1";
+        public static final String ANALYSIS_COMPLETED = "skin.analysis.completed.v1";
     }
 }

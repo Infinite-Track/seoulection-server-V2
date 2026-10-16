@@ -20,6 +20,8 @@ version = "0.0.1-SNAPSHOT"
 dependencies {
     implementation(project(":configuration:web"))
     implementation(project(":configuration:security"))
+    implementation(project(":configuration:kafka"))
+    implementation("com.seoulection:event-contracts:0.4.0")
     implementation("org.springframework.boot:spring-boot-starter-jdbc")
     implementation("org.springframework.boot:spring-boot-starter-data-mongodb")
     implementation("org.springframework.boot:spring-boot-starter-security")
@@ -53,4 +55,8 @@ tasks.named<ProcessResources>("processTestResources") {
 
 tasks.withType<Test> {
     environment("SERVICE_API_KEY", "test-only-service-key")
+    // 이 모듈의 통합 테스트는 Kafka 컨테이너를 띄우지 않는다(TestcontainersConfiguration 은 Postgres 뿐).
+    // 리스너(ProductSummarizedConsumer)가 없는 브로커(localhost:9092)에 붙으려 들지 않게 테스트에서만 끈다.
+    // 소비자 로직은 ProductSummarizedConsumerTest(단위)가 검증한다.
+    systemProperty("spring.kafka.listener.auto-startup", "false")
 }

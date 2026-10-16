@@ -22,6 +22,16 @@ subprojects {
 
     repositories {
         mavenCentral()
+        System.getenv("CODEARTIFACT_MAVEN_URL")?.let { endpoint ->
+            maven {
+                name = "seoulectionCodeArtifact"
+                url = uri(endpoint)
+                credentials {
+                    username = System.getenv("CODEARTIFACT_USERNAME") ?: "aws"
+                    password = System.getenv("CODEARTIFACT_AUTH_TOKEN")
+                }
+            }
+        }
     }
 
     // Spring 의존성 버전표. 각 모듈은 버전 없이 이름만 적는다.
@@ -47,6 +57,10 @@ subprojects {
         // ⚠️ 모듈이 늘 때마다 빠뜨리기 쉬워 루트로 올렸다(2026-09-02). 빠뜨리면 그 모듈의 모든
         //    @SpringBootTest 가 "Could not resolve placeholder 'jwt.secret'" 로 죽는다.
         environment("JWT_SECRET", "test-only-secret-key-not-for-production-32b+")
+        // 공통 Kafka 설정의 ${KAFKA_BOOTSTRAP_SERVERS} 자리표시자용 기본값. Kafka 를 띄우는 모듈은 Testcontainers 가 덮어쓴다.
+        // ⚠️ 여기서 spring.kafka.listener.auto-startup=false 를 전 모듈에 주지 말 것 — 회원 탈퇴 소비 통합 테스트
+        //    (product·skin·notification 의 UserDeletedEventConsumerTest)가 실제 브로커로 리스너 기동을 검증한다.
+        environment("KAFKA_BOOTSTRAP_SERVERS", "localhost:9092")
     }
 
     // 의존성만 미리 해석해 Docker 레이어에 굽는 용도(각 서비스 Dockerfile 2단계).

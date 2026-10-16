@@ -43,6 +43,15 @@ docker build -f product-app/Dockerfile --build-arg MODULE=product-admin   -t seo
 인증 기본 모드는 기존과 동일한 token이다. 신뢰할 수 있는 게이트웨이 뒤에서만
 `APP_AUTH_MODE=header`를 명시한다. 원본과 동시 실행할 때 앱·관리 포트도 구분한다.
 
+`product-admin`의 이벤트 연동은 `KAFKA_BOOTSTRAP_SERVERS`가 필수이며 소비 그룹은
+`KAFKA_CONSUMER_GROUP_ID`로 덮어쓸 수 있다(기본 `product-admin`). 계약 JAR의 로컬
+CodeArtifact 인증 방법은 `skin-app/README.md`와 동일하다. CI와 Docker 빌드는 GitHub OIDC
+읽기 Role로 임시 토큰을 받아 BuildKit secret으로만 전달하므로 이미지 레이어에는 토큰이 남지 않는다.
+
+`pipeline.product.summarized.v1`을 받으면 이벤트의 `mongoId`로 `products_summarized`를 검증하고,
+같은 ASIN의 `products_normalized` Mongo 문서를 읽어 PostgreSQL `products_normalized`에 upsert한다.
+`products_catalog`에 ASIN이 아직 없거나 정규화 필드가 누락되면 offset을 커밋하지 않는다.
+
 ## 로컬 Compose의 공용 PostgreSQL 서버
 
 PostgreSQL 컨테이너 하나에 `product-db`, `skin-db`, `recommendation-db`를 생성한다.

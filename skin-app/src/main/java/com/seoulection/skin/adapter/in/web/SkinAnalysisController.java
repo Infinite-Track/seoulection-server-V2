@@ -3,11 +3,14 @@ package com.seoulection.skin.adapter.in.web;
 import com.seoulection.common.response.ApiResponse;
 import com.seoulection.configuration.security.AuthenticatedUser;
 import com.seoulection.skin.application.port.out.ConsentGate;
+import com.seoulection.skin.application.service.SkinAnalysisRequestService;
 import com.seoulection.skin.application.service.SkinAnalysisService;
 import com.seoulection.skin.application.dto.command.SkinImageSet;
+import com.seoulection.skin.application.dto.result.SkinAnalysisRequestResult;
 import com.seoulection.skin.application.dto.result.SkinAnalysisReportResult;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.MediaType;
+import org.springframework.http.ResponseEntity;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestMapping;
@@ -34,6 +37,7 @@ import java.io.UncheckedIOException;
 public class SkinAnalysisController {
 
     private final SkinAnalysisService skinAnalysisService;
+    private final SkinAnalysisRequestService skinAnalysisRequestService;
     private final ConsentGate consentGate;
 
     /**
@@ -67,6 +71,28 @@ public class SkinAnalysisController {
         SkinImageSet images = new SkinImageSet(
                 readBytes(image), readBytesOrNull(leftImage), readBytesOrNull(rightImage));
         return ApiResponse.bare(skinAnalysisService.analyze(images, user.userId(), sharpness));
+    }
+
+    /**
+     * 비동기 분석 요청. 사진을 private S3에 저장하고 요청 소유권을 DB에 기록한 뒤
+     * {@code skin.analysis.requested.v1}을 발행한다. 결과는 별도 SSE 엔드포인트에서 받는다.
+     */
+    @PostMapping(value = "/analysis-requests", consumes = MediaType.MULTIPART_FORM_DATA_VALUE)
+    public ResponseEntity<SkinAnalysisRequestResult> requestAnalysis(
+            @RequestParam("image") MultipartFile image,
+            @RequestParam(value = "left_image", required = false) MultipartFile leftImage,
+            @RequestParam(value = "right_image", required = false) MultipartFile rightImage,
+            @RequestParam(value = "sharpness", required = false) Double sharpness,
+            @AuthenticationPrincipal AuthenticatedUser user) {
+        consentGate.requireSkinAnalysisConsents(user.userId());
+        validateImage(image, "Please attach a selfie image.");
+        if (leftImage != null) validateImage(leftImage, "Please attach a left side photo.");
+        if (rightImage != null) validateImage(rightImage, "Please attach a right side photo.");
+
+        SkinImageSet images = new SkinImageSet(
+                readBytes(image), readBytesOrNull(leftImage), readBytesOrNull(rightImage));
+        return ResponseEntity.accepted()
+                .body(skinAnalysisRequestService.request(images, user.userId(), sharpness));
     }
 
     private void validateImage(MultipartFile image, String missingMessage) {

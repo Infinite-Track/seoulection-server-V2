@@ -17,3 +17,43 @@ Docker 실행은 docker compose -f docker-compose-local.yml up --build skin-app.
 어드민의 설문 DB 연결 변경은 아직 적용하지 않았다. 새 skin-db에는 기존 분석·설문 답변이 자동 이전되지 않는다.
 FastAPI 추천 서비스는 소유권 확인을 거친 리포트·설문 입력을 이 서비스 API로 받는다.
 비회원 설문 계산용 내부 API는 SERVICE_API_KEY로 인증하고 답변을 저장하지 않는다.
+
+## 이벤트 계약과 Kafka
+
+빌드할 때 private CodeArtifact의 `com.seoulection:event-contracts:0.4.0`을 읽는다. 로컬에서는
+AWS SSO 로그인 후 다음 세 환경변수를 셸 또는 IntelliJ Gradle 환경에 넣는다.
+
+```sh
+export CODEARTIFACT_USERNAME=aws
+export CODEARTIFACT_AUTH_TOKEN="$(aws codeartifact get-authorization-token --domain seoulection --domain-owner 091974775936 --region us-east-1 --profile seoulection --query authorizationToken --output text)"
+export CODEARTIFACT_MAVEN_URL="$(aws codeartifact get-repository-endpoint --domain seoulection --domain-owner 091974775936 --repository packages --format maven --region us-east-1 --profile seoulection --query repositoryEndpoint --output text)"
+```
+
+실행 시에는 `KAFKA_BOOTSTRAP_SERVERS`가 필수다. `KAFKA_CONSUMER_GROUP_ID`는 생략하면
+`skin-app`을 사용한다. CodeArtifact 값은 빌드 시에만 필요하며 실행 이미지에는 넣지 않는다.
+
+비동기 사진 분석에는 다음 실행 환경도 필요하다.
+
+```dotenv
+SKIN_IMAGES_BUCKET=private-skin-image-bucket
+AWS_REGION=us-east-1
+# AWS 밖의 로컬 S3 호환 저장소에서만 지정
+S3_ENDPOINT=http://localhost:9000
+```
+
+AWS에서는 access key를 컨테이너 환경변수로 저장하지 않고 Pod Identity/IRSA로 해당 bucket의
+`s3:PutObject`, `s3:GetObject`, `s3:DeleteObject` 최소 권한을 준다. 객체 key는
+`analysis/{requestId}/{front|left|right}`이고 public ACL이나 presigned URL은 이벤트에 넣지 않는다.
+
+`POST /api/v1/skin/analysis-requests`는 사진 저장과 요청 이벤트 발행을 마치면
+`202 Accepted`와 `{ "requestId": "...", "status": "PENDING" }`을 반환한다.
+
+`skin.analysis.completed.v1`을 소비하면 요청 상태를 DB에 저장하고
+`GET /api/v1/skin/analysis-requests/{requestId}/events` SSE로 본인 요청의 결과를 전달한다.
+연결 전에 결과가 도착해도 DB의 완료 payload를 즉시 재전송하므로 재접속으로 복구할 수 있다.
+
+마지막 피부 리포트가 기본 14일을 넘으면 매일 03:00 UTC 스캔에서
+`skin.analysis.expired.v1`을 발행한다. 같은 리포트의 재알림은 기본 7일 간격이며 DB의
+`expired_reminder_sequence`/`expired_last_sent_at`으로 중복과 순서를 관리한다. 새 분석 리포트가
+생기면 새 행의 sequence가 0에서 다시 시작한다. 환경별로 `SKIN_EXPIRATION_THRESHOLD`,
+`SKIN_EXPIRATION_REMINDER_INTERVAL`, `SKIN_EXPIRATION_BATCH_SIZE`, `SKIN_EXPIRATION_CRON`을 덮어쓸 수 있다.
