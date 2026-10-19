@@ -76,6 +76,9 @@ ARG MODULE=product-catalog
 
 WORKDIR /app
 
+ARG OTEL_JAVA_AGENT_VERSION=2.32.0
+ADD https://github.com/open-telemetry/opentelemetry-java-instrumentation/releases/download/v${OTEL_JAVA_AGENT_VERSION}/opentelemetry-javaagent.jar /otel/opentelemetry-javaagent.jar
+
 COPY --from=builder /workspace/product-app/${MODULE}/build/libs/*.jar app.jar
 
 EXPOSE 8080
