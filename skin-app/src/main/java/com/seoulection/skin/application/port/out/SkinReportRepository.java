@@ -1,7 +1,6 @@
 package com.seoulection.skin.application.port.out;
 
 import com.seoulection.skin.domain.entity.SkinReport;
-import com.seoulection.skin.domain.vo.ModelAnalysisResult;
 
 import java.util.List;
 import java.util.Optional;
@@ -25,11 +24,6 @@ public interface SkinReportRepository {
      */
     Optional<SkinReport> findLatestByUserId(Long userId);
 
-    /**
-     * 모델 워커의 결과를 기존 리포트에 붙인다(비동기 경로의 완료 이벤트). 리포트가 없으면 예외 — 요청 행이 가리키는
-     * 리포트가 사라진 것은 정상 경로에서 생길 수 없다(탈퇴면 요청도 같이 지워진다).
-     */
-    void attachModelResult(Long reportId, ModelAnalysisResult result);
 
     /** 회원 탈퇴 — 이 사용자의 리포트가 가리키는 원본(Mongo) id 들. 원본 없는 리포트(Mock)는 빠진다. */
     List<String> findRawIdsByUserId(Long userId);

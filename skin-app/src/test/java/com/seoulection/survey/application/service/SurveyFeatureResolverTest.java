@@ -164,7 +164,7 @@ class SurveyFeatureResolverTest {
         SurveyDerivedInput result = resolver.resolve(7L);
 
         assertThat(result.categoryScores()).containsExactly(
-                new CategoryScore("water_score", "Hydration", 33.0 / 100.0)
+                new CategoryScore("water_score", 33.0 / 100.0)
         );
     }
 
@@ -179,7 +179,7 @@ class SurveyFeatureResolverTest {
         SurveyDerivedInput result = resolver.resolve(7L);
 
         assertThat(result.categoryScores()).containsExactly(
-                new CategoryScore("rough_score", "Texture", 1.0)
+                new CategoryScore("rough_score", 1.0)
         );
     }
 
@@ -207,7 +207,7 @@ class SurveyFeatureResolverTest {
         SurveyDerivedInput result = resolver.resolve(7L);
 
         assertThat(result.categoryScores()).containsExactly(
-                new CategoryScore("pores_score", "Pores", 1.0)
+                new CategoryScore("pores_score", 1.0)
         );
         assertThat(result.isConsistent("pores_score")).isTrue();
     }
@@ -225,7 +225,7 @@ class SurveyFeatureResolverTest {
         SurveyDerivedInput result = resolver.resolve(7L);
 
         assertThat(result.categoryScores()).containsExactly(
-                new CategoryScore("oily_intensity_score", "Oiliness", 49.5 / 100.0)
+                new CategoryScore("oily_intensity_score", 49.5 / 100.0)
         );
         assertThat(result.isConsistent("oily_intensity_score")).isTrue();
     }
@@ -246,7 +246,7 @@ class SurveyFeatureResolverTest {
         );
 
         assertThat(result.avoidances()).containsExactly("PREGNANT");
-        assertThat(result.categoryScores()).containsExactly(new CategoryScore("acne_score", "Acne", 1.0));
+        assertThat(result.categoryScores()).containsExactly(new CategoryScore("acne_score", 1.0));
         assertThat(result.skinTypeCode()).isEqualTo("dry");
         then(surveyAnswerRepository).shouldHaveNoInteractions();
     }
@@ -290,7 +290,7 @@ class SurveyFeatureResolverTest {
         assertThat(result.categoryScores()).hasSize(1);
         assertThat(result.categoryScores().get(0).key()).isEqualTo("oily_intensity_score");
         assertThat(result.categoryScores().get(0).score()).isCloseTo(0.30, within(1e-9));
-        assertThat(result.categoryScores().get(0).label()).isEqualTo("Oiliness");
+        assertThat(result.categoryScores().get(0).key()).isEqualTo("oily_intensity_score");
     }
 
     @Test
@@ -310,7 +310,7 @@ class SurveyFeatureResolverTest {
 
         SurveyDerivedInput result = resolver.resolve(7L);
 
-        assertThat(result.categoryScores()).containsExactly(new CategoryScore("acne_score", "Acne", 1.0));
+        assertThat(result.categoryScores()).containsExactly(new CategoryScore("acne_score", 1.0));
         then(surveyOptionRepository).should(org.mockito.Mockito.never()).findCatalog("NEW_UNMAPPED_QUESTION");
         then(surveyOptionRepository).should(org.mockito.Mockito.never()).findCatalog("DELETED_QUESTION");
     }
@@ -382,7 +382,7 @@ class SurveyFeatureResolverTest {
 
         SurveyDerivedInput result = resolver.resolve(7L);
 
-        assertThat(result.categoryScores()).containsExactly(new CategoryScore("acne_score", "Acne", 0.25));
+        assertThat(result.categoryScores()).containsExactly(new CategoryScore("acne_score", 0.25));
         assertThat(result.dermatologistReferral()).isTrue();
     }
 
@@ -404,7 +404,7 @@ class SurveyFeatureResolverTest {
         SurveyDerivedInput result = resolver.resolve(7L);
 
         // 산식은 CORE 둘만: 100. MODIFIER 값 0은 점수를 끌어내리지 않는다.
-        assertThat(result.categoryScores()).containsExactly(new CategoryScore("oily_intensity_score", "Oiliness", 1.0));
+        assertThat(result.categoryScores()).containsExactly(new CategoryScore("oily_intensity_score", 1.0));
         assertThat(result.modifiers()).isEqualTo(Map.of("OILY_RETURN", 0.0));
         assertThat(result.dermatologistReferral()).isFalse();
     }
@@ -426,7 +426,7 @@ class SurveyFeatureResolverTest {
         SurveyDerivedInput result = resolver.resolve(7L);
 
         // 옛 답 0이 섞였다면 50이 됐을 것. 활성 문항만으로 100.
-        assertThat(result.categoryScores()).containsExactly(new CategoryScore("water_score", "Hydration", 1.0));
+        assertThat(result.categoryScores()).containsExactly(new CategoryScore("water_score", 1.0));
         assertThat(result.isConsistent("water_score")).isTrue();
     }
 
@@ -444,7 +444,7 @@ class SurveyFeatureResolverTest {
 
         SurveyDerivedInput result = resolver.resolve(7L);
 
-        assertThat(result.categoryScores()).containsExactly(new CategoryScore("acne_score", "Acne", 0.67));
+        assertThat(result.categoryScores()).containsExactly(new CategoryScore("acne_score", 0.67));
     }
 
     @Test

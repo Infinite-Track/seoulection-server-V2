@@ -1,7 +1,10 @@
 package com.seoulection.skin.domain.enums;
 
+import java.util.Arrays;
+import java.util.Optional;
+
 /**
- * 피부 분석의 10개 표준 지표(AILabTools {@code score_info} 중 다크서클을 제외한 지표).
+ * 피부 분석의 10개 표준 지표(AILabTools {@code score_info} 중 다크서클을 제외한 지표). 분석기가 이 중 일부만 줄 수 있다(자체 모델은 모공·주름·색소).
  *
  * <p>각 지표의 {@code key}는 <b>AILabTools score_info 필드명과 동일</b>하다(예: {@code "water_score"}).
  * 상수명은 Java 관례상 대문자라 {@code WATER_SCORE} ↔ {@code "water_score"}처럼 대소문자만 다르다.
@@ -42,5 +45,15 @@ public enum SkinCategory {
 
     public String label() {
         return label;
+    }
+
+    /** 안정 키("water_score")로 찾는다. 모르는 키면 빈 값 — 설문 전용 지표가 생겨도 응답 조립이 무너지지 않게. */
+    public static Optional<SkinCategory> fromKey(String key) {
+        return Arrays.stream(values()).filter(c -> c.key.equals(key)).findFirst();
+    }
+
+    /** 사용자 노출용 표기. 모르는 키는 키 자체를 돌려준다. */
+    public static String labelOf(String key) {
+        return fromKey(key).map(SkinCategory::label).orElse(key);
     }
 }

@@ -32,4 +32,12 @@ public class SkinAnalysisRawRepositoryImpl implements SkinAnalysisRawRepository 
     public void deleteAllById(Collection<String> ids) {
         mongoRepository.deleteAllById(ids);
     }
+
+    @Override
+    public void deleteAllByRequestId(Collection<String> requestIds) {
+        if (requestIds.isEmpty()) {
+            return;
+        }
+        mongoRepository.deleteByRequestIdIn(requestIds);
+    }
 }

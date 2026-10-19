@@ -3,21 +3,37 @@ package com.seoulection.skin.application.service;
 import com.seoulection.contract.skin.AnalysisCompletedV1;
 import com.seoulection.skin.adapter.out.persistence.jpa.SkinAnalysisRequestJpaEntity;
 import com.seoulection.skin.adapter.out.persistence.jpa.SkinAnalysisRequestJpaRepository;
+import com.seoulection.skin.application.dto.result.SkinAnalysisReportResult;
+import com.seoulection.skin.application.dto.result.SkinAnalysisRequestResult;
+import com.seoulection.skin.application.port.out.SkinAnalysisRawRepository;
 import com.seoulection.skin.application.port.out.SkinReportRepository;
-import com.seoulection.skin.domain.vo.ModelAnalysisResult;
+import com.seoulection.skin.domain.entity.SkinAnalysisRaw;
+import com.seoulection.skin.domain.entity.SkinReport;
+import com.seoulection.skin.domain.enums.SkinType;
+import com.seoulection.survey.application.service.SurveyFeatureResolver;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import tools.jackson.databind.ObjectMapper;
 
-import java.util.Map;
+import java.util.Arrays;
 
 /**
- * 모델 워커의 완료 이벤트({@code skin.analysis.completed.v1})를 저장한다 — 요청 상태와 리포트의 모델 결과를 <b>한 트랜잭션</b>에.
+ * 모델 워커의 완료 이벤트({@code skin.analysis.completed.v1})로 <b>리포트를 만든다</b> — 자체 모델 경로의 리포트 생성 지점.
  *
- * <p>요청 행은 상태·본문을 갱신하고, 성공이면 요청이 가리키는 {@code skin_report} 의 model_* 컬럼을 채운다.
- * 실패({@code FAILED})는 요청 상태만 바꾼다 — 리포트에는 AILabTools 결과가 이미 있으므로 사용자가 보는 프로필은 그대로다.
+ * <p>성공이면:
+ * <ol>
+ *   <li>이벤트 본문을 모델 원문으로 Mongo 에 남긴다(provider=model, 요청 id·모델 버전·사진 방향 포함). AILabTools 그림자 원문과
+ *       {@code requestId} 로 묶여 비교 자료가 된다.</li>
+ *   <li>부위별 등급을 모공·주름·색소 점수로 바꾸고({@link ModelReportMapper}), 피부 타입은 설문({@code SKIN_TYPE_CHECK})에서
+ *       채워 {@code skin_report}(provider=model) 를 저장한다. 설문이 "모름"이거나 없으면 피부 타입은 비운다.</li>
+ *   <li>요청 행에 리포트 id 와, SSE 로 보낼 본문(설문과 합친 최종 리포트)을 남긴다.</li>
+ * </ol>
+ * 실패면 실패 코드를 남기고 <b>횟수를 돌려준다</b>(결과 없음 = 차감 없음 — 동기 경로와 같은 규칙).
+ *
+ * <p>Mongo 저장은 트랜잭션 밖이라 Postgres 가 실패하면 원문이 고아로 남는다 — 동기 경로와 같은 트레이드오프(무해, 재시도 때
+ * 하나 더 생길 뿐). 같은 이벤트가 두 번 와도(최소 1회 전달) 이미 끝난 요청은 건너뛴다.
  *
  * <p>모르는 requestId 는 예외다. 요청 행은 발행 전에 커밋되므로(요청 서비스) 정상 경로에서는 생길 수 없고,
  * 생겼다면 테스트 메시지나 탈퇴로 지워진 요청이다. 예외로 올려 기본 팩토리가 컨테이너를 멈추게 둔다(조용히 버리지 않는다).
@@ -27,38 +43,68 @@ import java.util.Map;
 @RequiredArgsConstructor
 public class SkinAnalysisCompletionService {
 
+    static final String PROVIDER = "model";
+
     private final SkinAnalysisRequestJpaRepository requests;
-    private final SkinReportRepository reports;
+    private final SkinAnalysisRawRepository rawRepository;
+    private final SkinReportRepository reportRepository;
+    private final SurveyFeatureResolver surveyFeatureResolver;
+    private final SkinScoreCombiner skinScoreCombiner;
+    private final ModelReportMapper modelReportMapper;
+    private final SkinAnalysisQuota quota;
     private final ObjectMapper objectMapper;
 
-    /** @return 갱신된 요청(SSE 로 보낼 소유자 확인용). */
+    /** @return 갱신된 요청. {@code resultPayload} 가 SSE 로 보낼 본문이다. */
     @Transactional
     public SkinAnalysisRequestJpaEntity complete(AnalysisCompletedV1 event, String payload) {
         var request = requests.findById(event.requestId())
                 .orElseThrow(() -> new IllegalStateException(
                         "Unknown skin analysis request: " + event.requestId()));
-        request.complete(event.status().name(), payload, event.occurredAt());
-        requests.save(request);
+        if (!request.isPending()) {
+            log.info("이미 끝난 요청에 완료 이벤트가 다시 왔다 — 건너뛴다: requestId={} status={}",
+                    event.requestId(), request.getStatus());
+            return request;
+        }
 
         if (event.status() == AnalysisCompletedV1.AnalysisCompletedV1Status.SUCCEEDED) {
-            if (request.getReportId() == null) {
-                // V14 이전에 만들어진 요청(리포트 없이 발행된 것). 결과는 요청 행의 payload 에만 남는다.
-                log.warn("리포트가 연결되지 않은 요청에 모델 결과가 왔다 — 요청 행에만 보관: requestId={}", event.requestId());
-            } else {
-                reports.attachModelResult(request.getReportId(), toModelResult(event));
-            }
+            succeed(request, event, payload);
+        } else {
+            String reason = event.failureReason() == null ? null : event.failureReason().name();
+            request.fail(reason, toJson(SkinAnalysisRequestResult.failed(event.requestId(), reason)), event.occurredAt());
+            quota.refund(request.getUserId(), reason);
         }
-        return request;
+        return requests.save(request);
     }
 
-    @SuppressWarnings("unchecked")
-    private ModelAnalysisResult toModelResult(AnalysisCompletedV1 event) {
-        // 계약 DTO(중첩 레코드)를 jsonb 에 넣을 Map 으로. 필드 이름은 계약 스키마의 이름 그대로 남는다.
-        Map<String, Double> regionScores = event.regionScores() == null ? null
-                : objectMapper.convertValue(event.regionScores(), Map.class);
-        Map<String, Object> metrics = event.metrics() == null ? null
-                : objectMapper.convertValue(event.metrics(), Map.class);
-        return new ModelAnalysisResult(event.totalScore(), regionScores, metrics,
-                event.skinAge(), event.modelVersion(), event.occurredAt());
+    private void succeed(SkinAnalysisRequestJpaEntity request, AnalysisCompletedV1 event, String payload) {
+        // 1) 모델 원문 → Mongo 먼저(동기 경로와 같은 순서). 부여된 id 를 리포트가 가리킨다.
+        SkinAnalysisRaw raw = rawRepository.save(new SkinAnalysisRaw(
+                null, PROVIDER, event.modelVersion(), event.requestId(), event.occurredAt(),
+                org.bson.Document.parse(payload), request.getPoses()));
+
+        // 2) 등급 → 점수, 피부 타입 ← 설문. 설문 값 자체는 저장하지 않는다(조회 때 합친다).
+        var survey = surveyFeatureResolver.resolve(request.getUserId());
+        SkinReport report = reportRepository.save(SkinReport.of(
+                request.getUserId(), raw.id(), PROVIDER, event.modelVersion(),
+                knownSkinTypeCode(survey.skinTypeCode()),
+                modelReportMapper.toCategories(event),
+                event.occurredAt(), request.getPhotoSharpness()));
+
+        // 3) SSE·재접속용 본문은 동기 /analyze 응답과 같은 리포트 형태.
+        var result = SkinAnalysisReportResult.from(report, skinScoreCombiner.combine(report.categories(), survey));
+        request.succeed(report.id(), toJson(SkinAnalysisRequestResult.succeeded(event.requestId(), result)),
+                event.occurredAt());
+    }
+
+    /** 설문의 피부 타입 코드가 enum 에 있을 때만 쓴다 — "not_sure" 같은 값은 비운다. */
+    static String knownSkinTypeCode(String code) {
+        if (code == null) {
+            return null;
+        }
+        return Arrays.stream(SkinType.values()).anyMatch(t -> t.code().equals(code)) ? code : null;
+    }
+
+    private String toJson(SkinAnalysisRequestResult result) {
+        return objectMapper.writeValueAsString(result);
     }
 }

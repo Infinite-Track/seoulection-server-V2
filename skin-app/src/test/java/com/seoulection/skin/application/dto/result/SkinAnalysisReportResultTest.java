@@ -1,0 +1,44 @@
+package com.seoulection.skin.application.dto.result;
+
+import com.seoulection.skin.domain.entity.SkinReport;
+import com.seoulection.skin.domain.vo.CategoryScore;
+import org.junit.jupiter.api.DisplayName;
+import org.junit.jupiter.api.Test;
+
+import java.time.Instant;
+import java.util.List;
+
+import static org.assertj.core.api.Assertions.assertThat;
+
+class SkinAnalysisReportResultTest {
+
+    private static SkinReport report(String skinTypeCode) {
+        return new SkinReport(5L, 1L, null, "model", "skin v2", skinTypeCode,
+                List.of(new CategoryScore("pores_score", 0.3)), Instant.parse("2026-10-20T00:00:00Z"), null);
+    }
+
+    @Test
+    @DisplayName("표기(label)와 피부 타입 이름은 저장하지 않고 응답을 만들 때 enum 에서 붙인다")
+    void labelsComeFromEnum() {
+        var combined = List.of(new CategoryScore("pores_score", 0.3, "bad"), new CategoryScore("water_score", 0.6, "okay"));
+
+        var result = SkinAnalysisReportResult.from(report("combination"), combined);
+
+        assertThat(result.skinType()).isEqualTo("Combination");
+        assertThat(result.skinTypeCode()).isEqualTo("combination");
+        assertThat(result.categories()).containsExactly(
+                new SkinCategoryResult("pores_score", "Pores", 0.3, "bad"),
+                new SkinCategoryResult("water_score", "Hydration", 0.6, "okay"));
+        assertThat(result.topConcerns()).containsExactly("pores_score", "water_score");
+    }
+
+    @Test
+    @DisplayName("피부 타입을 모르면(설문 무응답·모름) 둘 다 null")
+    void unknownSkinTypeIsNull() {
+        var result = SkinAnalysisReportResult.from(report(null), List.of());
+
+        assertThat(result.skinType()).isNull();
+        assertThat(result.skinTypeCode()).isNull();
+        assertThat(result.topConcerns()).isEmpty();
+    }
+}

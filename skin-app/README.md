@@ -4,7 +4,10 @@
 상품·좋아요·추천 이력 코드와 다른 실행 서비스의 Gradle 의존성은 없다.
 
 - PostgreSQL: skin-db, 이 서비스의 Flyway가 피부·설문 테이블만 관리한다.
-- MongoDB: skin-db, 분석 원본을 보관한다.
+- MongoDB: skin-db, 분석 원본을 보관한다(공급자별 구분은 `provider` 필드).
+- 리포트(`skin_report`)는 "사진으로 잰 표준 지표"만 저장한다 — 공급자 꼬리표(`provider`·`model_version`)만 있고 공급자별 컬럼은 없다.
+  설문 값·핵심 고민(`topConcerns`)·표기(`label`)는 저장하지 않고 조회 때 합치고 붙인다(V14). 설문이 없으면 수분·유분·거칠기·민감은
+  응답에서 빠진다(사진 값으로 대신하지 않는다). 추천 서버는 없는 지표를 건너뛴다.
 - 인증: 루트 .env의 JWT_SECRET을 공유한다.
 - 동의 확인: Identity 내부 API GET /internal/v1/users/{userId}/consents/skin-analysis를 X-Service-Key(루트 .env의 SERVICE_API_KEY)로 부른다.
   사용자 토큰은 전달하지 않는다. 동의가 없으면 403, 확인할 수 없으면(키 불일치·장애·타임아웃 포함) 503으로 분석을 중단한다.
@@ -45,18 +48,20 @@ AWS에서는 access key를 컨테이너 환경변수로 저장하지 않고 Pod 
 `s3:PutObject`, `s3:GetObject`, `s3:DeleteObject` 최소 권한을 준다. 객체 key는
 `analysis/{requestId}/{front|left|right}`이고 public ACL이나 presigned URL은 이벤트에 넣지 않는다.
 
-`POST /api/v1/skin/analysis-requests`는 **동기 경로와 같은 분석을 먼저** 한다 — 분석 횟수 차감 →
-`SKIN_ANALYZER`(운영은 AILabTools) 호출 → 원문을 Mongo `skin_analysis_raw`에 → 가공 결과를 Postgres `skin_report`에.
-그 다음 사진을 S3에 저장하고, 요청 행(`skin_analysis_request.report_id`가 그 리포트를 가리킨다)을 커밋한 뒤 요청 이벤트를
-발행한다. 응답은 `202 Accepted`와 `{ "requestId": "...", "status": "PENDING", "report": { ...동기 /analyze 와 같은 리포트 } }`다.
-프론트는 `report`를 바로 보여 주고 모델 결과는 SSE로 받는다. 동기 분석이 실패하면(한도 초과·얼굴 미검출) 모델 요청은 만들지 않는다.
-S3·Kafka 단계가 실패하면 요청 행·S3 객체는 되돌리지만 리포트는 남는다(이미 과금된 유효한 분석이라 프로필에서 볼 수 있어야 한다).
+`POST /api/v1/skin/analysis-requests`는 자체 모델(Kafka 워커)에 분석을 맡긴다 — 분석 횟수 차감(동기 경로와 같은 한도) →
+사진을 S3에 저장 → 요청 행(`skin_analysis_request`, PENDING, 선명도 보관)을 커밋 → 요청 이벤트 발행.
+응답은 `202 Accepted`와 `{ "requestId": "...", "status": "PENDING" }`이고 결과는 SSE로 받는다. 리포트는 여기서 만들지 않는다.
+S3·Kafka 단계가 실패하면 요청 행·S3 객체를 되돌리고 횟수도 돌려준다.
+`SKIN_SHADOW_ANALYZER=ailabtools`면 같은 사진을 AILabTools로 백그라운드에서 한 번 더 분석해 **원문만** Mongo에 남긴다
+(`skin_analysis_raw.requestId`로 묶인다) — 모델 전환기 비교용이며 응답·리포트에는 영향이 없고, 실패해도 로그만 남는다.
 
-`skin.analysis.completed.v1`을 소비하면 요청 상태·본문을 DB에 저장하고, 성공이면 요청이 가리키는 `skin_report`의
-`model_*` 컬럼(전체 점수·부위별 점수·세부 지표·피부 나이·모델 버전·완료 시각, V14)에 모델 결과를 붙인다. 모델 결과는 11지표와
-구조가 달라 `categories`에 섞지 않고 원형대로 두며, 저장된 프로필 조회(`SkinAnalysisReportResult.modelResult`)에 함께 나간다.
-실패(`FAILED`)는 요청 상태만 바꾼다. 저장이 커밋된 뒤
-`GET /api/v1/skin/analysis-requests/{requestId}/events` SSE로 본인 요청의 결과를 전달한다.
+`skin.analysis.completed.v1`을 소비하면 **모델이 리포트를 만든다** — 이벤트 본문을 모델 원문으로 Mongo에(provider=model, 요청 id·
+모델 버전·사진 방향) → 부위별 등급을 모공(볼)·주름(이마·미간·눈가 평균)·색소(이마·볼 평균) 점수로 바꿔
+(`ModelGrade`: 클래스 인덱스를 `1 - index/(클래스 수-1)`로) `skin_report`(provider=model, `model_version`)에 → 피부 타입은 설문
+`SKIN_TYPE_CHECK`에서(모름·무응답이면 null) → 요청 행에 `report_id`와 SSE 본문(설문과 합친 최종 리포트, `/analyze` 응답과 같은 형태).
+`totalScore`·`regionScores`·`skinAge`는 표준 지표가 아니라 원문에만 남는다. 실패(`FAILED`)는 실패 코드를 남기고 횟수를 돌려준다.
+같은 이벤트가 두 번 오면 두 번째는 건너뛴다. 저장이 커밋된 뒤
+`GET /api/v1/skin/analysis-requests/{requestId}/events` SSE로 `{ requestId, status, failureReason, report }`를 보낸다.
 연결 전에 결과가 도착해도 DB의 완료 payload를 즉시 재전송하므로 재접속으로 복구할 수 있다.
 회원 탈퇴 시 `skin_analysis_request`도 함께 지운다.
 

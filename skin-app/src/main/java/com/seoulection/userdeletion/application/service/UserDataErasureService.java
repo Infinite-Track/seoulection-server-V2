@@ -40,6 +40,8 @@ public class UserDataErasureService {
     public void eraseUserData(long userId) {
         List<String> rawIds = skinReportRepository.findRawIdsByUserId(userId);
         skinAnalysisRawRepository.deleteAllById(rawIds);
+        // 그림자 호출(비교용 AILabTools)의 원문은 리포트가 가리키지 않고 요청 id 로만 묶인다 — 요청 id 로 따로 지운다.
+        skinAnalysisRawRepository.deleteAllByRequestId(skinAnalysisRequestRepository.findRequestIdsByUserId(userId));
         // 요청 → 리포트 순서(요청이 리포트를 FK 로 가리킨다. cascade 가 있지만 리포트 없는 PENDING 행도 지워야 한다).
         int requests = skinAnalysisRequestRepository.deleteAllByUserId(userId);
         int reports = skinReportRepository.deleteAllByUserId(userId);

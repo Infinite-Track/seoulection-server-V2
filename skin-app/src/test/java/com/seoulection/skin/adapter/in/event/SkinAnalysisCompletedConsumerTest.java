@@ -28,13 +28,16 @@ class SkinAnalysisCompletedConsumerTest {
                 AnalysisCompletedV1.AnalysisCompletedV1FailureReason.NO_FACE,
                 null, null, null, null, "skin-v2");
         when(mapper.readValue("payload", AnalysisCompletedV1.class)).thenReturn(event);
-        when(completion.complete(event, "payload")).thenReturn(new SkinAnalysisRequestJpaEntity("req-1", 42L, 7L));
+        var request = new SkinAnalysisRequestJpaEntity("req-1", 42L, null, java.util.List.of("front"));
+        request.fail("NO_FACE", "{\"status\":\"FAILED\"}", Instant.parse("2026-10-16T00:00:00Z"));
+        when(completion.complete(event, "payload")).thenReturn(request);
 
         consumer.consume("payload");
 
         // 저장(커밋)이 먼저, 알림이 나중 — 순서가 바뀌면 프론트가 조회했을 때 결과가 아직 없다.
+        // 프론트에는 이벤트 원문이 아니라 완료 서비스가 만든 본문을 보낸다.
         InOrder order = inOrder(completion, sse);
         order.verify(completion).complete(event, "payload");
-        order.verify(sse).complete("req-1", "payload");
+        order.verify(sse).complete("req-1", "{\"status\":\"FAILED\"}");
     }
 }

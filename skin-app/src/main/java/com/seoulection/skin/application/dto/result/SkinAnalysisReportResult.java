@@ -1,58 +1,51 @@
 package com.seoulection.skin.application.dto.result;
 
 import com.seoulection.skin.domain.entity.SkinReport;
+import com.seoulection.skin.domain.enums.SkinType;
 import com.seoulection.skin.domain.vo.CategoryScore;
-import com.seoulection.skin.domain.vo.ModelAnalysisResult;
+import com.seoulection.skin.domain.vo.TopConcerns;
 
 import java.time.Instant;
+import java.util.Arrays;
 import java.util.List;
 
+/**
+ * 피부 리포트 응답 — 분석 직후와 저장된 프로필 조회가 <b>같은 형태</b>다(프론트가 같은 파서로 다룬다).
+ *
+ * <p>{@code categories}는 사진 값과 설문 값을 합친 <b>최종</b> 지표이고, {@code topConcerns}는 그 최종 지표에서 뽑는다.
+ * 어느 분석기가 만들었는지는 응답에 싣지 않는다 — 클라이언트 계약이 공급자에 묶이지 않게.
+ *
+ * @param skinType     피부 타입 표기(영문). {@code skinTypeCode}가 없거나 모르는 코드면 {@code null}.
+ * @param skinTypeCode 피부 타입 머신 코드. 모델 경로에서 설문이 "모름"이거나 없으면 {@code null}.
+ */
 public record SkinAnalysisReportResult(
         Long skinReportId,
         String skinType,
         String skinTypeCode,
-        List<CategoryScore> categories,
+        List<SkinCategoryResult> categories,
         List<String> topConcerns,
-        Instant analyzedAt,
-        /** 자체 모델 워커 결과(비동기 경로). 아직 안 왔거나 동기 경로면 null — 프론트는 없는 것으로 다룬다. */
-        ModelAnalysisResult modelResult
+        Instant analyzedAt
 ) {
-    public static SkinAnalysisReportResult of(Long skinReportId, SkinCategoryReport report) {
-        return new SkinAnalysisReportResult(
-                skinReportId,
-                report.skinType(),
-                report.skinTypeCode(),
-                report.categories(),
-                report.topConcerns(),
-                report.analyzedAt(),
-                null
-        );
-    }
 
-    public static SkinAnalysisReportResult of(Long skinReportId, SkinCategoryReport report,
-                                              List<CategoryScore> categories) {
-        return new SkinAnalysisReportResult(skinReportId, report.skinType(), report.skinTypeCode(),
-                categories, report.topConcerns(), report.analyzedAt(), null);
-    }
-
-    /**
-     * 저장된 리포트를 그대로 옮긴다(조회 경로). 분석 직후 응답과 <b>같은 형태</b>여야 한다 —
-     * 프론트가 "방금 분석한 결과"와 "저장된 내 프로필"을 같은 파서로 다룰 수 있게.
-     */
-    public static SkinAnalysisReportResult from(SkinReport report) {
+    /** 저장된 리포트 + 설문과 합친 최종 지표. */
+    public static SkinAnalysisReportResult from(SkinReport report, List<CategoryScore> combined) {
         return new SkinAnalysisReportResult(
                 report.id(),
-                report.skinType(),
+                displayNameOf(report.skinTypeCode()),
                 report.skinTypeCode(),
-                report.categories(),
-                report.topConcerns(),
-                report.analyzedAt(),
-                report.modelResult()
-        );
+                combined.stream().map(SkinCategoryResult::from).toList(),
+                TopConcerns.of(combined),
+                report.analyzedAt());
     }
 
-    public static SkinAnalysisReportResult from(SkinReport report, List<CategoryScore> categories) {
-        return new SkinAnalysisReportResult(report.id(), report.skinType(), report.skinTypeCode(), categories,
-                report.topConcerns(), report.analyzedAt(), report.modelResult());
+    private static String displayNameOf(String code) {
+        if (code == null) {
+            return null;
+        }
+        return Arrays.stream(SkinType.values())
+                .filter(t -> t.code().equals(code))
+                .map(SkinType::displayName)
+                .findFirst()
+                .orElse(null);
     }
 }

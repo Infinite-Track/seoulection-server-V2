@@ -2,10 +2,8 @@ package com.seoulection.skin.adapter.out.persistence.jpa;
 
 import com.seoulection.skin.domain.entity.SkinReport;
 import com.seoulection.skin.application.port.out.SkinReportRepository;
-import com.seoulection.skin.domain.vo.ModelAnalysisResult;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Repository;
-import org.springframework.transaction.annotation.Transactional;
 
 import java.util.List;
 import java.util.Optional;
@@ -35,13 +33,6 @@ public class SkinReportRepositoryImpl implements SkinReportRepository {
         return jpaRepository.findFirstByUserIdOrderByAnalyzedAtDesc(userId).map(SkinReportJpaEntity::toDomain);
     }
 
-    @Override
-    @Transactional
-    public void attachModelResult(Long reportId, ModelAnalysisResult result) {
-        var entity = jpaRepository.findById(reportId)
-                .orElseThrow(() -> new IllegalStateException("Skin report not found for model result: " + reportId));
-        entity.attachModelResult(result);   // 영속 상태라 트랜잭션 커밋 때 UPDATE 가 나간다(dirty checking)
-    }
 
     @Override
     public List<String> findRawIdsByUserId(Long userId) {

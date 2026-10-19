@@ -253,8 +253,7 @@ public class SurveyFeatureResolver {
                 && answeredValues.stream().mapToInt(Integer::intValue).max().orElseThrow()
                 - answeredValues.stream().mapToInt(Integer::intValue).min().orElseThrow() <= CONSISTENT_SPREAD);
 
-        String label = policy == null ? featureKey : policy.label();
-        return new ResolvedFeature(new CategoryScore(featureKey, label, score / 100.0), consistent);
+        return new ResolvedFeature(new CategoryScore(featureKey, score / 100.0), consistent);
     }
 
     /** 이 문항에 답했으면 고른 선택지(첫 코드 기준), 아니면 null. 답이 없으면 카탈로그를 읽지 않는다. */
