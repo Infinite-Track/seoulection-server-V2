@@ -6,3 +6,13 @@ redis
 
 httpx
 confluent-kafka
+
+# 분산 추적. opentelemetry-bootstrap가 아래 FastAPI/httpx/psycopg/redis 계측 패키지를
+# 설치하고, opentelemetry-instrument가 Java 서비스의 W3C traceparent를 이어받는다.
+opentelemetry-distro==0.59b0
+opentelemetry-exporter-otlp==1.38.0
+opentelemetry-instrumentation-fastapi==0.59b0
+opentelemetry-instrumentation-httpx==0.59b0
+opentelemetry-instrumentation-psycopg==0.59b0
+opentelemetry-instrumentation-redis==0.59b0
+opentelemetry-instrumentation-confluent-kafka==0.59b0
