@@ -22,7 +22,8 @@ import java.util.Random;
  * 11지표 점수(0.0~1.0)를 생성한다. 덕분에 데모/테스트가 안정적이고, 이미지가 다르면 결과도 달라진다.
  * 시드는 <b>정면 사진만</b>으로 만든다 — 측면 유무와 상관없이 같은 정면이면 같은 결과라, 1장·3장 요청을
  * 나란히 비교하기 쉽다.
- * 실제 비전 API 연동 시 {@link com.seoulection.skin.adapter.out.analyzer.ailabtools.AiLabToolsSkinAnalyzer}로 교체된다.
+ * 운영은 {@code SKIN_ANALYZER=ailabtools} 로 {@link com.seoulection.skin.adapter.out.analyzer.ailabtools.AiLabToolsSkinAnalyzer}를 쓴다
+ * (선택은 {@code SkinAnalyzerConfiguration}).
  */
 @Service
 @ConditionalOnProperty(name = "skin.analyzer", havingValue = "mock", matchIfMissing = true)

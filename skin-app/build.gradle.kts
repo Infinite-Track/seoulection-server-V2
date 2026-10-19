@@ -16,7 +16,7 @@ dependencies {
 	// 공통 기본값·계약 이벤트 팩토리를 쓰려면 application.properties 의 import 도 필요하다.
 	implementation(project(":configuration:kafka"))
 	// 이벤트 계약 DTO(seoulection-event-contracts). private CodeArtifact 에서 받는다 — README "이벤트 계약과 Kafka".
-	implementation("com.seoulection:event-contracts:0.4.0")
+	implementation("com.seoulection:event-contracts:0.6.0")
 	// 비동기 분석 요청의 얼굴 사진을 private S3 에 저장한다(S3SkinImageStorage).
 	implementation("software.amazon.awssdk:s3:2.54.15")
 	implementation("org.springdoc:springdoc-openapi-starter-webmvc-ui:2.8.6")

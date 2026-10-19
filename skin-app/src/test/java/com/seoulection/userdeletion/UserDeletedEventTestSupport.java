@@ -43,11 +43,11 @@ final class UserDeletedEventTestSupport {
 
     /** 분석 원본(Mongo) + 그것을 가리키는 리포트(Postgres) — 실제 분석과 같은 연결 방식. @return 원본 id */
     static String insertAnalysis(JdbcTemplate jdbc, SkinAnalysisRawRepository raws, long userId) {
-        String rawId = raws.save(new SkinAnalysisRaw(null, "test", Instant.now(),
+        String rawId = raws.save(new SkinAnalysisRaw(null, "test", null, null, Instant.now(),
                 new org.bson.Document("score_info", new org.bson.Document("total_score", 70)), List.of("front"))).id();
         jdbc.update("""
-                insert into skin_report (user_id, raw_id, skin_type, skin_type_code, categories, top_concerns, analyzed_at)
-                values (?, ?, 'OILY', 'O', '[]'::jsonb, '[]'::jsonb, ?)""",
+                insert into skin_report (user_id, raw_id, provider, skin_type_code, categories, analyzed_at)
+                values (?, ?, 'test', 'oily', '[]'::jsonb, ?)""",
                 userId, rawId, Timestamp.from(Instant.now()));
         return rawId;
     }

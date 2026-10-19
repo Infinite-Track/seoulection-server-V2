@@ -17,4 +17,10 @@ public interface SkinAnalysisRawRepository {
 
     /** 회원 탈퇴 — 원본 응답을 지운다. 이미 없는 id 는 무시한다(멱등). */
     void deleteAllById(Collection<String> ids);
+
+    /**
+     * 회원 탈퇴 — 비동기 요청 id 로 묶인 원본을 지운다. 그림자 호출(AILabTools 비교용)의 원문은 리포트가 가리키지 않아
+     * {@link #deleteAllById} 로는 못 찾는다. 멱등.
+     */
+    void deleteAllByRequestId(Collection<String> requestIds);
 }

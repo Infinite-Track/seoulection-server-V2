@@ -1,6 +1,7 @@
 package com.seoulection.skin.adapter.out.analyzer.ailabtools;
 
 import com.seoulection.skin.application.dto.result.SkinCategoryReport;
+import com.seoulection.skin.domain.enums.SkinType;
 import com.seoulection.skin.domain.vo.CategoryScore;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
@@ -40,7 +41,7 @@ class AiLabToolsReportMapperTest {
     @Test
     @DisplayName("skin_type=2 는 중성/normal 로 매핑된다")
     void mapsSkinType() {
-        assertEquals("Normal", report.skinType());
+        assertEquals(SkinType.NORMAL, report.skinType());
         assertEquals("normal", report.skinTypeCode());
     }
 
@@ -70,13 +71,6 @@ class AiLabToolsReportMapperTest {
         assertEquals(0.91, scoreOf("red_spot_score"), DELTA);
     }
 
-    @Test
-    @DisplayName("가장 낮은 점수 3개가 핵심 고민으로 뽑힌다")
-    void picksLowestThreeConcerns() {
-        assertEquals(
-                List.of("oily_intensity_score", "sensitivity_score", "rough_score"),
-                report.topConcerns());
-    }
 
     @Test
     @DisplayName("analyzedAt 이 전달한 값으로 채워진다")

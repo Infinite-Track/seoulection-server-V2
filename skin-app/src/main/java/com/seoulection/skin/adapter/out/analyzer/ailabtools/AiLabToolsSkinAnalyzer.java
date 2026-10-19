@@ -6,7 +6,7 @@ import com.seoulection.skin.application.dto.result.SkinAnalysisResult;
 import com.seoulection.skin.application.dto.result.SkinCategoryReport;
 import com.seoulection.skin.domain.exception.SkinAnalysisException;
 import org.springframework.beans.factory.annotation.Value;
-import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
+import org.springframework.boot.autoconfigure.condition.ConditionalOnExpression;
 import org.springframework.core.io.ByteArrayResource;
 import org.springframework.http.MediaType;
 import org.springframework.http.client.MultipartBodyBuilder;
@@ -23,8 +23,8 @@ import java.time.Instant;
 /**
  * AILabTools "Skin Analyze Pro" 실연동 분석기.
  *
- * <p>활성화: {@code skin.analyzer=ailabtools} 일 때만 빈으로 등록된다.
- * (기본값은 {@code mock} → {@link com.seoulection.skin.adapter.out.analyzer.MockSkinAnalyzer}, API 키 없이도 앱이 뜸)
+ * <p>활성화: 주 분석기({@code skin.analyzer=ailabtools}) 또는 그림자 분석기({@code skin.shadow-analyzer=ailabtools})로
+ * 지정됐을 때만 빈으로 등록된다 — {@code SkinAnalyzerConfiguration}. 기본값은 {@code mock} 이라 API 키 없이도 앱이 뜬다.
  *
  * <p>요청 스펙(문서 v1.6.2): {@code POST https://www.ailabapi.com/.../skin-analysis-pro},
  * 헤더 {@code ailabapi-api-key}, multipart 필드 {@code image}(JPG, ≤8MB).
@@ -39,7 +39,7 @@ import java.time.Instant;
  * 실호출에서 {@code left_jawline_mark}가 반대쪽을 가리키면 아래 두 파트의 좌우만 바꾼다.
  */
 @Service
-@ConditionalOnProperty(name = "skin.analyzer", havingValue = "ailabtools")
+@ConditionalOnExpression("'${skin.analyzer:mock}' == 'ailabtools' or '${skin.shadow-analyzer:none}' == 'ailabtools'")
 public class AiLabToolsSkinAnalyzer implements SkinAnalyzer {
 
     // 외부 분석기가 멈춰도 요청 스레드를 무한 점유하지 않도록 타임아웃을 건다.

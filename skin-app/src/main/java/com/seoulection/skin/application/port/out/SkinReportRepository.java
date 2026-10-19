@@ -24,6 +24,7 @@ public interface SkinReportRepository {
      */
     Optional<SkinReport> findLatestByUserId(Long userId);
 
+
     /** 회원 탈퇴 — 이 사용자의 리포트가 가리키는 원본(Mongo) id 들. 원본 없는 리포트(Mock)는 빠진다. */
     List<String> findRawIdsByUserId(Long userId);
 

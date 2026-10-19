@@ -9,7 +9,7 @@ import java.time.Instant;
  * 리포트는 사용자에게 반환하고, 원본은 {@code SkinAnalysisRaw}로 만들어 저장한다.
  *
  * <ul>
- *   <li>{@code report} — 사용자에게 줄 8카테고리 가공 결과.</li>
+ *   <li>{@code report} — 표준 지표로 가공한 결과(분석기가 주는 지표만).</li>
  *   <li>{@code provider} — 원본 출처(예: {@code "ailabtools"}, {@code "mock"}). 재가공 시 매퍼 식별용.</li>
  *   <li>{@code analyzedAt} — 분석 시각. 분석기가 <b>한 번</b> 만들어 리포트와 원본이 공유한다
  *       (원본이 리포트 구조를 들여다보지 않도록 시각을 여기로 끌어올림).</li>

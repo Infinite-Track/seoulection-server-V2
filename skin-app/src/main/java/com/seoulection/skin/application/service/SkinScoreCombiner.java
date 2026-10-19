@@ -1,7 +1,7 @@
 package com.seoulection.skin.application.service;
 
-import com.seoulection.skin.domain.entity.SkinScorePolicy;
 import com.seoulection.skin.application.port.out.SkinScorePolicyRepository;
+import com.seoulection.skin.domain.entity.SkinScorePolicy;
 import com.seoulection.skin.domain.vo.CategoryScore;
 import com.seoulection.survey.application.dto.result.SurveyDerivedInput;
 import lombok.RequiredArgsConstructor;
@@ -15,11 +15,19 @@ import java.util.Set;
 import java.util.function.Function;
 import java.util.stream.Collectors;
 
-/** CORE는 설문, 사진 분석 지표는 사진을 단일 원천으로 삼아 화면·추천에 공통으로 제공한다. */
+/**
+ * 사진 지표와 설문 지표를 화면·추천용 최종 지표로 합친다. 지표마다 원천이 고정돼 있다:
+ * <ul>
+ *   <li>CORE(수분·유분·거칠기·민감) — <b>설문만</b>. 설문 답이 없으면 그 지표는 결과에서 <b>뺀다</b>(사진 값으로 대신하지 않는다).
+ *       사진 분석기가 주는 값은 분석기마다 있기도 없기도 해서(자체 모델은 안 준다), 분석기에 따라 결과가 달라지지 않게.</li>
+ *   <li>그 밖의 지표 — 사진. 사진 분석기가 안 준 지표(자체 모델의 블랙헤드·여드름·붉은기 등)는 설문값이 있으면 그걸로 채운다.</li>
+ * </ul>
+ * 추천 서버는 없는 지표를 "고민 없음"으로 보고 건너뛰므로, 지표가 빠져도 추천은 된다.
+ */
 @Service
 @RequiredArgsConstructor
 public class SkinScoreCombiner {
-    private static final Set<String> CORE_SURVEY_FEATURES = Set.of(
+    static final Set<String> CORE_SURVEY_FEATURES = Set.of(
             "water_score", "oily_intensity_score", "rough_score", "sensitivity_score"
     );
 
@@ -34,39 +42,31 @@ public class SkinScoreCombiner {
 
         for (CategoryScore photo : photoScores) {
             CategoryScore survey = surveyByKey.remove(photo.key());
-            SkinScorePolicy policy = policies.get(photo.key());
-            if (policy == null) {
-                result.put(photo.key(), photo);
-                continue;
+            CategoryScore selected;
+            if (CORE_SURVEY_FEATURES.contains(photo.key())) {
+                if (survey == null) {
+                    continue; // 설문 없는 CORE 는 뺀다 — 사진 값으로 대신하지 않는다
+                }
+                selected = survey;
+            } else {
+                selected = photo;
             }
-
-            // 원천은 관리값과 무관하게 고정한다. CORE 설문이 누락된 예외 상황만 사진값으로 대체한다.
-            CategoryScore selected = survey != null && CORE_SURVEY_FEATURES.contains(photo.key())
-                    ? survey : photo;
-            result.put(photo.key(), classified(photo.key(), selected.label(), selected.score(),
-                    policy.badBoundary(), policy.goodBoundary()));
+            result.put(photo.key(), classified(selected, policies.get(photo.key())));
         }
 
         // 사진 분석기가 주지 않는 항목은 설문값만으로라도 결과에 포함한다.
-        new ArrayList<>(surveyByKey.values()).forEach(score -> {
-            SkinScorePolicy policy = policies.get(score.key());
-            result.put(score.key(), policy == null ? score : classified(score.key(), score.label(), score.score(),
-                    policy.badBoundary(), policy.goodBoundary()));
-        });
-
-        // 설문 답이 없는 항목은 사진 분포의 P30/P70으로 판정한다.
-        result.replaceAll((key, score) -> {
-            if (score.level() != null) return score;
-            SkinScorePolicy policy = policies.get(key);
-            return policy == null ? score : classified(key, score.label(), score.score(),
-                    policy.badBoundary(), policy.goodBoundary());
-        });
+        new ArrayList<>(surveyByKey.values())
+                .forEach(score -> result.put(score.key(), classified(score, policies.get(score.key()))));
         return List.copyOf(result.values());
     }
 
-    private CategoryScore classified(String key, String label, double score,
-                                     double lowerBoundary, double upperBoundary) {
-        String level = score <= lowerBoundary ? "bad" : score >= upperBoundary ? "good" : "okay";
-        return new CategoryScore(key, label, score, level);
+    /** 정책(분포 경계)이 있으면 good/okay/bad 를 매긴다. 정책 행이 없는 지표는 판정 없이 그대로. */
+    private CategoryScore classified(CategoryScore score, SkinScorePolicy policy) {
+        if (policy == null) {
+            return score;
+        }
+        double value = score.score();
+        String level = value <= policy.badBoundary() ? "bad" : value >= policy.goodBoundary() ? "good" : "okay";
+        return new CategoryScore(score.key(), value, level);
     }
 }

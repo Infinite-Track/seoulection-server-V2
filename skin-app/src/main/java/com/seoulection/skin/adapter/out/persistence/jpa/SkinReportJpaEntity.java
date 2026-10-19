@@ -20,8 +20,9 @@ import java.util.List;
  * 가공 리포트(Postgres)의 <b>영속성 엔티티</b>. 순수 도메인 {@link SkinReport}과 분리해
  * JPA/jsonb 매핑 관심사를 이 클래스에 가둔다(도메인은 영속 기술을 모른다).
  *
- * <p>{@code categories}/{@code topConcerns}는 jsonb 한 컬럼에 통째 저장한다. 11지표는
- * 안정적 계약이지만 SQL 필터가 필요해지기 전까진 컬럼으로 펼치지 않는다(필요해지면 그때 승격).
+ * <p>{@code categories}는 jsonb 한 컬럼에 통째 저장한다. SQL 필터가 필요해지기 전까진 컬럼으로 펼치지 않는다.
+ * 항목에 label 은 없다(V14 에서 걷어냈다 — 응답을 만들 때 enum 이 붙인다). V14 이전에 저장된 행에 label 이 남아 있어도
+ * {@link CategoryScore} 가 모르는 필드라 역직렬화에서 무시된다.
  * Hibernate가 클래스패스의 Jackson 3로 직렬화한다({@code @JdbcTypeCode(JSON)}).
  */
 @Entity
@@ -40,18 +41,17 @@ public class SkinReportJpaEntity {
     private String rawId;           // Mongo skin_analysis_raw _id. 원본 없는 Mock 경로는 null.
 
     @Column(nullable = false)
-    private String skinType;        // 한글 표기(예: "중성")
+    private String provider;        // 리포트를 만든 분석기: ailabtools / model / mock
 
-    @Column(nullable = false)
-    private String skinTypeCode;    // 머신 코드(예: "normal") — 추천 도메인 매칭용 안정 키
+    @Column
+    private String modelVersion;    // 자체 모델 버전. 외부 API·Mock 은 null.
+
+    @Column
+    private String skinTypeCode;    // 머신 코드(예: "normal"). 모델 경로는 설문에서 오며 모름·무응답이면 null.
 
     @JdbcTypeCode(SqlTypes.JSON)
     @Column(columnDefinition = "jsonb", nullable = false)
-    private List<CategoryScore> categories;     // 11지표 스냅샷(무손실)
-
-    @JdbcTypeCode(SqlTypes.JSON)
-    @Column(columnDefinition = "jsonb", nullable = false)
-    private List<String> topConcerns;           // 점수 낮은 순 Top3 카테고리 key
+    private List<CategoryScore> categories;     // 사진으로 잰 지표 스냅샷(분석기가 준 것만)
 
     @Column(nullable = false)
     private Instant analyzedAt;
@@ -65,29 +65,29 @@ public class SkinReportJpaEntity {
 
     private Instant expiredLastSentAt;
 
-    private SkinReportJpaEntity(Long id, Long userId, String rawId, String skinType, String skinTypeCode,
-                                List<CategoryScore> categories, List<String> topConcerns, Instant analyzedAt,
+    private SkinReportJpaEntity(Long id, Long userId, String rawId, String provider, String modelVersion,
+                                String skinTypeCode, List<CategoryScore> categories, Instant analyzedAt,
                                 Double photoSharpness) {
         this.id = id;
         this.userId = userId;
         this.rawId = rawId;
-        this.skinType = skinType;
+        this.provider = provider;
+        this.modelVersion = modelVersion;
         this.skinTypeCode = skinTypeCode;
         this.categories = categories;
-        this.topConcerns = topConcerns;
         this.analyzedAt = analyzedAt;
         this.photoSharpness = photoSharpness;
         this.expiredReminderSequence = 0;
     }
 
     static SkinReportJpaEntity fromDomain(SkinReport r) {
-        return new SkinReportJpaEntity(r.id(), r.userId(), r.rawId(), r.skinType(), r.skinTypeCode(),
-                r.categories(), r.topConcerns(), r.analyzedAt(), r.photoSharpness());
+        return new SkinReportJpaEntity(r.id(), r.userId(), r.rawId(), r.provider(), r.modelVersion(),
+                r.skinTypeCode(), r.categories(), r.analyzedAt(), r.photoSharpness());
     }
 
     SkinReport toDomain() {
-        return new SkinReport(
-                id, userId, rawId, skinType, skinTypeCode, categories, topConcerns, analyzedAt, photoSharpness);
+        return new SkinReport(id, userId, rawId, provider, modelVersion, skinTypeCode, categories,
+                analyzedAt, photoSharpness);
     }
 
     public void markExpiredReminderSent(Instant sentAt) {

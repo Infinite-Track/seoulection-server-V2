@@ -33,6 +33,7 @@ public class SkinReportRepositoryImpl implements SkinReportRepository {
         return jpaRepository.findFirstByUserIdOrderByAnalyzedAtDesc(userId).map(SkinReportJpaEntity::toDomain);
     }
 
+
     @Override
     public List<String> findRawIdsByUserId(Long userId) {
         return jpaRepository.findRawIdsByUserId(userId);
