@@ -30,6 +30,16 @@ class ModelGradeTest {
     }
 
     @Test
+    @DisplayName("기대 등급(연속값)은 클래스 인덱스 스케일로 펴고, 범위 밖은 양 끝으로 접는다")
+    void expectedIsLinearOnIndexScale() {
+        assertThat(ModelGrade.PORE.healthScoreOfExpected(2.17)).isCloseTo(1.0 - 2.17 / 3, within(1e-9));
+        assertThat(ModelGrade.WRINKLE.healthScoreOfExpected(0.0)).isEqualTo(1.0);
+        assertThat(ModelGrade.PIGMENT.healthScoreOfExpected(4.0)).isEqualTo(0.0);
+        assertThat(ModelGrade.PIGMENT.healthScoreOfExpected(7.5)).isEqualTo(0.0);
+        assertThat(ModelGrade.PORE.healthScoreOfExpected(-2.0)).isEqualTo(1.0);
+    }
+
+    @Test
     @DisplayName("모르는 값은 빈 값")
     void unknownIsEmpty() {
         assertThat(ModelGrade.PORE.indexOf("high")).isEmpty();

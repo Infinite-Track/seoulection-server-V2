@@ -18,15 +18,17 @@ import org.springframework.transaction.annotation.Transactional;
 import tools.jackson.databind.ObjectMapper;
 
 import java.util.Arrays;
+import java.util.List;
 
 /**
  * 모델 워커의 완료 이벤트({@code skin.analysis.completed.v1})로 <b>리포트를 만든다</b> — 자체 모델 경로의 리포트 생성 지점.
  *
  * <p>성공이면:
  * <ol>
- *   <li>이벤트 본문을 모델 원문으로 Mongo 에 남긴다(provider=model, 요청 id·모델 버전·사진 방향 포함). AILabTools 그림자 원문과
+ *   <li>이벤트 본문을 모델 원문으로 Mongo 에 남긴다(provider=model, 요청 id·모델 버전·실제 쓴 사진 방향 포함). 부위별 결과는 여기에만
+ *       남는다. AILabTools 그림자 원문과
  *       {@code requestId} 로 묶여 비교 자료가 된다.</li>
- *   <li>부위별 등급을 모공·주름·색소 점수로 바꾸고({@link ModelReportMapper}), 피부 타입은 설문({@code SKIN_TYPE_CHECK})에서
+ *   <li>얼굴 전체 등급({@code totalScore})을 모공·주름·색소 점수로 바꾸고({@link ModelReportMapper}), 피부 타입은 설문({@code SKIN_TYPE_CHECK})에서
  *       채워 {@code skin_report}(provider=model) 를 저장한다. 설문이 "모름"이거나 없으면 피부 타입은 비운다.</li>
  *   <li>요청 행에 리포트 id 와, SSE 로 보낼 본문(설문과 합친 최종 리포트)을 남긴다.</li>
  * </ol>
@@ -80,7 +82,7 @@ public class SkinAnalysisCompletionService {
         // 1) 모델 원문 → Mongo 먼저(동기 경로와 같은 순서). 부여된 id 를 리포트가 가리킨다.
         SkinAnalysisRaw raw = rawRepository.save(new SkinAnalysisRaw(
                 null, PROVIDER, event.modelVersion(), event.requestId(), event.occurredAt(),
-                org.bson.Document.parse(payload), request.getPoses()));
+                org.bson.Document.parse(payload), usedViews(event, request)));
 
         // 2) 등급 → 점수, 피부 타입 ← 설문. 설문 값 자체는 저장하지 않는다(조회 때 합친다).
         var survey = surveyFeatureResolver.resolve(request.getUserId());
@@ -94,6 +96,14 @@ public class SkinAnalysisCompletionService {
         var result = SkinAnalysisReportResult.from(report, skinScoreCombiner.combine(report.categories(), survey));
         request.succeed(report.id(), toJson(SkinAnalysisRequestResult.succeeded(event.requestId(), result)),
                 event.occurredAt());
+    }
+
+    /** 모델이 실제로 쓴 사진 방향(usedViews). 안 왔으면 요청에 들어간 방향으로 — 3장을 보냈어도 모델이 한 장을 버렸을 수 있다. */
+    private static List<String> usedViews(AnalysisCompletedV1 event, SkinAnalysisRequestJpaEntity request) {
+        if (event.usedViews() == null || event.usedViews().isEmpty()) {
+            return request.getPoses();
+        }
+        return event.usedViews().stream().map(Enum::name).toList();
     }
 
     /** 설문의 피부 타입 코드가 enum 에 있을 때만 쓴다 — "not_sure" 같은 값은 비운다. */

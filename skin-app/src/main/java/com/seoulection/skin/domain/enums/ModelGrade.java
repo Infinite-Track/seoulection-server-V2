@@ -54,6 +54,16 @@ public enum ModelGrade {
         }
     }
 
+    /**
+     * 기대 등급(연속값, 클래스 인덱스 스케일) → 0.0~1.0 건강도. 등급 문자열보다 촘촘하다 — 모델이 주는 {@code expected} 를
+     * 우선 쓴다. 범위 밖 값은 양 끝으로 접는다.
+     */
+    public double healthScoreOfExpected(double expected) {
+        double max = classes.size() - 1;
+        double clamped = Math.max(0.0, Math.min(max, expected));
+        return 1.0 - clamped / max;
+    }
+
     /** 등급 문자열 → 0.0~1.0 건강도(높을수록 좋음). 모르는 값이면 빈 값. */
     public java.util.OptionalDouble healthScoreOf(String grade) {
         OptionalInt index = indexOf(grade);

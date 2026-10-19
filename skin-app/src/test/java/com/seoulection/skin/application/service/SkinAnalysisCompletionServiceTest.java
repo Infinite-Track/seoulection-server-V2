@@ -34,7 +34,7 @@ import static org.mockito.Mockito.when;
 class SkinAnalysisCompletionServiceTest {
 
     private static final Instant COMPLETED_AT = Instant.parse("2026-10-16T01:30:04Z");
-    private static final String PAYLOAD = "{\"requestId\":\"req-1\",\"status\":\"SUCCEEDED\",\"metrics\":{\"cheeks\":{\"poreGrade\":\"3\"}}}";
+    private static final String PAYLOAD = "{\"requestId\":\"req-1\",\"status\":\"SUCCEEDED\",\"totalScore\":{\"poreGrade\":{\"grade\":\"3\",\"expected\":2.17}},\"regionScores\":{}}";
 
     private final SkinAnalysisRequestJpaRepository requests = mock(SkinAnalysisRequestJpaRepository.class);
     private final SkinAnalysisRawRepository raws = mock(SkinAnalysisRawRepository.class);
@@ -77,8 +77,8 @@ class SkinAnalysisCompletionServiceTest {
         assertThat(raw.provider()).isEqualTo("model");
         assertThat(raw.modelVersion()).isEqualTo("skin v2 2026-10-04");
         assertThat(raw.requestId()).isEqualTo("req-1");
-        assertThat(raw.poses()).containsExactly("front", "left", "right");
-        assertThat(raw.rawResponse().get("metrics")).as("이벤트 본문 통째").isNotNull();
+        assertThat(raw.poses()).as("모델이 실제로 쓴 방향(usedViews)").containsExactly("front", "left");
+        assertThat(raw.rawResponse().get("regionScores")).as("이벤트 본문 통째 — 부위별 결과는 원문에만 남는다").isNotNull();
 
         var reportCaptor = ArgumentCaptor.forClass(SkinReport.class);
         verify(reports).save(reportCaptor.capture());
@@ -157,19 +157,16 @@ class SkinAnalysisCompletionServiceTest {
         verify(raws, never()).save(any());
     }
 
-    /** 계약 레포 examples/skin/analysis-completed.v1.succeeded.json 과 같은 값. */
+    /** 계약 레포 examples/skin/analysis-completed.v1.succeeded.json 의 얼굴 전체 값. 부위별은 매퍼가 쓰지 않아 비운다. */
     private static AnalysisCompletedV1 succeeded(String requestId) {
         return new AnalysisCompletedV1(
                 "evt-1", AnalysisCompletedV1.EVENT_TYPE, AnalysisCompletedV1.SCHEMA_VERSION, COMPLETED_AT, requestId,
                 AnalysisCompletedV1.AnalysisCompletedV1Status.SUCCEEDED, null,
-                71.0,
-                new AnalysisCompletedV1.AnalysisCompletedV1RegionScores(78.0, 74.0, 65.0, 68.0),
-                new AnalysisCompletedV1.AnalysisCompletedV1Metrics(
-                        new AnalysisCompletedV1.AnalysisCompletedV1MetricsForehead("2", "1"),
-                        new AnalysisCompletedV1.AnalysisCompletedV1MetricsGlabella("1"),
-                        new AnalysisCompletedV1.AnalysisCompletedV1MetricsEyes("2", 23.6),
-                        new AnalysisCompletedV1.AnalysisCompletedV1MetricsCheeks(1325.0, "3", "1")),
-                34.8, "skin v2 2026-10-04");
+                "skin v2 2026-10-04",
+                List.of(AnalysisCompletedV1.AnalysisCompletedV1UsedViewsItem.front,
+                        AnalysisCompletedV1.AnalysisCompletedV1UsedViewsItem.left),
+                ModelReportMapperTest.total("3", 2.17, "2", 1.89, "1", 1.23),
+                null);
     }
 
     private static AnalysisCompletedV1 failed(String requestId) {
@@ -177,6 +174,6 @@ class SkinAnalysisCompletionServiceTest {
                 "evt-1", AnalysisCompletedV1.EVENT_TYPE, AnalysisCompletedV1.SCHEMA_VERSION, COMPLETED_AT, requestId,
                 AnalysisCompletedV1.AnalysisCompletedV1Status.FAILED,
                 AnalysisCompletedV1.AnalysisCompletedV1FailureReason.NO_FACE,
-                null, null, null, null, "skin v2 2026-10-04");
+                "skin v2 2026-10-04", null, null, null);
     }
 }
