@@ -47,3 +47,7 @@ include("notification-app:notification-admin")
 include("product-app:product-catalog")
 include("product-app:product-admin")
 include("skin-app")
+
+// 어드민(백오피스, Thymeleaf). 2026-10-20 seoulection-admin 저장소에서 옮겨 왔다.
+// 🔴 DB 를 갖지 않는다 — product·skin(·identity·notification) 주인의 DB 에 소비자로 붙는다. 인증이 없어 밖으로 열지 않는다.
+include("admin-app")

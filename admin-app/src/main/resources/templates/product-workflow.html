@@ -1,0 +1,270 @@
+<!DOCTYPE html>
+<html lang="ko" xmlns:th="http://www.thymeleaf.org">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>제품 검수 | MySeoulection Admin</title>
+    <link rel="stylesheet" th:href="@{/css/admin.css}">
+</head>
+<body>
+<div class="shell">
+    <aside th:replace="~{fragments/sidebar :: nav(active='products')}"></aside>
+    <div class="shell-main">
+        <header class="topbar">
+            <div>
+                <nav class="breadcrumb"><a th:href="@{/admin/products}">제품 관리</a><span aria-hidden="true">/</span><span>검수·보완</span></nav>
+                <h1 th:text="${workflowStep == 'ingredients'} ? '전성분 보완' : '식약처 기능성 확인'"></h1>
+            </div>
+            <div class="topbar-actions">
+                <span class="badge is-status" th:classappend="${' badge-' + product.status.tone()}" th:text="${product.status.displayName()}"></span>
+            </div>
+        </header>
+        <main class="content content-narrow">
+            <div class="alert alert-error" th:if="${errorMessage}" th:text="${errorMessage}"></div>
+            <div class="alert alert-error" th:if="${screeningError}" th:text="${screeningError}"></div>
+
+            <!--
+              한 화면에 한 단계만 연다. 성분 보완과 기능성 확인은 근거 자료가 다른 별개의 작업이고,
+              상태 머신도 INGREDIENTS_ADDED를 사이에 두고 두 큐로 나눠 놓았다. 두 폼을 한꺼번에
+              띄우면 그 중간 상태를 아무도 거치지 않아 기능성 확인 큐가 늘 비게 된다.
+            -->
+            <ol class="step-rail">
+                <li th:classappend="${workflowStep == 'ingredients'} ? ' is-current' : ' is-done'"><span>1</span>전성분 확인</li>
+                <li th:classappend="${workflowStep == 'functional'} ? ' is-current' : ''"><span>2</span>식약처 기능성</li>
+            </ol>
+
+            <section class="card is-flush">
+                <div class="panel-header">
+                    <div>
+                        <h2 th:text="${product.name}"></h2>
+                        <p class="card-subtitle" th:text="${product.brand + ' · ' + product.category}"></p>
+                    </div>
+                </div>
+
+                <!-- ── 1단계: 전성분만 ── -->
+                <form th:if="${workflowStep == 'ingredients'}"
+                      th:action="@{'/admin/products/' + ${product.id} + '/workflow/ingredients'}" method="post">
+                    <div class="form-section">
+                        <div class="form-grid">
+                            <div class="span-full">
+                                <span class="field-label">성분 확인 결과</span>
+                                <div class="toggle-group">
+                                    <label class="toggle-option"><input type="radio" name="ingredientResolution" value="FOUND" th:checked="${request.ingredientResolution == 'FOUND'}"><span>성분 확인됨</span></label>
+                                    <label class="toggle-option"><input type="radio" name="ingredientResolution" value="NOT_FOUND" th:checked="${request.ingredientResolution == 'NOT_FOUND'}"><span>성분을 찾지 못함</span></label>
+                                </div>
+                                <p class="form-help">성분 정보를 어디서도 찾지 못한 경우에만 '찾지 못함'을 고르세요 — <code>NOT_FOUND</code>로 저장됩니다.</p>
+                            </div>
+                            <div class="span-full">
+                                <label for="ingredientsText">전성분(INCI)</label>
+                                <textarea id="ingredientsText" name="ingredientsText" rows="8" th:text="${request.ingredientsText}" placeholder="성분을 쉼표 또는 줄바꿈으로 입력하세요."></textarea>
+                                <p class="form-help">성분을 입력하거나, 못 찾았으면 위에서 '찾지 못함'을 고르세요. 빈 채로는 저장되지 않습니다. 저장하면 기능성 확인 단계로 넘어갑니다.</p>
+                            </div>
+                        </div>
+                    </div>
+                    <div class="form-footer">
+                        <a class="button-secondary" th:href="@{/admin/products(stage='ingredient-review')}">취소</a>
+                        <button type="submit" class="btn-primary">전성분 저장</button>
+                    </div>
+                </form>
+
+                <!-- 저장된 성분에 함량과 특성을 채운다. 행마다 따로 저장하는 이유: 성분 30개를
+                     한 폼으로 묶으면 하나만 고쳐도 전부 다시 보내야 하고, 틀렸을 때 어디가
+                     틀렸는지 찾기 어렵다. -->
+                <div th:if="${workflowStep == 'ingredients'}"
+                     th:replace="~{fragments/ingredient-rows :: rows(${product}, ${productIngredients}, ${propertyDefinitions})}"></div>
+
+                <!--
+                  성분 보완 완료. 전성분 저장과 나눠 둔 이유: 전성분을 적은 것과 사전 연결·함량·
+                  특성까지 본 것은 다른 일이고, 저장만으로 상태가 넘어가면 이 화면을 아무도 거치지
+                  않는다. 함량을 하나도 안 채웠어도 누를 수 있다 — 채울 값이 없는 제품이 실제로 있고,
+                  그때 완료를 막으면 제품이 성분 보완 큐에 영원히 남는다.
+                -->
+                <form th:if="${workflowStep == 'ingredients' && product.ingredients != null && !product.ingredients.isEmpty()}"
+                      th:action="@{'/admin/products/' + ${product.id} + '/workflow/ingredients/complete'}"
+                      method="post" class="form-footer">
+                    <button type="submit" class="btn-primary">성분 보완 완료 — 기능성 확인으로</button>
+                </form>
+
+                <!-- ── 2단계: 기능성만. 성분은 읽기 전용으로 근거만 보여 준다. ── -->
+                <div th:if="${workflowStep == 'functional'}">
+                    <div class="form-section readonly-section">
+                        <div class="form-section-title">
+                            전성분<span class="optional-mark">확인됨</span>
+                            <a class="text-link" th:href="@{'/admin/products/' + ${product.id} + '/workflow'(step='ingredients')}">성분 수정</a>
+                        </div>
+                        <div class="chip-list" th:if="${product.ingredients != null && !product.ingredients.isEmpty()}">
+                            <span class="data-chip is-neutral" th:each="ingredient : ${product.ingredients}" th:text="${ingredient}"></span>
+                        </div>
+                        <p class="pending" th:unless="${product.ingredients != null && !product.ingredients.isEmpty()}">등록된 성분이 없습니다.</p>
+                    </div>
+                    <!-- ── 자동 조회. 한글 이름이 트리거다 — 안전나라 등록명이 전부 한글이라
+                         영문명으로는 조회가 시작조차 안 된다. ── -->
+                    <form class="form-section" data-busy="의약품안전나라 조회 중…"
+                          th:action="@{'/admin/products/' + ${product.id} + '/workflow/functional-screening'}" method="post">
+                        <div class="form-section-title">한글 이름으로 자동 조회</div>
+                        <div class="form-grid">
+                            <div class="span-full">
+                                <label for="autoNameKo">제품 한글 이름</label>
+                                <input id="autoNameKo" name="nameKo" type="text" th:value="${product.nameKo}"
+                                       placeholder="예: 구달 청귤 비타C 잡티 세럼">
+                                <p class="form-help">
+                                    저장과 동시에 의약품안전나라(기능성화장품 심사·보고)를 조회해 기능성 여부를 기록합니다.
+                                    확정되면 바로 다음 단계로 넘어가고, <b>결과를 찾지 못했을 때만</b> 아래에서 직접 입력합니다.
+                                </p>
+                            </div>
+                        </div>
+                        <button type="submit" class="btn-primary">저장하고 자동 조회</button>
+                    </form>
+
+                    <!-- ── 자동 조회 결과. 확정하지 못한 이유와 후보를 함께 보여 준다 —
+                         "왜 자동으로 안 됐나"를 모르면 사람이 같은 검색을 처음부터 다시 한다. ── -->
+                    <div class="form-section" th:if="${screening != null}">
+                        <div class="form-section-title">
+                            자동 조회 결과
+                            <span class="status-badge" th:classappend="'is-' + ${screening.outcome.tone()}"
+                                  th:text="${screening.outcome.displayName()}"></span>
+                        </div>
+                        <p class="form-help" th:text="${screening.reason}"></p>
+                        <p class="form-help" th:if="${screening.brandRegistryCount > 0}"
+                           th:text="'이 브랜드의 안전나라 기능성 등록: ' + ${screening.brandRegistryCount} + '건'"></p>
+
+                        <p class="form-help" th:if="${screening.hasCandidates() and screening.outcome.name() == 'NOT_MATCHED'}">
+                            <b>정확히 맞는 등록 건은 없습니다.</b> 아래는 같은 브랜드의 등록 건이라
+                            참고로 보여 드립니다 — 유사도가 낮으니 이름을 직접 견줘 보세요.
+                        </p>
+                        <table class="data-table" th:if="${screening.hasCandidates()}">
+                            <thead>
+                            <tr>
+                                <th>등록명</th><th>업체</th><th>등록일</th><th>효능효과</th><th>도출 유형</th><th>점수</th><th></th>
+                            </tr>
+                            </thead>
+                            <tbody>
+                            <tr th:each="candidate, iter : ${screening.candidates}"
+                                th:classappend="${iter.index == screening.selectedIndex} ? ' is-selected' : ''">
+                                <td>
+                                    <!-- 판정이 고른 행. 클래스만 붙여 놓으면 스타일이 없을 때
+                                         화면에 아무것도 안 나타난다 — 글자로도 남긴다. -->
+                                    <span class="data-chip is-picked" th:if="${iter.index == screening.selectedIndex}">
+                                        AI 지목
+                                    </span>
+                                    <span th:text="${candidate.item.itemName}"></span>
+                                    <span class="data-chip" th:text="${candidate.item.source.displayName()}"></span>
+                                </td>
+                                <td th:text="${candidate.item.entpName}"></td>
+                                <td th:text="${candidate.item.reportDate}"></td>
+                                <td>
+                                    <span th:if="${candidate.item.eeName != null}" th:text="${candidate.item.eeName}"></span>
+                                    <span th:if="${candidate.item.eeName == null and candidate.item.hasUvMeasurement()}"
+                                          th:text="'SPF ' + ${candidate.item.spf} + ' / PA ' + ${candidate.item.pa}"></span>
+                                </td>
+                                <td>
+                                    <span class="data-chip" th:each="claim : ${candidate.claims.categories}"
+                                          th:text="${claim.displayName()}"></span>
+                                </td>
+                                <td th:text="${#numbers.formatDecimal(candidate.score, 1, 2)}"></td>
+                                <td>
+                                    <button type="button" class="button-secondary js-apply-candidate"
+                                            th:if="${!candidate.claims.categories.isEmpty()}"
+                                            th:attr="data-claims=${#strings.listJoin(candidate.claims.categories, ',')}">
+                                        이 후보로 채우기
+                                    </button>
+                                    <span class="pending" th:if="${candidate.claims.categories.isEmpty()}"
+                                          th:text="${candidate.claims.reason()}"></span>
+                                </td>
+                            </tr>
+                            </tbody>
+                        </table>
+                        <p class="form-help" th:each="candidate : ${screening.candidates}"
+                           th:if="${!candidate.blockReason().isBlank()}"
+                           th:text="'⚠ ' + ${candidate.item.itemName} + ' — ' + ${candidate.blockReason()}"></p>
+                    </div>
+
+                    <form th:action="@{'/admin/products/' + ${product.id} + '/workflow/functions'}" method="post">
+                        <div class="form-section">
+                            <div class="form-section-title">직접 입력<span class="optional-mark">자동 조회가 확정하지 못했을 때</span></div>
+                            <div class="form-grid">
+                                <div class="span-full">
+                                    <span class="field-label">제품 한글 이름</span>
+                                    <input id="nameKo" name="nameKo" type="text" th:value="${product.nameKo}"
+                                           placeholder="예: 구달 청귤 비타C 잡티 세럼">
+                                    <p class="form-help">사용자 화면에서 영문명 대신 보여 줍니다. 비워 두면 기존 값을 유지합니다.</p>
+                                </div>
+                                <div class="span-full">
+                                    <span class="field-label">의약품안전나라 조회 결과</span>
+                                    <div class="toggle-group">
+                                        <label class="toggle-option"><input type="radio" name="functionResult" value="NONE" required th:checked="${request.functionResult == 'NONE'}"><span>기능성 아님</span></label>
+                                        <label class="toggle-option"><input type="radio" name="functionResult" value="CONFIRMED" required th:checked="${request.functionResult == 'CONFIRMED'}"><span>기능성 확인</span></label>
+                                    </div>
+                                    <p class="form-help">둘 중 하나를 반드시 고르세요. 기본값을 두지 않는 이유는, 확인 없이 저장했을 때 '기능성 아님'이 사실로 기록되면 안 되기 때문입니다. 저장하면 어느 쪽이든 상태가 다음 단계로 넘어갑니다.</p>
+                                </div>
+                                <div class="span-full">
+                                    <span class="field-label">확인된 기능성 유형</span>
+                                    <div class="toggle-group">
+                                        <label class="toggle-option"><input type="checkbox" name="function" value="WHITENING" th:checked="${#lists.contains(request.function, 'WHITENING')}"><span>미백</span></label>
+                                        <label class="toggle-option"><input type="checkbox" name="function" value="WRINKLE_IMPROVEMENT" th:checked="${#lists.contains(request.function, 'WRINKLE_IMPROVEMENT')}"><span>주름 개선</span></label>
+                                        <label class="toggle-option"><input type="checkbox" name="function" value="UV_PROTECTION" th:checked="${#lists.contains(request.function, 'UV_PROTECTION')}"><span>자외선 차단</span></label>
+                                        <label class="toggle-option"><input type="checkbox" name="function" value="ACNE_RELIEF" th:checked="${#lists.contains(request.function, 'ACNE_RELIEF')}"><span>여드름성 피부 완화</span></label>
+                                        <label class="toggle-option"><input type="checkbox" name="function" value="SKIN_BARRIER_RECOVERY" th:checked="${#lists.contains(request.function, 'SKIN_BARRIER_RECOVERY')}"><span>피부장벽 기능 회복</span></label>
+                                        <label class="toggle-option"><input type="checkbox" name="function" value="STRETCH_MARKS" th:checked="${#lists.contains(request.function, 'STRETCH_MARKS')}"><span>튼살 완화</span></label>
+                                    </div>
+                                    <p class="form-help">기능성 확인을 선택한 경우에만 유형을 선택하세요. 저장하면 상태가 <code>READY_FOR_INCIAPI</code>로 바뀌어 파이프라인으로 넘어갑니다.</p>
+                                </div>
+                            </div>
+                        </div>
+                        <div class="form-footer">
+                            <a class="button-secondary" th:href="@{/admin/products(stage='functional-review')}">취소</a>
+                            <button type="submit" class="btn-primary">기능성 정보 저장</button>
+                        </div>
+                    </form>
+                </div>
+            </section>
+        </main>
+    </div>
+</div>
+<script>
+    (() => {
+        // 1단계: 성분을 못 찾았다면 성분란은 잠근다.
+        const ingredients = document.querySelector('#ingredientsText');
+        if (ingredients) {
+            const syncResolution = () => {
+                const notFound = document.querySelector('input[name="ingredientResolution"]:checked')?.value === 'NOT_FOUND';
+                ingredients.disabled = notFound;
+                if (notFound) ingredients.value = '';
+            };
+            document.querySelectorAll('input[name="ingredientResolution"]')
+                .forEach(input => input.addEventListener('change', syncResolution));
+            syncResolution();
+        }
+
+        // 2단계: 기능성 유형은 '기능성 확인'을 골랐을 때만 의미가 있다.
+        const statusInputs = document.querySelectorAll('input[name="functionResult"]');
+        if (statusInputs.length) {
+            const categoryInputs = document.querySelectorAll('input[name="function"]');
+            const syncFunctional = () => {
+                const confirmed = document.querySelector('input[name="functionResult"]:checked')?.value === 'CONFIRMED';
+                categoryInputs.forEach(input => {
+                    input.disabled = !confirmed;
+                    if (!confirmed) input.checked = false;
+                });
+            };
+            statusInputs.forEach(input => input.addEventListener('change', syncFunctional));
+            syncFunctional();
+
+            // 자동 조회 후보를 아래 폼에 채운다. 라디오까지 대신 눌러 주는 이유는, 후보를
+            // 고른 행위 자체가 "기능성 확인"이라는 판단이기 때문이다. 반대로 후보가 없을 때
+            // 'NONE'을 미리 찍어 두지는 않는다 — 확인 없이 저장만 눌러도 '기능성 아님'이
+            // 사실로 기록되면 안 된다.
+            document.querySelectorAll('.js-apply-candidate').forEach(button => {
+                button.addEventListener('click', () => {
+                    const claims = (button.dataset.claims || '').split(',').filter(Boolean);
+                    document.querySelector('input[name="functionResult"][value="CONFIRMED"]').checked = true;
+                    syncFunctional();
+                    categoryInputs.forEach(input => { input.checked = claims.includes(input.value); });
+                });
+            });
+        }
+    })();
+</script>
+<script th:src="@{/js/admin.js}"></script>
+</body>
+</html>

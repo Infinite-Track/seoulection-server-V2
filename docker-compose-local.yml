@@ -254,38 +254,45 @@ services:
         condition: service_healthy
 
   admin-server:
-    image: seoulection-admin:local
+    # 2026-10-20 seoulection-admin 저장소에서 이 저장소(admin-app/)로 옮겨 왔다. 빌드 컨텍스트는 루트(Dockerfile 주석).
     build:
-      context: ../seoulection-admin
-      dockerfile: Dockerfile
+      context: .
+      dockerfile: admin-app/Dockerfile
     container_name: seoulection-v2-local-admin-server
     environment:
       MONGODB_URI: mongodb://mongo:27017/seoulection
       # 어드민은 기존 데이터를 고치는 백오피스다 → **데이터 주인의 DB 에 소비자로** 붙는다(ddl-auto=none — #16c).
-      # 상품·성분 카탈로그의 주인은 product-app(product-db, Flyway)다. 스키마는 그쪽이 만들고 어드민은 행만 고친다.
-      # 🔴 어드민 전용 DB 를 따로 주지 말 것 — 사본을 고치게 되어 product-app 는 그 수정을 영영 못 본다(2026-09-14).
-      # (youtubers·videos·products 문서는 Mongo 다.)
-      # 🔴 **설문 관리 화면이 깨져 있다(2026-09-14, api-server 제거).** 어드민은 ddl-auto=none 이라
-      #    survey_question/survey_option 을 만들지 않는데, 그걸 옛 공용 DB 에 만들던 api-server 가 빠졌다.
-      #    설문의 주인은 이제 skin-app(skin-db, V1~V10)다 → 어드민이 skin-db 를 읽어야 하지만,
-      #    어드민 매핑이 skin 의 현재 스키마와 맞는지 형제 저장소(seoulection-admin)에서 먼저 확인할 것(#16c).
-      SPRING_DATASOURCE_URL: jdbc:postgresql://postgres:5432/product-db
+      # 🔴 어드민 전용 DB 를 따로 주지 말 것 — 사본을 고치게 되어 주인 서비스는 그 수정을 영영 못 본다(2026-09-14).
+      # 주인마다 DB 가 따로라 주소도 따로다(admin-app AdminDataSourceConfig):
+      #   product-db  성분·트렌딩·판매 링크(주인 product-catalog)
+      #   skin-db     설문·피부 점수 정책(주인 skin-app) — 2026-09-14 부터 깨져 있던 설문 화면이 이걸로 살아난다
+      #   (youtubers·videos·products 문서는 Mongo 다.)
+      PRODUCT_DATASOURCE_URL: jdbc:postgresql://postgres:5432/product-db
+      PRODUCT_DATASOURCE_USERNAME: postgres
+      PRODUCT_DATASOURCE_PASSWORD: ""
+      SKIN_DATASOURCE_URL: jdbc:postgresql://postgres:5432/skin-db
+      SKIN_DATASOURCE_USERNAME: postgres
+      SKIN_DATASOURCE_PASSWORD: ""
+      # identity·notification 은 연동 예정 — 쓰는 코드가 생기면 주석을 푼다(읽기 전용으로 붙는다).
+      # IDENTITY_DATASOURCE_URL: jdbc:postgresql://postgres:5432/identity-db
+      # NOTIFICATION_DATASOURCE_URL: jdbc:postgresql://postgres:5432/notification-db
       # 성분·판매 링크 등 내부 어드민 API(/internal/admin/v1/**)는 product-admin 이 연다(2026-09-18 분리).
       # 🔴 기본값(http://product-app:8080)으로 두면 전부 401 이 난다 — catalog 는 그 경로를 열지 않는다.
       ADMIN_PRODUCT_SERVICE_BASE_URL: http://product-admin:8080
-      SPRING_DATASOURCE_USERNAME: postgres
-      SPRING_DATASOURCE_PASSWORD: ""
-      SERVER_PORT: 8081
       MFDS_SERVICE_KEY: ${MFDS_SERVICE_KEY}
       FUNCTIONAL_SCREENING_LLM: "${FUNCTIONAL_SCREENING_LLM:-false}"
       GEMINI_API_KEY: ${GEMINI_API_KEY}
     ports:
-      - "8181:8081"
+      - "8181:8080"
     depends_on:
       mongo:
         condition: service_healthy
       postgres:
         condition: service_healthy
+      # 설문 테이블은 skin-app 의 Flyway 가 만든다. ⚠️ service_healthy 로 걸지 말 것 — skin-app 에 healthcheck 가 없어
+      # up 이 실패한다. 어드민은 기동 때 skin-db 를 검사하지 않으므로(ddl-auto=none) 먼저 떠도 화면을 열 때만 늦는다.
+      skin-app:
+        condition: service_started
       # product-db 의 테이블을 product-app 의 Flyway 가 만든 뒤에 떠야 한다(위 healthcheck 주석 참조).
       product-app:
         condition: service_healthy

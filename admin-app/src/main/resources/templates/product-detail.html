@@ -1,0 +1,222 @@
+<!DOCTYPE html>
+<html lang="ko" xmlns:th="http://www.thymeleaf.org">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>제품 상세 | MySeoulection Admin</title>
+    <link rel="stylesheet" th:href="@{/css/admin.css}">
+</head>
+<body>
+<div class="shell">
+    <aside th:replace="~{fragments/sidebar :: nav(active='products')}"></aside>
+    <div class="shell-main">
+        <header class="topbar">
+            <div>
+                <nav class="breadcrumb"><a th:href="@{/admin/products}">제품 관리</a><span aria-hidden="true">/</span><span>상세</span></nav>
+                <h1 th:text="${product.name}"></h1>
+            </div>
+            <div class="topbar-actions">
+                <span class="badge is-status" th:classappend="${' badge-' + product.status.tone()}" th:text="${product.status.displayName()}"></span>
+                <a class="btn-primary" th:if="${product.status.workflowStep() != null}" th:href="@{'/admin/products/' + ${product.id} + '/workflow'}"
+                   th:text="${product.status.workflowStep() == 'ingredients'} ? '성분 보완' : '기능성 확인'"></a>
+            </div>
+        </header>
+        <main class="content">
+            <div class="alert alert-error" th:if="${errorMessage}" th:text="${errorMessage}"></div>
+
+            <section class="card is-flush">
+                <div class="panel-header">
+                    <div>
+                        <h2>기본 정보</h2>
+                        <p class="card-subtitle">등록 시 어드민이 입력하는 값입니다.</p>
+                    </div>
+                </div>
+                <dl class="detail-grid">
+                    <div><dt>제품명</dt><dd th:text="${product.name}"></dd></div>
+                    <div><dt>브랜드</dt><dd th:text="${product.brand}"></dd></div>
+                    <div><dt>카테고리</dt><dd><span class="data-chip is-neutral" th:text="${product.category}"></span></dd></div>
+                    <div><dt>제품 ID</dt><dd><code th:text="${product.id}"></code></dd></div>
+                    <div><dt>상태</dt><dd><span class="badge is-status" th:classappend="${' badge-' + product.status.tone()}" th:text="${product.status.displayName()}"></span></dd></div>
+                    <div>
+                        <dt>식약처 기능성 <code>function</code></dt>
+                        <dd>
+                            <div class="chip-list">
+                                <span class="badge badge-warning" th:unless="${product.status.functionalReviewDone()}">미검수</span>
+                                <span class="badge badge-neutral" th:if="${product.status.functionalReviewDone() && !product.hasFunction()}">확인함 · 기능성 아님</span>
+                                <span class="data-chip is-functional" th:each="fn : ${product.function}" th:text="${fn.displayName()}"></span>
+                            </div>
+                        </dd>
+                    </div>
+                    <div><dt>ASIN <code>asin</code></dt>
+                        <dd th:if="${product.asin != null}"><code th:text="${product.asin}"></code></dd>
+                        <dd class="pending" th:if="${product.asin == null}">없음</dd></div>
+                    <div><dt>가격 <code>price</code></dt>
+                        <dd class="is-numeric" th:if="${product.price != null}" th:text="${product.price}"></dd>
+                        <dd class="pending" th:if="${product.price == null}">수집 전</dd></div>
+                    <div><dt>제품 링크 <code>product_url</code></dt>
+                        <dd class="dd-wrap" th:if="${product.productUrl != null}"><a th:href="${product.productUrl}" th:text="${product.productUrl}" target="_blank" rel="noopener"></a></dd>
+                        <dd class="pending" th:if="${product.productUrl == null}">수집 전</dd></div>
+                    <div><dt>썸네일 <code>thumbnail_url</code></dt>
+                        <dd th:if="${product.thumbnailUrl != null}"><img class="thumb" th:src="${product.thumbnailUrl}" alt="" loading="lazy"></dd>
+                        <dd class="pending" th:if="${product.thumbnailUrl == null}">수집 전</dd></div>
+                    <div class="span-full"><dt>설명 <code>description</code></dt>
+                        <dd th:if="${product.description != null}" th:text="${product.description}"></dd>
+                        <dd class="pending" th:if="${product.description == null}">수집 전</dd></div>
+                </dl>
+            </section>
+
+            <section class="card is-flush">
+                <div class="panel-header">
+                    <div>
+                        <h2>구매 링크<span class="count-inline"
+                                       th:if="${purchaseLinks != null && !purchaseLinks.isEmpty()}"
+                                       th:text="${purchaseLinks.size()}">0</span></h2>
+                        <p class="card-subtitle">사용자 화면의 "구매하기"가 여기로 나갑니다. 도메인·지역별로 하나씩 둡니다.</p>
+                    </div>
+                </div>
+
+                <!-- 선택지·성분 표와 같은 모양으로 둔다. 전에는 스타일 없는 div 를 쌓아
+                     링크·도메인·삭제가 줄줄이 흘렀다. -->
+                <div class="table-scroll" th:if="${purchaseLinks != null && !purchaseLinks.isEmpty()}">
+                    <table class="admin-table">
+                        <thead>
+                        <tr><th>도메인</th><th>지역</th><th>링크</th><th>상태</th><th>관리</th></tr>
+                        </thead>
+                        <tbody>
+                        <tr th:each="link : ${purchaseLinks}" th:classappend="${link.active} ? '' : 'is-inactive'">
+                            <td>
+                                <span class="data-chip is-neutral" th:if="${link.domain != null}" th:text="${link.domain}">oliveyoung</span>
+                                <span class="pending" th:if="${link.domain == null}">미지정</span>
+                            </td>
+                            <td><code th:text="${link.region}">US</code></td>
+                            <!-- 링크는 길다. 표를 밀지 않게 잘라 보여 주고 전문은 title 로 남긴다. -->
+                            <td class="link-cell">
+                                <a th:href="${link.url}" th:text="${link.url}" th:title="${link.url}"
+                                   target="_blank" rel="noopener noreferrer">https://…</a>
+                            </td>
+                            <td>
+                                <span class="badge badge-success" th:if="${link.active}">노출</span>
+                                <span class="badge badge-neutral" th:unless="${link.active}">숨김</span>
+                            </td>
+                            <td class="admin-actions">
+                                <!-- 지우기 전에 숨기기를 먼저 권한다. 품절·일시 장애면 되살리는 편이 낫다. -->
+                                <form th:action="@{'/admin/products/' + ${product.id} + '/purchase-links/' + ${link.id} + '/active'}" method="post">
+                                    <input type="hidden" name="active" th:value="${!link.active}">
+                                    <button class="subtle" type="submit"
+                                            th:text="${link.active} ? '숨기기' : '노출하기'">숨기기</button>
+                                </form>
+                                <form th:action="@{'/admin/products/' + ${product.id} + '/purchase-links/' + ${link.id} + '/delete'}"
+                                      method="post" onsubmit="return confirm('이 구매 링크를 삭제할까요? 일시적인 문제라면 숨기기를 쓰세요.');">
+                                    <button class="danger" type="submit">삭제</button>
+                                </form>
+                            </td>
+                        </tr>
+                        </tbody>
+                    </table>
+                </div>
+
+                <div class="empty" th:if="${purchaseLinks == null || purchaseLinks.isEmpty()}">
+                    <span>등록된 구매 링크가 없습니다. 링크가 없으면 사용자 화면에 "구매하기"가 뜨지 않습니다.</span>
+                </div>
+
+                <!-- 카탈로그에 없는 제품에는 FK 때문에 링크를 달 수 없다. 폼을 감추고 이유를 적는다 —
+                     눌러 보고 실패를 알게 하면 그게 곧 흰 화면이었다. -->
+                <div class="empty" th:unless="${catalogRegistered}">
+                    <span>아직 사용자 카탈로그에 등록되지 않은 제품입니다. 분석이 끝나 카탈로그에 올라간 뒤에 구매 링크를 추가할 수 있습니다.</span>
+                </div>
+
+                <div class="form-section" th:if="${catalogRegistered}">
+                    <div class="form-section-title">링크 추가</div>
+                    <form th:action="@{'/admin/products/' + ${product.id} + '/purchase-links'}" method="post">
+                        <div class="form-grid cols-4">
+                            <div class="span-full url-field">
+                                <label for="purchaseUrl">구매 링크</label>
+                                <input id="purchaseUrl" name="url" type="url" required
+                                       placeholder="https://oliveyoung.co.kr/product/..." autocomplete="off">
+                            </div>
+                            <div>
+                                <label for="purchaseDomain">판매처<span class="optional-mark">선택</span></label>
+                                <input id="purchaseDomain" name="domain" placeholder="oliveyoung" autocomplete="off">
+                                <p class="form-help">비워 두면 링크에서 유추합니다.</p>
+                            </div>
+                            <div>
+                                <label for="purchaseRegion">지역</label>
+                                <input id="purchaseRegion" name="region" value="US" maxlength="8" placeholder="US">
+                                <p class="form-help">국가 코드. 같은 판매처라도 지역마다 링크가 다릅니다.</p>
+                            </div>
+                        </div>
+                        <div class="form-actions">
+                            <button class="btn-primary" type="submit">링크 추가</button>
+                        </div>
+                    </form>
+                </div>
+            </section>
+
+            <section class="card is-flush">
+                <div class="panel-header">
+                    <div>
+                        <h2>전성분<span class="count-inline" th:text="${product.ingredientCount()}"></span></h2>
+                        <p class="card-subtitle">출처 <code>ingredient_source</code>:
+                            <span th:if="${product.ingredientSource != null}" th:text="${product.ingredientSource}"></span>
+                            <span class="pending" th:if="${product.ingredientSource == null}">미지정</span>
+                        </p>
+                    </div>
+                    <a class="btn-ghost" th:href="@{'/admin/products/' + ${product.id} + '/workflow'(step='ingredients')}">성분 수정</a>
+                </div>
+                <div class="form-section" th:if="${product.ingredients != null && !product.ingredients.isEmpty()}">
+                    <div class="chip-list">
+                        <span class="data-chip is-neutral" th:each="ingredient : ${product.ingredients}" th:text="${ingredient}"></span>
+                    </div>
+                </div>
+                <div class="empty" th:unless="${product.ingredients != null && !product.ingredients.isEmpty()}">
+                    <span>아직 등록된 성분이 없습니다.</span>
+                </div>
+            </section>
+
+            <!-- 성분별 보완 — 워크플로 2단계와 같은 조각을 쓴다(입력 규칙이 갈리면 안 된다). -->
+            <div th:replace="~{fragments/ingredient-rows :: rows(${product}, ${productIngredients}, ${propertyDefinitions})}"></div>
+
+            <section class="card is-flush">
+                <div class="panel-header">
+                    <div>
+                        <h2>파이프라인 데이터</h2>
+                        <p class="card-subtitle">어드민이 입력하지 않는, 분석 파이프라인이 채우는 값입니다.</p>
+                    </div>
+                </div>
+                <dl class="detail-grid">
+                    <div><dt>언급 수 <code>mention_count</code></dt><dd class="is-numeric" th:text="${product.mentionCount}"></dd></div>
+                    <div><dt>광고 비율 <code>ad_ratio</code></dt><dd class="is-numeric" th:text="${product.adRatio}"></dd></div>
+                    <div><dt>광고 가능성 합 <code>ad_likelihood_sum</code></dt>
+                        <dd class="is-numeric" th:if="${product.adLikelihoodSum != null}" th:text="${product.adLikelihoodSum}"></dd>
+                        <dd class="pending" th:if="${product.adLikelihoodSum == null}">분석 전</dd></div>
+                    <div>
+                        <dt>분석 시각 <code>analyzed_at</code></dt>
+                        <dd th:if="${product.analyzedAt != null}" th:text="${#temporals.format(product.analyzedAt, 'yyyy-MM-dd HH:mm')}"></dd>
+                        <dd class="pending" th:if="${product.analyzedAt == null}">분석 전</dd>
+                    </div>
+                </dl>
+                <div class="form-section">
+                    <div class="form-section-title">INCI API 원본 <code>inciapi_raw_data</code></div>
+                    <pre class="code-block" th:if="${inciapiRawJson != null}" th:text="${inciapiRawJson}"></pre>
+                    <p class="pending" th:if="${inciapiRawJson == null}">아직 수집된 원본 데이터가 없습니다.</p>
+                </div>
+            </section>
+
+            <!-- 삭제는 되돌릴 수 없으므로 목록 표가 아니라 상세 화면 맨 아래에만 둔다. -->
+            <section class="card is-flush danger-zone">
+                <div class="panel-header">
+                    <div>
+                        <h2>제품 삭제</h2>
+                        <p class="card-subtitle">문서가 <code>products</code> 컬렉션에서 완전히 지워집니다. 되돌릴 수 없습니다.</p>
+                    </div>
+                    <form th:action="@{'/admin/products/' + ${product.id} + '/delete'}" method="post"
+                          th:attr="onsubmit=|return confirm('${product.name}'+' 제품을 삭제합니다. 되돌릴 수 없습니다. 계속할까요?')|">
+                        <button type="submit" class="danger">제품 삭제</button>
+                    </form>
+                </div>
+            </section>
+        </main>
+    </div>
+</div>
+</body>
+</html>

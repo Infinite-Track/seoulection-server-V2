@@ -20,6 +20,7 @@ on:
       - 'notification-app/**'
       - 'product-app/**'
       - 'skin-app/**'
+      - 'admin-app/**'
       - 'recommendation-app/**'
       - 'settings.gradle.kts'
       - 'build.gradle.kts'
@@ -101,6 +102,7 @@ jobs:
             [gateway]=gateway [identity]=identity-app [skin]=skin-app
             [product-catalog]=product-app [product-admin]=product-admin
             [notification]=notification-app [recommendation]=recommendation-app
+            [admin-server]=admin-server
           )
           SERVICES=$(jq -r '.[].service' <<<"$JAVA_SERVICES")
           [ "$RECOMMENDATION" = "true" ] && SERVICES="$SERVICES recommendation"
