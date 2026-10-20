@@ -32,7 +32,9 @@ public class TestcontainersConfiguration {
     @Bean
     @ServiceConnection
     MongoDBContainer mongoContainer() {
-        return new MongoDBContainer("mongo:8");
+        // 🔴 mongo:8 은 리눅스 커널 6.19~7.0.13 에서 TCMalloc 문제로 스스로 기동을 멈춘다(MongoDB SERVER-121912).
+        //    GitHub 러너 커널이 7.0 으로 오른 뒤(ubuntu24/20261018) CI 에서 컨테이너가 바로 꺼졌다. 테스트는 7.0 으로 고정한다.
+        return new MongoDBContainer("mongo:7.0");
     }
 
     @Bean

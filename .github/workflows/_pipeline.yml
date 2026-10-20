@@ -204,7 +204,8 @@ jobs:
           echo "CODEARTIFACT_MAVEN_URL=$(aws codeartifact get-repository-endpoint --domain "$CODEARTIFACT_DOMAIN" --domain-owner "$CODEARTIFACT_DOMAIN_OWNER" --repository "$CODEARTIFACT_REPOSITORY" --format maven --query repositoryEndpoint --output text)" >> "$GITHUB_ENV"
 
       # JWT_SECRET은 build.gradle.kts의 tasks.withType<Test>가 주입한다 → 저장소 시크릿 등록 불필요.
-      # Testcontainers(postgres:17·mongo:8·redis:8)는 ubuntu-latest에 내장된 Docker를 쓴다.
+      # Testcontainers(postgres:17·mongo:7.0·redis:8)는 ubuntu-latest에 내장된 Docker를 쓴다.
+      # ⚠️ mongo:8 은 러너 커널 7.0 에서 기동을 멈춘다(SERVER-121912, 커널 7.0.14+ 에서 풀림) — 테스트는 7.0 으로 고정했다.
       - name: 테스트
         run: ./gradlew test --no-daemon
 

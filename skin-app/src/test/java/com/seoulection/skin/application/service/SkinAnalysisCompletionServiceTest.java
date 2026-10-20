@@ -18,6 +18,7 @@ import tools.jackson.databind.ObjectMapper;
 
 import java.time.Instant;
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
 
 import static org.assertj.core.api.Assertions.assertThat;
@@ -34,7 +35,7 @@ import static org.mockito.Mockito.when;
 class SkinAnalysisCompletionServiceTest {
 
     private static final Instant COMPLETED_AT = Instant.parse("2026-10-16T01:30:04Z");
-    private static final String PAYLOAD = "{\"requestId\":\"req-1\",\"status\":\"SUCCEEDED\",\"totalScore\":{\"poreGrade\":{\"grade\":\"3\",\"expected\":2.17}},\"regionScores\":{}}";
+    private static final String PAYLOAD = "{\"requestId\":\"req-1\",\"status\":\"SUCCEEDED\",\"totalScore\":71,\"regionScores\":{\"forehead\":78},\"metrics\":{\"forehead\":{\"wrinkleGrade\":\"2\"}}}";
 
     private final SkinAnalysisRequestJpaRepository requests = mock(SkinAnalysisRequestJpaRepository.class);
     private final SkinAnalysisRawRepository raws = mock(SkinAnalysisRawRepository.class);
@@ -104,6 +105,25 @@ class SkinAnalysisCompletionServiceTest {
     }
 
     @Test
+    @DisplayName("★ 워커가 보내는 모양(봉투·occurredAt·usedViews 없음)도 리포트를 만들고, 분석 시각은 받은 시각·방향은 요청 그대로")
+    void workerShapedEventWithoutEnvelopeCreatesReport() {
+        var request = new SkinAnalysisRequestJpaEntity("req-1", 42L, null, List.of("front", "left", "right"));
+        when(requests.findById("req-1")).thenReturn(Optional.of(request));
+        when(surveys.resolve(42L)).thenReturn(new SurveyDerivedInput(List.of(), List.of(), null));
+        Instant before = Instant.now();
+
+        service.complete(succeededFromWorker("req-1"), PAYLOAD);
+
+        var rawCaptor = ArgumentCaptor.forClass(SkinAnalysisRaw.class);
+        verify(raws).save(rawCaptor.capture());
+        assertThat(rawCaptor.getValue().poses()).containsExactly("front", "left", "right");
+        var reportCaptor = ArgumentCaptor.forClass(SkinReport.class);
+        verify(reports).save(reportCaptor.capture());
+        assertThat(reportCaptor.getValue().analyzedAt()).isBetween(before, Instant.now());
+        assertThat(request.getStatus()).isEqualTo("SUCCEEDED");
+    }
+
+    @Test
     @DisplayName("설문의 피부 타입이 '모름'이거나 없으면 리포트의 피부 타입은 비운다")
     void unknownSurveySkinTypeIsStoredAsNull() {
         var request = new SkinAnalysisRequestJpaEntity("req-1", 42L, null, List.of("front"));
@@ -157,23 +177,31 @@ class SkinAnalysisCompletionServiceTest {
         verify(raws, never()).save(any());
     }
 
-    /** 계약 레포 examples/skin/analysis-completed.v1.succeeded.json 의 얼굴 전체 값. 부위별은 매퍼가 쓰지 않아 비운다. */
+    /** 계약 레포 examples/skin/analysis-completed.v1.succeeded.json 의 metrics. occurredAt·usedViews 는 이 테스트용으로 싣는다. */
     private static AnalysisCompletedV1 succeeded(String requestId) {
         return new AnalysisCompletedV1(
                 "evt-1", AnalysisCompletedV1.EVENT_TYPE, AnalysisCompletedV1.SCHEMA_VERSION, COMPLETED_AT, requestId,
-                AnalysisCompletedV1.AnalysisCompletedV1Status.SUCCEEDED, null,
+                AnalysisCompletedV1.AnalysisCompletedV1Status.SUCCEEDED, null, null,
+                71, Map.of("forehead", 78), ModelReportMapperTest.sampleMetrics(), 34.8,
                 "skin v2 2026-10-04",
                 List.of(AnalysisCompletedV1.AnalysisCompletedV1UsedViewsItem.front,
-                        AnalysisCompletedV1.AnalysisCompletedV1UsedViewsItem.left),
-                ModelReportMapperTest.total("3", 2.17, "2", 1.89, "1", 1.23),
-                null);
+                        AnalysisCompletedV1.AnalysisCompletedV1UsedViewsItem.left));
+    }
+
+    /** 워커가 실제로 보내는 모양 — 봉투·usedViews 없음. */
+    private static AnalysisCompletedV1 succeededFromWorker(String requestId) {
+        return new AnalysisCompletedV1(
+                null, null, null, null, requestId,
+                AnalysisCompletedV1.AnalysisCompletedV1Status.SUCCEEDED, null, null,
+                71, Map.of("forehead", 78), ModelReportMapperTest.sampleMetrics(), 34.8,
+                "skin v2 2026-10-04", null);
     }
 
     private static AnalysisCompletedV1 failed(String requestId) {
         return new AnalysisCompletedV1(
                 "evt-1", AnalysisCompletedV1.EVENT_TYPE, AnalysisCompletedV1.SCHEMA_VERSION, COMPLETED_AT, requestId,
                 AnalysisCompletedV1.AnalysisCompletedV1Status.FAILED,
-                AnalysisCompletedV1.AnalysisCompletedV1FailureReason.NO_FACE,
-                "skin v2 2026-10-04", null, null, null);
+                AnalysisCompletedV1.AnalysisCompletedV1FailureReason.NO_FACE, "얼굴을 찾지 못함",
+                null, null, null, null, "skin v2 2026-10-04", null);
     }
 }
