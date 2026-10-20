@@ -10,7 +10,7 @@ import tools.jackson.databind.ObjectMapper;
 /**
  * 모델 워커의 완료 이벤트 입구. 본문을 문자열로 받아 계약 DTO 로 직접 해석한다(타입 헤더 없는 순수 JSON).
  * 저장(모델 원문·리포트·요청 상태)은 {@link SkinAnalysisCompletionService} 가 하고,
- * 커밋된 뒤에 SSE 로 프론트에 알린다 — 저장 전에 알리면 프론트가 조회했을 때 아직 없는 결과가 된다.
+ * 프론트는 상태 조회 API 를 폴링해 결과를 가져가므로 여기서 따로 알리지 않는다.
  */
 @Component
 @RequiredArgsConstructor
@@ -18,7 +18,6 @@ public class SkinAnalysisCompletedConsumer {
 
     private final ObjectMapper objectMapper;
     private final SkinAnalysisCompletionService completion;
-    private final SkinAnalysisSseRegistry sse;
 
     @KafkaListener(topics = AnalysisCompletedV1.TOPIC)
     public void consume(String payload) {
@@ -29,8 +28,6 @@ public class SkinAnalysisCompletedConsumer {
                 || (event.schemaVersion() != null && event.schemaVersion() != AnalysisCompletedV1.SCHEMA_VERSION)) {
             throw new IllegalArgumentException("Unsupported skin analysis completed contract");
         }
-        var request = completion.complete(event, payload);
-        // 프론트에는 이벤트 원문이 아니라 완료 서비스가 만든 리포트 본문(SkinAnalysisRequestResult)을 보낸다.
-        sse.complete(event.requestId(), request.getResultPayload());
+        completion.complete(event, payload);
     }
 }

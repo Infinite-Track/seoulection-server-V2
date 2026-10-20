@@ -25,8 +25,6 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyList;
-import static org.mockito.ArgumentMatchers.anyLong;
-import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
@@ -42,10 +40,9 @@ class SkinAnalysisCompletionServiceTest {
     private final SkinReportRepository reports = mock(SkinReportRepository.class);
     private final SurveyFeatureResolver surveys = mock(SurveyFeatureResolver.class);
     private final SkinScoreCombiner combiner = mock(SkinScoreCombiner.class);
-    private final SkinAnalysisQuota quota = mock(SkinAnalysisQuota.class);
     // 실제 ObjectMapper — SSE 본문이 JSON 으로 직렬화되는지가 검증 대상이다.
     private final SkinAnalysisCompletionService service = new SkinAnalysisCompletionService(
-            requests, raws, reports, surveys, combiner, new ModelReportMapper(), quota, new ObjectMapper());
+            requests, raws, reports, surveys, combiner, new ModelReportMapper(), new ObjectMapper());
 
     @BeforeEach
     void setUp() {
@@ -101,7 +98,6 @@ class SkinAnalysisCompletionServiceTest {
                 .contains("\"skinReportId\":77")
                 .contains("\"label\":\"Pores\"")
                 .contains("\"topConcerns\"");
-        verify(quota, never()).refund(anyLong(), anyString());
     }
 
     @Test
@@ -139,8 +135,8 @@ class SkinAnalysisCompletionServiceTest {
     }
 
     @Test
-    @DisplayName("★ 실패 이벤트: 리포트를 만들지 않고 실패 코드를 남기며 횟수를 돌려준다")
-    void failedEventRecordsReasonAndRefundsQuota() {
+    @DisplayName("★ 실패 이벤트: 리포트를 만들지 않고 실패 코드를 남긴다")
+    void failedEventRecordsReason() {
         var request = new SkinAnalysisRequestJpaEntity("req-1", 42L, null, List.of("front"));
         when(requests.findById("req-1")).thenReturn(Optional.of(request));
 
@@ -151,7 +147,6 @@ class SkinAnalysisCompletionServiceTest {
         assertThat(request.getResultPayload()).contains("\"status\":\"FAILED\"").contains("\"failureReason\":\"NO_FACE\"");
         verify(reports, never()).save(any());
         verify(raws, never()).save(any());
-        verify(quota).refund(42L, "NO_FACE");
     }
 
     @Test

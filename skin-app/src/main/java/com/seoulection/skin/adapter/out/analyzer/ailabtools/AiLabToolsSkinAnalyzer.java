@@ -3,6 +3,7 @@ package com.seoulection.skin.adapter.out.analyzer.ailabtools;
 import com.seoulection.skin.application.port.out.SkinAnalyzer;
 import com.seoulection.skin.application.dto.command.SkinImageSet;
 import com.seoulection.skin.application.dto.result.SkinAnalysisResult;
+import com.seoulection.skin.domain.enums.PhotoAnalysisProvider;
 import com.seoulection.skin.application.dto.result.SkinCategoryReport;
 import com.seoulection.skin.domain.exception.SkinAnalysisException;
 import org.springframework.beans.factory.annotation.Value;
@@ -39,7 +40,8 @@ import java.time.Instant;
  * 실호출에서 {@code left_jawline_mark}가 반대쪽을 가리키면 아래 두 파트의 좌우만 바꾼다.
  */
 @Service
-@ConditionalOnExpression("'${skin.analyzer:mock}' == 'ailabtools' or '${skin.shadow-analyzer:none}' == 'ailabtools'")
+@ConditionalOnExpression("'${skin.analyzer:mock}' == 'ailabtools' or '${skin.shadow-analyzer:none}' == 'ailabtools'"
+        + " or '${skin.guest-analyzer:mock}' == 'ailabtools'")
 public class AiLabToolsSkinAnalyzer implements SkinAnalyzer {
 
     // 외부 분석기가 멈춰도 요청 스레드를 무한 점유하지 않도록 타임아웃을 건다.
@@ -113,7 +115,7 @@ public class AiLabToolsSkinAnalyzer implements SkinAnalyzer {
             Instant analyzedAt = Instant.now();
             SkinCategoryReport report = mapper.toReport(response, analyzedAt);
             org.bson.Document raw = org.bson.Document.parse(rawJson);
-            return new SkinAnalysisResult(report, "ailabtools", analyzedAt, raw);
+            return new SkinAnalysisResult(report, PhotoAnalysisProvider.AILABTOOLS.code(), analyzedAt, raw);
         } catch (SkinAnalysisException e) {
             throw e; // 의도된 분류(NO_FACE/BAD_IMAGE)는 그대로 전파
         } catch (RuntimeException e) {

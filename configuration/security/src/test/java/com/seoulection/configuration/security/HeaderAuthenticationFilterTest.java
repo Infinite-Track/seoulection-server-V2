@@ -11,6 +11,7 @@ import org.springframework.mock.web.MockHttpServletRequest;
 import org.springframework.mock.web.MockHttpServletResponse;
 import org.springframework.security.core.Authentication;
 import org.springframework.security.core.context.SecurityContextHolder;
+import org.springframework.security.web.context.RequestAttributeSecurityContextRepository;
 
 import java.time.Instant;
 
@@ -58,6 +59,21 @@ class HeaderAuthenticationFilterTest {
         doFilter(requestWith(String.valueOf(USER_ID), TOKEN_ID, String.valueOf(EXPIRES_AT.getEpochSecond())));
 
         assertThat(MDC.get(RequestLogKeys.USER_ID)).isEqualTo(String.valueOf(USER_ID));
+    }
+
+    @Test
+    @DisplayName("★ 복원한 신원을 요청 속성에도 남긴다 — SSE 완료(ASYNC 디스패치)에서 Security 가 다시 읽는다")
+    void savesIdentityForLaterDispatches() throws Exception {
+        MockHttpServletRequest request = requestWith(
+                String.valueOf(USER_ID), TOKEN_ID, String.valueOf(EXPIRES_AT.getEpochSecond()));
+
+        doFilter(request);
+        SecurityContextHolder.clearContext(); // 디스패치가 끝나면 스레드의 컨텍스트는 비워진다
+
+        Authentication saved = new RequestAttributeSecurityContextRepository()
+                .loadDeferredContext(request).get().getAuthentication();
+        assertThat(saved).isNotNull();
+        assertThat(((AuthenticatedUser) saved.getPrincipal()).userId()).isEqualTo(USER_ID);
     }
 
     @Test

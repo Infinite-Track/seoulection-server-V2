@@ -107,6 +107,7 @@ class RecommendationService:
             avoid_ingredient_groups: list[str] = (),
             avoid_ingredient_names: list[str] = (),
             skin_report_id: int | None = None,
+            requested_excluded_product_ids: list[str] = (),
     ):
         # user_id가 없으면 비회원 요청이다 — 신원이 없으니 남길 이력도, 뺄 이력도 없다.
         # (제외 목록 조회·기록을 아예 건드리지 않는다. 대충 지어낸 id로 흉내 내지 않는다 —
@@ -116,7 +117,8 @@ class RecommendationService:
 
         # 제외 목록은 피부 리포트 단위다(RecommendationExclusionRepository 주석). 회원 경로는 늘 리포트가 있다.
         exclusion_scope = skin_report_id if user_id is not None else None
-        excluded_product_ids = (
+        # 비회원은 서버에 이력이 없다 — 같은 방문에서 이미 본 상품 id 를 클라이언트가 보내면("10개 더 보기") 후보에서 뺀다.
+        excluded_product_ids = set(requested_excluded_product_ids) | (
             self.recommendation_exclusion_repository.find_product_ids(
                 skin_report_id=exclusion_scope,
             )

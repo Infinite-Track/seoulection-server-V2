@@ -129,9 +129,14 @@ public class SecurityConfig {
                 .authorizeHttpRequests(auth -> auth
                         // 서비스 간 내부 API(recommendation 의 비회원 설문 계산). 사용자 토큰은 요구하지 않지만
                         // 🔴 아래 ServiceKeyFilter 가 X-Service-Key 를 요구한다. 게이트웨이는 /internal 을 라우팅하지 않는다.
-                        .requestMatchers("/internal/v1/survey/recommendation-input").permitAll()
+                        .requestMatchers("/internal/v1/survey/recommendation-input",
+                                "/internal/v1/guest/photo-recommendation-input").permitAll()
                         .requestMatchers(HttpMethod.GET,
                                 "/api/v1/survey/questions").permitAll()
+                        // 광고 유입 비회원의 일회성 사진 분석. 동의 버전은 컨트롤러가 확인한다. 저장(claim)은 보호 경로다.
+                        .requestMatchers(HttpMethod.POST, "/api/v1/skin/guest-analyze").permitAll()
+                        // 추천 피드백은 비회원도 보낸다. 토큰이 있으면 회원 id 가 붙는다(GET /feedback/status 는 보호).
+                        .requestMatchers(HttpMethod.POST, "/api/v1/feedback").permitAll()
                         // ── API 문서(springdoc). 토큰을 받기 전에 스펙을 읽을 수 있어야 Postman·Swagger UI가 쓸모 있다.
                         // ⚠️ 스펙은 엔드포인트·파라미터·스키마를 통째로 노출한다. 운영에서는
                         //    SPRINGDOC_ENABLED=false 로 꺼라(application.properties 주석 참조).

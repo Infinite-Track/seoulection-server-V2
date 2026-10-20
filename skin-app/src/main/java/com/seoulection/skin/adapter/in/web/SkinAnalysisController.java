@@ -3,16 +3,22 @@ package com.seoulection.skin.adapter.in.web;
 import com.seoulection.common.response.ApiResponse;
 import com.seoulection.configuration.security.AuthenticatedUser;
 import com.seoulection.skin.application.port.out.ConsentGate;
+import com.seoulection.skin.application.service.GuestSkinAnalysisService;
 import com.seoulection.skin.application.service.SkinAnalysisRequestService;
 import com.seoulection.skin.application.service.SkinAnalysisService;
 import com.seoulection.skin.application.dto.command.SkinImageSet;
+import com.seoulection.skin.application.dto.result.GuestSkinAnalysisResult;
 import com.seoulection.skin.application.dto.result.SkinAnalysisRequestResult;
 import com.seoulection.skin.application.dto.result.SkinAnalysisReportResult;
+import jakarta.validation.Valid;
+import jakarta.validation.constraints.NotBlank;
 import lombok.RequiredArgsConstructor;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
@@ -28,8 +34,9 @@ import java.io.UncheckedIOException;
  * 분석 서비스에는 바이트 묶음({@link SkinImageSet})만 넘긴다. 추후 "프론트가 업로드한 URL 수신" 방식으로 바뀌어도
  * 이 컨트롤러의 입력부만 교체하면 되고, 서비스/도메인은 그대로다.
  *
- * <p><b>사진 수:</b> 정면({@code image}) 1장 또는 정면 + 좌·우 측면({@code left_image}/{@code right_image}) 3장.
- * 1장은 갤러리 업로드와 구버전 앱의 경로라 계속 받는다. 측면이 한쪽만 오면 400이다({@link SkinImageSet}).
+ * <p><b>사진 수:</b> 자체 모델로 가는 두 경로(회원 {@code /analysis-requests}, 비회원 {@code /guest-analyze})는
+ * 정면({@code image}) + 좌·우 측면({@code left_image}/{@code right_image}) <b>3장 필수</b>다 — 모델이 세 방향을 모두 요구한다.
+ * 동기 {@code /analyze}(AILabTools)만 정면 1장도 받는다(구버전 앱 경로). 측면이 한쪽만 오면 400이다({@link SkinImageSet}).
  */
 @RestController
 @RequestMapping("/api/v1/skin")
@@ -38,7 +45,15 @@ public class SkinAnalysisController {
 
     private final SkinAnalysisService skinAnalysisService;
     private final SkinAnalysisRequestService skinAnalysisRequestService;
+    private final GuestSkinAnalysisService guestSkinAnalysisService;
     private final ConsentGate consentGate;
+
+    /** 비회원 사진 분석 동의 안내의 현재 버전(민감정보 동의서 제2절). 프론트가 보여준 버전과 다르면 분석하지 않는다. */
+    @Value("${legal.guest-skin-analysis-consent-version}")
+    private String guestConsentVersion;
+
+    public record GuestAnalysisClaimRequest(@NotBlank String claimToken) {
+    }
 
     /**
      * 인증은 이미 Security 필터에서 끝났다 — 여기 도달했다는 것 자체가 유효한 토큰을 가졌다는 뜻이다.
@@ -75,7 +90,8 @@ public class SkinAnalysisController {
 
     /**
      * 비동기 분석 요청. 사진을 private S3에 저장하고 요청 소유권을 DB에 기록한 뒤
-     * {@code skin.analysis.requested.v1}을 발행한다. 결과는 별도 SSE 엔드포인트에서 받는다.
+     * {@code skin.analysis.requested.v1}을 발행한다. 결과는 상태 조회({@code GET /analysis-requests/{requestId}})를 폴링해 받는다.
+     * 사진은 3장 필수다 — 1장으로 보내면 워커가 INVALID_REQUEST 로 실패시키므로 S3·Kafka 를 쓰기 전에 400 으로 알린다.
      */
     @PostMapping(value = "/analysis-requests", consumes = MediaType.MULTIPART_FORM_DATA_VALUE)
     public ResponseEntity<SkinAnalysisRequestResult> requestAnalysis(
@@ -86,13 +102,44 @@ public class SkinAnalysisController {
             @AuthenticationPrincipal AuthenticatedUser user) {
         consentGate.requireSkinAnalysisConsents(user.userId());
         validateImage(image, "Please attach a selfie image.");
-        if (leftImage != null) validateImage(leftImage, "Please attach a left side photo.");
-        if (rightImage != null) validateImage(rightImage, "Please attach a right side photo.");
+        validateImage(leftImage, "Please attach all three photos: front, left side, and right side.");
+        validateImage(rightImage, "Please attach all three photos: front, left side, and right side.");
 
-        SkinImageSet images = new SkinImageSet(
-                readBytes(image), readBytesOrNull(leftImage), readBytesOrNull(rightImage));
+        SkinImageSet images = new SkinImageSet(readBytes(image), readBytes(leftImage), readBytes(rightImage));
         return ResponseEntity.accepted()
                 .body(skinAnalysisRequestService.request(images, user.userId(), sharpness));
+    }
+
+    /**
+     * 광고 유입 비회원의 일회성 분석(공개). 현재 버전의 사진 분석 동의가 없으면 분석기를 부르지 않는다.
+     * 사진은 정면·왼쪽·오른쪽 3장 필수다(회원 경로의 "1장 또는 3장"과 다르다).
+     * 사진·결과는 저장하지 않고, 로그인 뒤 저장용 {@code claimToken} 과 {@code analysisId} 를 함께 준다.
+     */
+    @PostMapping(value = "/guest-analyze", consumes = MediaType.MULTIPART_FORM_DATA_VALUE)
+    public GuestSkinAnalysisResult guestAnalyze(
+            @RequestParam("image") MultipartFile image,
+            @RequestParam(value = "left_image", required = false) MultipartFile leftImage,
+            @RequestParam(value = "right_image", required = false) MultipartFile rightImage,
+            @RequestParam(value = "consentAccepted", defaultValue = "false") boolean consentAccepted,
+            @RequestParam(value = "consentVersion", required = false) String consentVersion) {
+        if (!consentAccepted || !guestConsentVersion.equals(consentVersion)) {
+            throw new IllegalArgumentException("Please review and accept the current photo analysis notice.");
+        }
+        // 비회원은 3장 필수 — 자체 모델(동기 HTTP)이 정면·왼쪽·오른쪽을 모두 요구한다. 모델까지 가기 전에 400 으로 알린다.
+        validateImage(image, "Please attach a selfie image.");
+        validateImage(leftImage, "Please attach all three photos: front, left side, and right side.");
+        validateImage(rightImage, "Please attach all three photos: front, left side, and right side.");
+
+        SkinImageSet images = new SkinImageSet(readBytes(image), readBytes(leftImage), readBytes(rightImage));
+        return ApiResponse.bare(guestSkinAnalysisService.analyze(images));
+    }
+
+    /** 비회원 분석을 로그인한 회원의 리포트로 저장한다. 회원의 현재 피부 분석 동의를 다시 확인한다. 티켓은 1회용이다(재사용 409). */
+    @PostMapping("/guest-analyze/claim")
+    public SkinAnalysisReportResult claimGuestAnalysis(@Valid @RequestBody GuestAnalysisClaimRequest request,
+                                                       @AuthenticationPrincipal AuthenticatedUser user) {
+        consentGate.requireSkinAnalysisConsents(user.userId());
+        return ApiResponse.bare(guestSkinAnalysisService.claim(request.claimToken(), user.userId()));
     }
 
     private void validateImage(MultipartFile image, String missingMessage) {

@@ -357,6 +357,33 @@ class RecommendationServiceTest(unittest.TestCase):
         exclusion_repository.find_product_ids.assert_not_called()
         exclusion_repository.add.assert_not_called()
 
+    @patch("app.services.recommendation_service.score_product")
+    def test_guest_requested_exclusions_skip_seen_products_without_touching_history(self, score_product):
+        product_repository = MagicMock()
+        exclusion_repository = MagicMock()
+        product_repository.find_all.return_value = [
+            {"product_id": "seen-1", "product_name": "a", "category": "Serum"},
+            {"product_id": "new-1", "product_name": "b", "category": "Serum"},
+        ]
+        score_product.side_effect = lambda **kwargs: {
+            "product_id": kwargs["product"]["product_id"], "final_score": 0.5}
+        service = RecommendationService(
+            product_repository=product_repository,
+            recommendation_exclusion_repository=exclusion_repository,
+        )
+
+        results = service.recommend(
+            user_id=None,
+            skin_type_code=None,
+            categories=[SimpleNamespace(key="pores_score", score=0.4)],
+            requested_excluded_product_ids=["seen-1"],
+        )
+
+        # "더 보기" — 이미 본 상품은 빠지고, 비회원이라 서버 이력은 읽지도 쓰지도 않는다.
+        self.assertEqual(["new-1"], [product["product_id"] for product in results])
+        exclusion_repository.find_product_ids.assert_not_called()
+        exclusion_repository.add.assert_not_called()
+
 
 if __name__ == "__main__":
     unittest.main()

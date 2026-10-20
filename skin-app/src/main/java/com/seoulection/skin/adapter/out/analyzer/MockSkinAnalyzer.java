@@ -4,9 +4,10 @@ import com.seoulection.skin.application.port.out.SkinAnalyzer;
 import com.seoulection.skin.application.dto.command.SkinImageSet;
 import com.seoulection.skin.application.dto.result.SkinAnalysisResult;
 import com.seoulection.skin.application.dto.result.SkinCategoryReport;
+import com.seoulection.skin.domain.enums.PhotoAnalysisProvider;
 import com.seoulection.skin.domain.enums.SkinCategory;
 import com.seoulection.skin.domain.enums.SkinType;
-import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
+import org.springframework.boot.autoconfigure.condition.ConditionalOnExpression;
 import org.springframework.stereotype.Service;
 
 import java.time.Instant;
@@ -26,7 +27,8 @@ import java.util.Random;
  * (선택은 {@code SkinAnalyzerConfiguration}).
  */
 @Service
-@ConditionalOnProperty(name = "skin.analyzer", havingValue = "mock", matchIfMissing = true)
+// 주 분석기나 비회원 분석기 어느 쪽이든 mock 이면 뜬다(둘 다 기본값이 mock).
+@ConditionalOnExpression("'${skin.analyzer:mock}' == 'mock' or '${skin.guest-analyzer:mock}' == 'mock'")
 public class MockSkinAnalyzer implements SkinAnalyzer {
 
     @Override
@@ -42,7 +44,7 @@ public class MockSkinAnalyzer implements SkinAnalyzer {
         Instant analyzedAt = Instant.now();
         SkinCategoryReport report = SkinCategoryReport.of(skinType, scores, analyzedAt);
         // Mock은 외부 호출이 없어 보관할 원본이 없다 → rawResponse=null (서비스가 저장을 건너뜀).
-        return new SkinAnalysisResult(report, "mock", analyzedAt, null);
+        return new SkinAnalysisResult(report, PhotoAnalysisProvider.MOCK.code(), analyzedAt, null);
     }
 
     /** 이미지 내용에서 결정적(deterministic) 시드 생성 — 같은 사진 = 같은 결과. */

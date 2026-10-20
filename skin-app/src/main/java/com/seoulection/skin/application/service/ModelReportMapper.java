@@ -28,11 +28,15 @@ import java.util.function.Function;
  * 여기서 쓰지 않는다 — Mongo 원문에 그대로 남는다.
  *
  * <p>세 지표가 하나도 안 나오면 예외 — 계약은 지켰는데 값이 전부 해석 불가라면 워커 쪽 변경이라 조용히 넘기면 안 된다.
+ *
+ * <p>만드는 지표는 {@code PhotoAnalysisProvider.MODEL} 의 신뢰 지표와 같아야 한다(테스트가 묶는다). 비회원 동기 HTTP 경로
+ * ({@code ModelHttpSkinAnalyzer})도 같은 변환을 쓴다.
  */
 @Slf4j
 @Component
 public class ModelReportMapper {
 
+    /** 완료 이벤트(계약 0.7.0)의 부위별 {@code metrics}. 비회원 동기 HTTP 응답도 같은 모양이라 같이 쓴다. */
     public List<CategoryScore> toCategories(AnalysisCompletedV1 event) {
         var metrics = event.metrics();
         if (metrics == null) {

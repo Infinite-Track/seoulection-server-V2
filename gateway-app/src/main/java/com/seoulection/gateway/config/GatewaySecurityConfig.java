@@ -58,7 +58,13 @@ public class GatewaySecurityConfig {
                                 "/api/v1/auth/apple",
                                 // 비회원 추천 — 답변을 저장하지 않으므로 공개다.
                                 "/api/v1/products/guest-recommend",
-                                "/api/v1/products/guest-recommend/detail").permitAll()
+                                "/api/v1/products/guest-recommend/detail",
+                                // 비회원 사진 추천 — 사진 지표는 브라우저가 들고 오고, 서버는 아무것도 저장하지 않는다.
+                                "/api/v1/products/guest-photo-recommend",
+                                // 광고 유입 비회원의 일회성 사진 분석 — 저장하지 않는다. 저장(.../claim)은 보호 경로로 남긴다.
+                                "/api/v1/skin/guest-analyze",
+                                // 추천 피드백 — 비회원도 보낸다. 토큰이 유효하면 신원 헤더가 붙어 회원 피드백이 된다.
+                                "/api/v1/feedback").permitAll()
                         // 🔴 아래 공개 패턴 "/api/v1/products/*" 에 걸리기 전에 먼저 막아야 한다(먼저 맞은 규칙이 이긴다).
                         //    개인 피부 리포트로 계산하는 목록이라 신원이 필요하다. 이 줄이 빠지면 for-you 가 공개 경로가 되어
                         //    토큰 없는 요청이 그대로 하류로 내려간다(하류가 401 을 주긴 하지만 인증 경계는 여기다).

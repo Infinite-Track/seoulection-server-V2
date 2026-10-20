@@ -1,5 +1,6 @@
 package com.seoulection.userdeletion.application.service;
 
+import com.seoulection.feedback.application.port.out.FeedbackRepository;
 import com.seoulection.skin.adapter.out.persistence.jpa.SkinAnalysisRequestJpaRepository;
 import com.seoulection.skin.application.port.out.SkinAnalysisRawRepository;
 import com.seoulection.skin.application.port.out.SkinReportRepository;
@@ -13,7 +14,7 @@ import java.util.List;
 
 /**
  * 회원 탈퇴(identity 의 {@code identity.user.deleted.v1})를 받아 이 서비스가 가진 그 사용자의 데이터를 <b>모두 지운다</b> —
- * 피부 리포트·분석 원본(Mongo)·설문 답·비동기 분석 요청. 얼굴 사진에서 나온 민감 정보라 익명화하지 않고 삭제한다.
+ * 피부 리포트·분석 원본(Mongo)·설문 답·비동기 분석 요청·추천 피드백. 얼굴 사진에서 나온 민감 정보라 익명화하지 않고 삭제한다.
  *
  * <h2>🔴 원본(Mongo)은 리포트를 지우기 전에 찾고, Postgres 커밋 전에 지운다</h2>
  * 원본에는 userId 가 없고 리포트의 {@code raw_id} 로만 이어진다. 그리고 Mongo 삭제는 이 트랜잭션(JPA)에 묶이지 않는다.
@@ -35,6 +36,7 @@ public class UserDataErasureService {
     private final SkinAnalysisRawRepository skinAnalysisRawRepository;
     private final SurveyAnswerRepository surveyAnswerRepository;
     private final SkinAnalysisRequestJpaRepository skinAnalysisRequestRepository;
+    private final FeedbackRepository feedbackRepository;
 
     @Transactional
     public void eraseUserData(long userId) {
@@ -46,7 +48,8 @@ public class UserDataErasureService {
         int requests = skinAnalysisRequestRepository.deleteAllByUserId(userId);
         int reports = skinReportRepository.deleteAllByUserId(userId);
         int answers = surveyAnswerRepository.deleteAllByUserId(userId);
-        log.info("탈퇴 회원 데이터 정리: userId={} 분석원본 삭제={} 분석요청 삭제={} 리포트 삭제={} 설문답 삭제={}",
-                userId, rawIds.size(), requests, reports, answers);
+        int feedback = feedbackRepository.deleteAllByUserId(userId);
+        log.info("탈퇴 회원 데이터 정리: userId={} 분석원본 삭제={} 분석요청 삭제={} 리포트 삭제={} 설문답 삭제={} 피드백 삭제={}",
+                userId, rawIds.size(), requests, reports, answers, feedback);
     }
 }
