@@ -53,6 +53,7 @@ class GatewayPublicPathTest {
         mockMvc.perform(post("/api/v1/auth/apple")).andExpect(status().is(not401()));
         mockMvc.perform(post("/api/v1/products/guest-recommend")).andExpect(status().is(not401()));
         mockMvc.perform(post("/api/v1/products/guest-recommend/detail")).andExpect(status().is(not401()));
+        mockMvc.perform(post("/api/v1/products/guest-photo-recommend")).andExpect(status().is(not401()));
     }
 
     @Test
