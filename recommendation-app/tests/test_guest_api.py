@@ -4,7 +4,7 @@ from fastapi.testclient import TestClient
 from app.main import app
 from app.core.config import settings
 from app.core.errors import ServiceError
-from app.services.guest_policy import check_experiment, consume_quota
+from app.services.guest_policy import check_experiment
 from app.services.detail import detail
 
 client=TestClient(app)
@@ -15,12 +15,6 @@ def test_control_blocks_guest(value):
         post.return_value.json.return_value={"featureFlags":{settings.guest_recommend_experiment_flag_key:value}}
         with pytest.raises(ServiceError) as e: check_experiment("distinct")
         assert e.value.status==403
-
-def test_limit_has_retry_after():
-    with patch("app.services.guest_policy.get_redis") as redis:
-        redis.return_value.eval.return_value=[21,50]
-        with pytest.raises(ServiceError) as e: consume_quota("127.0.0.1")
-        assert e.value.headers == {"Retry-After":"50"}
 
 def test_guest_uses_no_history_or_identity():
     with patch("app.api.guest.guard"), patch("app.api.guest.httpx.post") as post, patch("app.api.guest.RecommendationService") as service, patch("app.db.postgres.get_connection") as database:
@@ -34,28 +28,27 @@ def test_guest_uses_no_history_or_identity():
 GATEWAY_IDENTITY={"X-Seoulection-User-Id":"7","X-Seoulection-Token-Id":"jti-7","X-Seoulection-Token-Expires-At":"9999999999"}
 
 def _guest_call(headers):
-    with patch("app.api.guest.check_experiment") as experiment, patch("app.api.guest.consume_quota") as quota, \
+    with patch("app.api.guest.check_experiment") as experiment, \
          patch("app.api.guest.httpx.post") as post, patch("app.api.guest.RecommendationService") as service:
         post.return_value.json.return_value={"skin_type_code":"dry","categories":[],"avoidances":[]}
         service.return_value.recommend.return_value=[]
         response=client.post("/api/v1/products/guest-recommend",json={"answers":[],"avoidances":[]},headers=headers)
-        return response, experiment, quota
+        return response, experiment
 
 def test_guest_member_with_gateway_identity_skips_experiment():
-    response, experiment, quota = _guest_call(GATEWAY_IDENTITY)
+    response, experiment = _guest_call(GATEWAY_IDENTITY)
     assert response.status_code==200
     experiment.assert_not_called()
-    quota.assert_called_once()
 
 def test_guest_anonymous_goes_through_experiment():
-    response, experiment, _ = _guest_call({"X-PostHog-Distinct-Id":"d-1"})
+    response, experiment = _guest_call({"X-PostHog-Distinct-Id":"d-1"})
     assert response.status_code==200
     experiment.assert_called_once_with("d-1")
 
 def test_guest_with_token_but_no_identity_is_401():
     """🔴 토큰을 보냈는데 신원이 없다 = 게이트웨이가 토큰을 거부했다(만료·로그아웃). 비회원으로 흘리면
     막 만료된 회원이 401 대신 403(로그인 필요)을 받아 프론트가 토큰 갱신을 시도하지 않는다."""
-    response, experiment, _ = _guest_call({"Authorization":"Bearer expired-token"})
+    response, experiment = _guest_call({"Authorization":"Bearer expired-token"})
     assert response.status_code==401
     assert response.json()["error"]["code"]=="UNAUTHENTICATED"
     experiment.assert_not_called()

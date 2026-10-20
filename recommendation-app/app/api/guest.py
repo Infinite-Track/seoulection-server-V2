@@ -1,10 +1,10 @@
 import httpx
-from fastapi import APIRouter, Depends, Request, Header
+from fastapi import APIRouter, Depends, Header
 from pydantic import BaseModel, Field
 from app.core.auth import Identity, optional_identity
 from app.core.config import settings
 from app.core.errors import ServiceError
-from app.services.guest_policy import check_experiment, consume_quota
+from app.services.guest_policy import check_experiment
 from app.services.service_clients import RemoteProductRepository
 from app.services.recommendation_service import RecommendationService, normalize_category, PRODUCT_CATEGORY_KEYWORDS
 from app.schemas.recommendation import SkinCategorySnapshot, FeatureContribution
@@ -31,7 +31,7 @@ class GuestDetailRequest(BaseModel):
     survey_categories: list[SkinCategorySnapshot] = Field(default_factory=list,max_length=30)
     final_score: float = 0
 
-def guard(request, identity, authorization, distinct_id, detail_request=False):
+def guard(identity, authorization, distinct_id):
     if identity is not None:
         pass  # 회원 — 게이트웨이가 토큰을 받아들이고 신원을 붙였다. 실험 대상 검사를 건너뛴다.
     elif authorization:
@@ -42,13 +42,12 @@ def guard(request, identity, authorization, distinct_id, detail_request=False):
         raise ServiceError(401,"UNAUTHENTICATED","Please log in.")
     else:
         check_experiment(distinct_id)
-    consume_quota(request.client.host if request.client else "unknown",detail_request)
 
 @router.post("/api/v1/products/guest-recommend")
-def recommend_guest(body: GuestRequest, request: Request, identity: Identity | None = Depends(optional_identity),
+def recommend_guest(body: GuestRequest, identity: Identity | None = Depends(optional_identity),
                     authorization: str = Header(default=""),
                     x_posthog_distinct_id: str | None = Header(default=None)):
-    guard(request,identity,authorization,x_posthog_distinct_id)
+    guard(identity,authorization,x_posthog_distinct_id)
     category=normalize_category(body.category)
     try:
         if category != "all" and category not in PRODUCT_CATEGORY_KEYWORDS: raise ValueError()
@@ -73,8 +72,8 @@ def recommend_guest(body: GuestRequest, request: Request, identity: Identity | N
     return {"user_id":None,"algorithm":algorithm.version,"results":results,"survey_categories":skin["categories"]}
 
 @router.post("/api/v1/products/guest-recommend/detail")
-def guest_detail(body: GuestDetailRequest, request: Request, identity: Identity | None = Depends(optional_identity),
+def guest_detail(body: GuestDetailRequest, identity: Identity | None = Depends(optional_identity),
                  authorization: str = Header(default=""),
                  x_posthog_distinct_id: str | None = Header(default=None)):
-    guard(request,identity,authorization,x_posthog_distinct_id,True)
+    guard(identity,authorization,x_posthog_distinct_id)
     return detail(body.model_dump(),[c.model_dump() for c in body.survey_categories])
