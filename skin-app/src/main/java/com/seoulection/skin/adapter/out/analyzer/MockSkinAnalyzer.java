@@ -7,7 +7,7 @@ import com.seoulection.skin.application.dto.result.SkinCategoryReport;
 import com.seoulection.skin.domain.enums.PhotoAnalysisProvider;
 import com.seoulection.skin.domain.enums.SkinCategory;
 import com.seoulection.skin.domain.enums.SkinType;
-import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
+import org.springframework.boot.autoconfigure.condition.ConditionalOnExpression;
 import org.springframework.stereotype.Service;
 
 import java.time.Instant;
@@ -27,7 +27,8 @@ import java.util.Random;
  * (선택은 {@code SkinAnalyzerConfiguration}).
  */
 @Service
-@ConditionalOnProperty(name = "skin.analyzer", havingValue = "mock", matchIfMissing = true)
+// 주 분석기나 비회원 분석기 어느 쪽이든 mock 이면 뜬다(둘 다 기본값이 mock).
+@ConditionalOnExpression("'${skin.analyzer:mock}' == 'mock' or '${skin.guest-analyzer:mock}' == 'mock'")
 public class MockSkinAnalyzer implements SkinAnalyzer {
 
     @Override

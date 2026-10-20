@@ -54,6 +54,13 @@ class GatewayPublicPathTest {
         mockMvc.perform(post("/api/v1/products/guest-recommend")).andExpect(status().is(not401()));
         mockMvc.perform(post("/api/v1/products/guest-recommend/detail")).andExpect(status().is(not401()));
         mockMvc.perform(post("/api/v1/products/guest-photo-recommend")).andExpect(status().is(not401()));
+        mockMvc.perform(post("/api/v1/skin/guest-analyze")).andExpect(status().is(not401()));
+    }
+
+    @Test
+    @DisplayName("비회원 분석을 회원 리포트로 저장하는 claim 은 공개가 아니다")
+    void guestClaimIsNotPublic() throws Exception {
+        mockMvc.perform(post("/api/v1/skin/guest-analyze/claim")).andExpect(status().isUnauthorized());
     }
 
     @Test

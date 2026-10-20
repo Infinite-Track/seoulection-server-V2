@@ -64,6 +64,20 @@ S3·Kafka 단계가 실패하면 요청 행·S3 객체를 되돌린다.
 프론트는 `GET /api/v1/skin/analysis-requests/{requestId}`를 몇 초 간격으로 불러(폴링) `{ requestId, status, failureReason, report }`를
 받는다 — 대기 중이면 `status: PENDING`, 끝나면 완료 때 저장한 본문 그대로다. 본인 요청이 아니면 404.
 어느 포드든 DB만 읽으므로 포드 수와 상관없다(2026-10-21 SSE 에서 바꿨다 — 컨트롤러 주석 참조).
+
+### 비회원(광고 유입) 사진 분석
+
+`POST /api/v1/skin/guest-analyze`(공개, multipart `image`·`left_image`·`right_image`·`consentAccepted`·`consentVersion`)는
+로그인 없이 한 번 분석한다. `consentVersion` 이 `GUEST_SKIN_CONSENT_VERSION`(기본 1.2)과 다르면 분석하지 않는다.
+분석기는 `SKIN_GUEST_ANALYZER`(mock / ailabtools / model)이고, 운영은 자체 모델의 **동기 HTTP**(`SKIN_MODEL_URL` 의 `POST /analyze`)다.
+사진·결과를 S3·Mongo·Postgres·Kafka 어디에도 남기지 않는다. 응답은 회원 리포트와 같은 모양에 `trustedCategoryKeys`(사진으로 잰 지표),
+`claimToken`(2시간·1회용 서명 토큰), `analysisId` 를 더한다.
+로그인 뒤 `POST /api/v1/skin/guest-analyze/claim` `{claimToken}` 이 회원 동의를 확인하고 리포트로 저장한다(provider·model_version 꼬리표,
+`raw_id` null, 피부 타입은 분석기 값 → 없으면 설문). 같은 티켓을 다시 보내면 409 `GUEST_ANALYSIS_ALREADY_CLAIMED`(Redis `guest-claim:used:{analysisId}`).
+
+비회원 추천은 recommendation-app 의 `POST /api/v1/products/guest-photo-recommend` 가 skin 내부 API
+`POST /internal/v1/guest/photo-recommendation-input` 으로 사진 지표(비회원 분석기의 신뢰 지표만)와 설문 답을 합쳐 계산한다.
+어느 지표가 사진에서 오는지는 `PhotoAnalysisProvider` 한곳에서 정한다(자체 모델: 모공·주름·색소).
 회원 탈퇴 시 `skin_analysis_request`도 함께 지운다.
 
 마지막 피부 리포트가 기본 14일을 넘으면 매일 03:00 UTC 스캔에서

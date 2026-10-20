@@ -133,6 +133,8 @@ public class SecurityConfig {
                                 "/internal/v1/guest/photo-recommendation-input").permitAll()
                         .requestMatchers(HttpMethod.GET,
                                 "/api/v1/survey/questions").permitAll()
+                        // 광고 유입 비회원의 일회성 사진 분석. 동의 버전은 컨트롤러가 확인한다. 저장(claim)은 보호 경로다.
+                        .requestMatchers(HttpMethod.POST, "/api/v1/skin/guest-analyze").permitAll()
                         // ── API 문서(springdoc). 토큰을 받기 전에 스펙을 읽을 수 있어야 Postman·Swagger UI가 쓸모 있다.
                         // ⚠️ 스펙은 엔드포인트·파라미터·스키마를 통째로 노출한다. 운영에서는
                         //    SPRINGDOC_ENABLED=false 로 꺼라(application.properties 주석 참조).

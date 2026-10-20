@@ -40,7 +40,8 @@ import java.time.Instant;
  * 실호출에서 {@code left_jawline_mark}가 반대쪽을 가리키면 아래 두 파트의 좌우만 바꾼다.
  */
 @Service
-@ConditionalOnExpression("'${skin.analyzer:mock}' == 'ailabtools' or '${skin.shadow-analyzer:none}' == 'ailabtools'")
+@ConditionalOnExpression("'${skin.analyzer:mock}' == 'ailabtools' or '${skin.shadow-analyzer:none}' == 'ailabtools'"
+        + " or '${skin.guest-analyzer:mock}' == 'ailabtools'")
 public class AiLabToolsSkinAnalyzer implements SkinAnalyzer {
 
     // 외부 분석기가 멈춰도 요청 스레드를 무한 점유하지 않도록 타임아웃을 건다.

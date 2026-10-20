@@ -4,6 +4,7 @@ import com.seoulection.common.response.ApiResponse;
 import com.seoulection.configuration.web.CommonWebExceptionHandler;
 
 import com.seoulection.skin.domain.exception.ConsentNotSatisfiedException;
+import com.seoulection.skin.domain.exception.GuestAnalysisAlreadyClaimedException;
 import com.seoulection.skin.domain.exception.SkinAnalysisException;
 import com.seoulection.skin.domain.exception.SkinAnalysisException.Reason;
 import org.slf4j.Logger;
@@ -67,5 +68,13 @@ public class SkinExceptionAdvice extends CommonWebExceptionHandler {
         }
         return ResponseEntity.status(status)
                 .body(ApiResponse.fail(reason.code(), reason.userMessage()));
+    }
+
+    /** 이미 저장한 비회원 분석 티켓을 다시 보냈다 — 리포트가 두 개 생기지 않게 막는다. */
+    @ExceptionHandler(GuestAnalysisAlreadyClaimedException.class)
+    public ResponseEntity<ApiResponse<Void>> handleGuestAlreadyClaimed(GuestAnalysisAlreadyClaimedException e) {
+        log.info("비회원 분석 재저장 시도: {}", e.getMessage());
+        return ResponseEntity.status(HttpStatus.CONFLICT)
+                .body(ApiResponse.fail("GUEST_ANALYSIS_ALREADY_CLAIMED", "This analysis has already been saved."));
     }
 }

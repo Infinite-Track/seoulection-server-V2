@@ -133,6 +133,8 @@ services:
       # 그림자 분석기(none / ailabtools): 비동기 요청마다 같은 사진을 비교용으로 한 번 더 분석해 원문만 Mongo 에 남긴다.
       # 모델 전환 비교가 끝나면 none 으로 돌린다(호출당 과금).
       SKIN_SHADOW_ANALYZER: ${SKIN_SHADOW_ANALYZER:-none}
+      SKIN_GUEST_ANALYZER: ${SKIN_GUEST_ANALYZER:-mock}
+      SKIN_MODEL_URL: ${SKIN_MODEL_URL:-}
       # 🔴 필수(:?)를 풀었다 — 주 분석기가 mock 이면 키가 필요 없다. 대신 ailabtools 인데 키가
       #    비어 있으면 기동은 되고 분석만 전부 실패한다(배포 시점이 아니라 첫 분석 요청에서 드러난다).
       AILABTOOLS_API_KEY: ${AILABTOOLS_API_KEY:-}

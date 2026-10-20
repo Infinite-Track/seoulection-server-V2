@@ -53,6 +53,8 @@ services:
       AILABTOOLS_API_KEY: ${AILABTOOLS_API_KEY:-}
       # 그림자 분석기(none / ailabtools): 비동기 요청마다 비교용으로 한 번 더 분석해 원문만 Mongo 에 남긴다.
       SKIN_SHADOW_ANALYZER: ${SKIN_SHADOW_ANALYZER:-none}
+      SKIN_GUEST_ANALYZER: ${SKIN_GUEST_ANALYZER:-mock}
+      SKIN_MODEL_URL: ${SKIN_MODEL_URL:-}
       # 회원 탈퇴 이벤트 소비. 🔴 기본값이 없다 — 빠뜨리면 기동 실패.
       KAFKA_BOOTSTRAP_SERVERS: kafka:9092
       SERVER_PORT: 8080
