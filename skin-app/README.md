@@ -68,8 +68,9 @@ S3·Kafka 단계가 실패하면 요청 행·S3 객체를 되돌린다.
 ### 비회원(광고 유입) 사진 분석
 
 `POST /api/v1/skin/guest-analyze`(공개, multipart `image`·`left_image`·`right_image`·`consentAccepted`·`consentVersion`)는
-로그인 없이 한 번 분석한다. `consentVersion` 이 `GUEST_SKIN_CONSENT_VERSION`(기본 1.2)과 다르면 분석하지 않는다.
+로그인 없이 한 번 분석한다. 사진은 정면·왼쪽·오른쪽 **3장 필수**다(자체 모델이 세 방향을 모두 요구한다 — 회원 경로는 1장도 받는다). `consentVersion` 이 `GUEST_SKIN_CONSENT_VERSION`(기본 1.2)과 다르면 분석하지 않는다.
 분석기는 `SKIN_GUEST_ANALYZER`(mock / ailabtools / model)이고, 운영은 자체 모델의 **동기 HTTP**(`SKIN_MODEL_URL` 의 `POST /analyze`)다.
+모델 서버 응답은 완료 이벤트(계약 0.7.0)와 같은 모양이라 회원과 같은 변환(부위별 `metrics` 등급 평균)으로 리포트를 만든다.
 사진·결과를 S3·Mongo·Postgres·Kafka 어디에도 남기지 않는다. 응답은 회원 리포트와 같은 모양에 `trustedCategoryKeys`(사진으로 잰 지표),
 `claimToken`(2시간·1회용 서명 토큰), `analysisId` 를 더한다.
 로그인 뒤 `POST /api/v1/skin/guest-analyze/claim` `{claimToken}` 이 회원 동의를 확인하고 리포트로 저장한다(provider·model_version 꼬리표,

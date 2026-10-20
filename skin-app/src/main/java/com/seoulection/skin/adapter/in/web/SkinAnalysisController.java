@@ -111,6 +111,7 @@ public class SkinAnalysisController {
 
     /**
      * 광고 유입 비회원의 일회성 분석(공개). 현재 버전의 사진 분석 동의가 없으면 분석기를 부르지 않는다.
+     * 사진은 정면·왼쪽·오른쪽 3장 필수다(회원 경로의 "1장 또는 3장"과 다르다).
      * 사진·결과는 저장하지 않고, 로그인 뒤 저장용 {@code claimToken} 과 {@code analysisId} 를 함께 준다.
      */
     @PostMapping(value = "/guest-analyze", consumes = MediaType.MULTIPART_FORM_DATA_VALUE)
@@ -123,12 +124,12 @@ public class SkinAnalysisController {
         if (!consentAccepted || !guestConsentVersion.equals(consentVersion)) {
             throw new IllegalArgumentException("Please review and accept the current photo analysis notice.");
         }
+        // 비회원은 3장 필수 — 자체 모델(동기 HTTP)이 정면·왼쪽·오른쪽을 모두 요구한다. 모델까지 가기 전에 400 으로 알린다.
         validateImage(image, "Please attach a selfie image.");
-        if (leftImage != null) validateImage(leftImage, "Please attach a left side photo.");
-        if (rightImage != null) validateImage(rightImage, "Please attach a right side photo.");
+        validateImage(leftImage, "Please attach all three photos: front, left side, and right side.");
+        validateImage(rightImage, "Please attach all three photos: front, left side, and right side.");
 
-        SkinImageSet images = new SkinImageSet(
-                readBytes(image), readBytesOrNull(leftImage), readBytesOrNull(rightImage));
+        SkinImageSet images = new SkinImageSet(readBytes(image), readBytes(leftImage), readBytes(rightImage));
         return ApiResponse.bare(guestSkinAnalysisService.analyze(images));
     }
 

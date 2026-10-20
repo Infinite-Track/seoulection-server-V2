@@ -26,6 +26,8 @@ class SkinAnalysisControllerGuestTest {
     private final SkinAnalysisController controller = new SkinAnalysisController(
             mock(SkinAnalysisService.class), mock(SkinAnalysisRequestService.class), guest, consentGate);
     private final MockMultipartFile photo = new MockMultipartFile("image", "a.jpg", "image/jpeg", new byte[]{1});
+    private final MockMultipartFile left = new MockMultipartFile("left_image", "l.jpg", "image/jpeg", new byte[]{2});
+    private final MockMultipartFile right = new MockMultipartFile("right_image", "r.jpg", "image/jpeg", new byte[]{3});
 
     {
         ReflectionTestUtils.setField(controller, "guestConsentVersion", "1.2");
@@ -34,19 +36,31 @@ class SkinAnalysisControllerGuestTest {
     @Test
     @DisplayName("🔴 사진 분석 동의가 없거나 옛 버전이면 분석기를 부르지 않는다(400)")
     void consentIsRequiredBeforeAnalyzing() {
-        assertThatThrownBy(() -> controller.guestAnalyze(photo, null, null, false, "1.2"))
+        assertThatThrownBy(() -> controller.guestAnalyze(photo, left, right, false, "1.2"))
                 .isInstanceOf(IllegalArgumentException.class);
-        assertThatThrownBy(() -> controller.guestAnalyze(photo, null, null, true, "1.1"))
+        assertThatThrownBy(() -> controller.guestAnalyze(photo, left, right, true, "1.1"))
                 .isInstanceOf(IllegalArgumentException.class);
         verifyNoInteractions(guest);
     }
 
     @Test
-    @DisplayName("현재 버전에 동의했으면 분석한다")
+    @DisplayName("현재 버전에 동의했고 3장이 다 있으면 분석한다")
     void analyzesWithCurrentConsent() {
-        controller.guestAnalyze(photo, null, null, true, "1.2");
+        controller.guestAnalyze(photo, left, right, true, "1.2");
 
         verify(guest).analyze(any());
+    }
+
+    @Test
+    @DisplayName("★ 비회원은 3장 필수 — 측면이 하나라도 없으면 분석기를 부르지 않는다(400). 자체 모델이 세 방향을 모두 요구한다")
+    void requiresAllThreePhotos() {
+        assertThatThrownBy(() -> controller.guestAnalyze(photo, null, null, true, "1.2"))
+                .isInstanceOf(IllegalArgumentException.class);
+        assertThatThrownBy(() -> controller.guestAnalyze(photo, left, null, true, "1.2"))
+                .isInstanceOf(IllegalArgumentException.class);
+        assertThatThrownBy(() -> controller.guestAnalyze(photo, null, right, true, "1.2"))
+                .isInstanceOf(IllegalArgumentException.class);
+        verifyNoInteractions(guest);
     }
 
     @Test
