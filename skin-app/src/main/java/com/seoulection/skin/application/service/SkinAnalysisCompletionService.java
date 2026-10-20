@@ -9,6 +9,7 @@ import com.seoulection.skin.application.port.out.SkinAnalysisRawRepository;
 import com.seoulection.skin.application.port.out.SkinReportRepository;
 import com.seoulection.skin.domain.entity.SkinAnalysisRaw;
 import com.seoulection.skin.domain.entity.SkinReport;
+import com.seoulection.skin.domain.enums.PhotoAnalysisProvider;
 import com.seoulection.skin.domain.enums.SkinType;
 import com.seoulection.survey.application.service.SurveyFeatureResolver;
 import lombok.RequiredArgsConstructor;
@@ -46,7 +47,7 @@ import java.util.List;
 @RequiredArgsConstructor
 public class SkinAnalysisCompletionService {
 
-    static final String PROVIDER = "model";
+    static final String PROVIDER = PhotoAnalysisProvider.MODEL.code();
 
     private final SkinAnalysisRequestJpaRepository requests;
     private final SkinAnalysisRawRepository rawRepository;

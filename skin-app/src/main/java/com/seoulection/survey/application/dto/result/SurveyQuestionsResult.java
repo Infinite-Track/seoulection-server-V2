@@ -22,11 +22,14 @@ public record SurveyQuestionsResult(List<Question> questions) {
      *                {@code avoidances} 필드와, 그 외는 {@code answers[].questionKey}와 대응한다.
      * @param title   관리자가 수정하는 질문 문구
      * @param tier    {@code "CORE"}(사진 분석 여부와 무관하게 항상 노출) 또는
-     *                {@code "PHOTO_SUBSTITUTE"}(사진 분석을 안 받는 경로에서만 노출). 프론트가 "사진+설문"과
-     *                "설문만" 화면에서 보여줄 문항을 이 값으로 나눈다.
+     *                {@code "PHOTO_SUBSTITUTE"}(사진이 재지 않는 지표일 때만 노출).
+     * @param featureKey 이 문항의 답이 들어가는 피부 지표(예: {@code wrinkle_score}). 지표에 연결되지 않은 문항(기피 성분 등)은 {@code null}.
+     *                <b>사진이 있는 사용자</b>에게는 {@code PHOTO_SUBSTITUTE} 문항 가운데 {@code featureKey} 가 분석 결과의
+     *                {@code trustedCategoryKeys} 에 있는 것만 숨긴다 — 분석기마다 재는 지표가 달라서(자체 모델은 모공·주름·색소뿐)
+     *                tier 만으로 통째로 숨기면 블랙헤드·여드름·붉은기를 아무도 묻지 않게 된다.
      * @param options 노출 순서로 정렬된 활성 선택지
      */
-    public record Question(String key, String title, String tier, List<Option> options) {
+    public record Question(String key, String title, String tier, String featureKey, List<Option> options) {
     }
 
     /**
@@ -47,7 +50,7 @@ public record SurveyQuestionsResult(List<Question> questions) {
     }
 
     public static Question question(SurveyQuestion q, SurveyOptionCatalog catalog) {
-        return new Question(q.questionKey(), q.title(), q.tier().name(),
+        return new Question(q.questionKey(), q.title(), q.tier().name(), q.featureKey(),
                 catalog.activeOptions().stream().map(Option::from).toList());
     }
 }

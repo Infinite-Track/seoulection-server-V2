@@ -2,6 +2,7 @@ package com.seoulection.skin.application.service;
 
 import com.seoulection.contract.skin.AnalysisCompletedV1;
 import com.seoulection.contract.skin.AnalysisCompletedV1.AnalysisCompletedV1MetricsValue;
+import com.seoulection.skin.domain.enums.PhotoAnalysisProvider;
 import com.seoulection.skin.domain.vo.CategoryScore;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
@@ -31,6 +32,15 @@ class ModelReportMapperTest {
                 .isCloseTo(((1.0 - 2.0 / 6) + (1.0 - 1.0 / 6) + (1.0 - 2.0 / 6)) / 3, within(1e-9)); // 이마·미간·왼눈
         assertThat(scoreOf(categories, "melanin_score")).isCloseTo(1.0 - 1.0 / 4, within(1e-9)); // 이마·왼볼 둘 다 "1"
         assertThat(categories).allSatisfy(c -> assertThat(c.level()).isNull());
+    }
+
+    @Test
+    @DisplayName("🔴 매퍼가 만드는 지표 = 자체 모델이 믿는 지표(PhotoAnalysisProvider.MODEL) — 한쪽만 고치면 설문이 그 지표를 안 묻거나 두 번 묻는다")
+    void producedKeysEqualTrustedKeys() {
+        var categories = mapper.toCategories(event(sampleMetrics()));
+
+        assertThat(categories).extracting(CategoryScore::key)
+                .containsExactlyInAnyOrderElementsOf(PhotoAnalysisProvider.MODEL.trustedCategoryKeys());
     }
 
     @Test

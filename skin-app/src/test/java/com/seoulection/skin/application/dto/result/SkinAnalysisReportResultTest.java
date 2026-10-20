@@ -30,6 +30,18 @@ class SkinAnalysisReportResultTest {
                 new SkinCategoryResult("pores_score", "Pores", 0.3, "bad"),
                 new SkinCategoryResult("water_score", "Hydration", 0.6, "okay"));
         assertThat(result.topConcerns()).containsExactly("pores_score", "water_score");
+        assertThat(result.trustedCategoryKeys()).as("사진에서 온 지표만 — 수분은 설문").containsExactly("pores_score");
+    }
+
+    @Test
+    @DisplayName("AILabTools 리포트라도 CORE(수분 등)는 사진 지표로 치지 않는다. 모르는 분석기면 사진 지표가 없다")
+    void trustedKeysFollowProvider() {
+        var categories = List.of(new CategoryScore("water_score", 0.5), new CategoryScore("acne_score", 0.4));
+        var ailab = new SkinReport(6L, 1L, "raw", "ailabtools", null, "dry", categories, Instant.now(), null);
+        var unknown = new SkinReport(7L, 1L, "raw", "someone", null, "dry", categories, Instant.now(), null);
+
+        assertThat(SkinAnalysisReportResult.from(ailab, categories).trustedCategoryKeys()).containsExactly("acne_score");
+        assertThat(SkinAnalysisReportResult.from(unknown, categories).trustedCategoryKeys()).isEmpty();
     }
 
     @Test

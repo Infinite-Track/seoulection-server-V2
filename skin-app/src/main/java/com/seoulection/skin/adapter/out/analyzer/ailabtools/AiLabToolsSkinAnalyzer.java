@@ -3,6 +3,7 @@ package com.seoulection.skin.adapter.out.analyzer.ailabtools;
 import com.seoulection.skin.application.port.out.SkinAnalyzer;
 import com.seoulection.skin.application.dto.command.SkinImageSet;
 import com.seoulection.skin.application.dto.result.SkinAnalysisResult;
+import com.seoulection.skin.domain.enums.PhotoAnalysisProvider;
 import com.seoulection.skin.application.dto.result.SkinCategoryReport;
 import com.seoulection.skin.domain.exception.SkinAnalysisException;
 import org.springframework.beans.factory.annotation.Value;
@@ -113,7 +114,7 @@ public class AiLabToolsSkinAnalyzer implements SkinAnalyzer {
             Instant analyzedAt = Instant.now();
             SkinCategoryReport report = mapper.toReport(response, analyzedAt);
             org.bson.Document raw = org.bson.Document.parse(rawJson);
-            return new SkinAnalysisResult(report, "ailabtools", analyzedAt, raw);
+            return new SkinAnalysisResult(report, PhotoAnalysisProvider.AILABTOOLS.code(), analyzedAt, raw);
         } catch (SkinAnalysisException e) {
             throw e; // 의도된 분류(NO_FACE/BAD_IMAGE)는 그대로 전파
         } catch (RuntimeException e) {
