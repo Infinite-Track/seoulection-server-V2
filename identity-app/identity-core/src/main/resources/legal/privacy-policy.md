@@ -47,9 +47,11 @@ and chooses to save it, in which case only the skin scores—not the
 photograph—are saved as that Member's skin report.
 
 Guests may optionally submit free-text feedback about recommendations. We
-retain the submitted feedback text to improve the Service, and if the Guest
-later signs in and saves the analysis, the feedback is linked to that Member
-account.
+retain the submitted feedback text to improve the Service without a fixed
+retention period, and if the Guest later signs in and saves the analysis, the
+feedback is linked to that Member account. Feedback that is not linked to an
+account carries no information identifying the Guest, so please do not include
+personal information such as your name or contact details in it.
 
 Guest questionnaire answers and recommendation results are used only while
 processing the request and displaying the result. They are not stored in
@@ -213,7 +215,7 @@ behalf, including:
 | Amazon Web Services (AWS) | Account, report, preference, and service data, and facial photographs for skin analysis | Cloud hosting and infrastructure in us-east-1 (Northern Virginia, United States), including running MySeoulection's own AI skin-analysis model |
 | AWS cloud storage | Facial photographs uploaded by Members for AI Skin Scan | Private storage for analysis in us-east-1 (Northern Virginia, United States); automatically deleted one day after upload |
 | PostgreSQL hosted within AWS | Structured account, report, preference, and service data | Database storage in us-east-1 (Northern Virginia, United States) |
-| MongoDB operated on AWS EC2 | Raw output of the AI skin-analysis model | Stored in us-east-1 (Northern Virginia, United States) until the Member deletes the skin-analysis data or account |
+| Amazon DocumentDB (AWS) | Raw output of the AI skin-analysis model | Stored in us-east-1 (Northern Virginia, United States) until the Member deletes the skin-analysis data or account |
 | Authentication and security providers | Account and technical data | Login, security, and fraud prevention |
 | Analytics providers | Identifiers, device data, and app events | Analytics and service improvement |
 | Support providers | Account and communication data | Customer support |
@@ -258,7 +260,7 @@ requirements.
 | Facial photograph for a Guest's one-time analysis | Used only while processing that analysis request; not stored in cloud storage or databases | Not applicable (not stored) |
 | Stored skin reports and derived scores | Until the Member deletes the skin-analysis data or account | Delete from active systems after a verified deletion request |
 | Raw analysis-model output stored by MySeoulection | Until the Member deletes the skin-analysis data or account | Delete the linked raw output from active systems after a verified deletion request |
-| Free-text recommendation feedback submitted by Guests | Retained as needed for service improvement; linked to the account if the Guest signs in and saves the analysis | If linked to an account, delete from active systems without undue delay after the verified request |
+| Free-text recommendation feedback submitted by Guests | Retained for service improvement without a fixed retention period; linked to the account if the Guest signs in and saves the analysis | If linked to an account, delete from active systems without undue delay after the verified request |
 | Survey and preference data | Until the user deletes the account | Delete from active systems without undue delay after the verified request |
 | Recommendation history, feedback, likes, and saved products | Until the user deletes the account | Delete from active systems without undue delay after the verified request |
 | Account-linked product searches and retailer-link click records | Until the user deletes the account | Delete account-linked records from active systems without undue delay; selected measurements may be included only in the de-identified aggregate statistics described below |

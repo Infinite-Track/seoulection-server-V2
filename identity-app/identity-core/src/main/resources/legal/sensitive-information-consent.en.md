@@ -53,9 +53,11 @@ scores—not the image—saved as that Member's skin report, after which the Mem
 skin-report retention terms in Section 3 apply.
 
 A Guest may optionally submit free-text feedback about recommendations. We
-retain the submitted feedback text to improve the Service, and if the Guest
-later signs in and saves the analysis, the feedback is linked to that Member
-account.
+retain the submitted feedback text to improve the Service without a fixed
+retention period, and if the Guest later signs in and saves the analysis, the
+feedback is linked to that Member account. Feedback that is not linked to an
+account carries no information identifying the Guest, so please do not include
+personal information such as your name or contact details in it.
 
 ### Right to Refuse Consent
 
