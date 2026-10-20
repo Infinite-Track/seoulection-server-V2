@@ -15,7 +15,8 @@ import static org.assertj.core.api.Assertions.*;
 
 @Testcontainers
 class ProductEnrichmentRepositoryTest {
-    @Container static MongoDBContainer db = new MongoDBContainer("mongo:8");
+    // mongo:8 은 CI 러너 커널(7.0)에서 기동을 멈춘다 — TestcontainersConfiguration 주석 참고.
+    @Container static MongoDBContainer db = new MongoDBContainer("mongo:7.0");
     MongoClient client;
     MongoTemplate mongo;
     ProductEnrichmentRepository repository;
