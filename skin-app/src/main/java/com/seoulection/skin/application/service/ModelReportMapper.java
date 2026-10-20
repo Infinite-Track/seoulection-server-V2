@@ -36,11 +36,7 @@ import java.util.function.Function;
 @Component
 public class ModelReportMapper {
 
-    /** 모델의 등급 한 개 — 등급 문자열과 기대 등급(연속값). 둘 다 없을 수 있다. */
-    public record Grade(String grade, Double expected) {
-    }
-
-    /** 비동기 경로: 완료 이벤트(계약 0.7.0)의 부위별 {@code metrics}. */
+    /** 완료 이벤트(계약 0.7.0)의 부위별 {@code metrics}. 비회원 동기 HTTP 응답도 같은 모양이라 같이 쓴다. */
     public List<CategoryScore> toCategories(AnalysisCompletedV1 event) {
         var metrics = event.metrics();
         if (metrics == null) {
@@ -63,25 +59,6 @@ public class ModelReportMapper {
         return List.copyOf(categories);
     }
 
-    /**
-     * 등급 세 개 → 표준 지표. 비동기(완료 이벤트)와 동기(비회원 HTTP) 경로가 같은 규칙을 쓴다.
-     *
-     * @param reference 로그용 식별자(요청 id 등)
-     */
-    public List<CategoryScore> toCategories(String reference, Grade pore, Grade wrinkle, Grade pigment) {
-        List<CategoryScore> categories = new ArrayList<>();
-        score(reference, ModelGrade.PORE, pore)
-                .ifPresent(s -> categories.add(new CategoryScore(SkinCategory.PORES_SCORE.key(), s)));
-        score(reference, ModelGrade.WRINKLE, wrinkle)
-                .ifPresent(s -> categories.add(new CategoryScore(SkinCategory.WRINKLE_SCORE.key(), s)));
-        score(reference, ModelGrade.PIGMENT, pigment)
-                .ifPresent(s -> categories.add(new CategoryScore(SkinCategory.MELANIN_SCORE.key(), s)));
-        if (categories.isEmpty()) {
-            throw new IllegalStateException("모델 등급을 하나도 해석하지 못했다: " + reference);
-        }
-        return List.copyOf(categories);
-    }
-
     /** 그 등급을 가진 부위들의 건강도 평균. 해석할 수 있는 부위가 없으면 빈 값. */
     private OptionalDouble average(String requestId, ModelGrade kind, List<AnalysisCompletedV1MetricsValue> regions,
                                    Function<AnalysisCompletedV1MetricsValue, String> gradeOf) {
@@ -98,23 +75,5 @@ public class ModelReportMapper {
                 .filter(OptionalDouble::isPresent)
                 .mapToDouble(OptionalDouble::getAsDouble)
                 .average();
-    }
-
-    /** 기대 등급이 있으면 그걸로, 없으면 등급 문자열로. 둘 다 못 쓰면 빈 값. */
-    private OptionalDouble score(String reference, ModelGrade kind, Grade value) {
-        if (value == null) {
-            return OptionalDouble.empty();
-        }
-        if (value.expected() != null) {
-            return OptionalDouble.of(kind.healthScoreOfExpected(value.expected()));
-        }
-        if (value.grade() == null) {
-            return OptionalDouble.empty();
-        }
-        OptionalDouble fromGrade = kind.healthScoreOf(value.grade());
-        if (fromGrade.isEmpty()) {
-            log.warn("모르는 모델 등급은 건너뛴다: {} kind={} grade={}", reference, kind, value.grade());
-        }
-        return fromGrade;
     }
 }
