@@ -17,6 +17,7 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import tools.jackson.databind.ObjectMapper;
 
+import java.time.Instant;
 import java.util.Arrays;
 import java.util.List;
 
@@ -28,7 +29,7 @@ import java.util.List;
  *   <li>이벤트 본문을 모델 원문으로 Mongo 에 남긴다(provider=model, 요청 id·모델 버전·실제 쓴 사진 방향 포함). 부위별 결과는 여기에만
  *       남는다. AILabTools 그림자 원문과
  *       {@code requestId} 로 묶여 비교 자료가 된다.</li>
- *   <li>얼굴 전체 등급({@code totalScore})을 모공·주름·색소 점수로 바꾸고({@link ModelReportMapper}), 피부 타입은 설문({@code SKIN_TYPE_CHECK})에서
+ *   <li>부위별 등급({@code metrics})을 모공·주름·색소 점수로 바꾸고({@link ModelReportMapper}), 피부 타입은 설문({@code SKIN_TYPE_CHECK})에서
  *       채워 {@code skin_report}(provider=model) 를 저장한다. 설문이 "모름"이거나 없으면 피부 타입은 비운다.</li>
  *   <li>요청 행에 리포트 id 와, SSE 로 보낼 본문(설문과 합친 최종 리포트)을 남긴다.</li>
  * </ol>
@@ -68,20 +69,23 @@ public class SkinAnalysisCompletionService {
             return request;
         }
 
+        // 계약 0.7.0 — 워커는 occurredAt 을 싣지 않는다. 없으면 받은 시각을 분석 시각으로 쓴다.
+        Instant completedAt = event.occurredAt() != null ? event.occurredAt() : Instant.now();
         if (event.status() == AnalysisCompletedV1.AnalysisCompletedV1Status.SUCCEEDED) {
-            succeed(request, event, payload);
+            succeed(request, event, payload, completedAt);
         } else {
             String reason = event.failureReason() == null ? null : event.failureReason().name();
-            request.fail(reason, toJson(SkinAnalysisRequestResult.failed(event.requestId(), reason)), event.occurredAt());
+            request.fail(reason, toJson(SkinAnalysisRequestResult.failed(event.requestId(), reason)), completedAt);
             quota.refund(request.getUserId(), reason);
         }
         return requests.save(request);
     }
 
-    private void succeed(SkinAnalysisRequestJpaEntity request, AnalysisCompletedV1 event, String payload) {
+    private void succeed(SkinAnalysisRequestJpaEntity request, AnalysisCompletedV1 event, String payload,
+                         Instant completedAt) {
         // 1) 모델 원문 → Mongo 먼저(동기 경로와 같은 순서). 부여된 id 를 리포트가 가리킨다.
         SkinAnalysisRaw raw = rawRepository.save(new SkinAnalysisRaw(
-                null, PROVIDER, event.modelVersion(), event.requestId(), event.occurredAt(),
+                null, PROVIDER, event.modelVersion(), event.requestId(), completedAt,
                 org.bson.Document.parse(payload), usedViews(event, request)));
 
         // 2) 등급 → 점수, 피부 타입 ← 설문. 설문 값 자체는 저장하지 않는다(조회 때 합친다).
@@ -90,12 +94,12 @@ public class SkinAnalysisCompletionService {
                 request.getUserId(), raw.id(), PROVIDER, event.modelVersion(),
                 knownSkinTypeCode(survey.skinTypeCode()),
                 modelReportMapper.toCategories(event),
-                event.occurredAt(), request.getPhotoSharpness()));
+                completedAt, request.getPhotoSharpness()));
 
         // 3) SSE·재접속용 본문은 동기 /analyze 응답과 같은 리포트 형태.
         var result = SkinAnalysisReportResult.from(report, skinScoreCombiner.combine(report.categories(), survey));
         request.succeed(report.id(), toJson(SkinAnalysisRequestResult.succeeded(event.requestId(), result)),
-                event.occurredAt());
+                completedAt);
     }
 
     /** 모델이 실제로 쓴 사진 방향(usedViews). 안 왔으면 요청에 들어간 방향으로 — 3장을 보냈어도 모델이 한 장을 버렸을 수 있다. */

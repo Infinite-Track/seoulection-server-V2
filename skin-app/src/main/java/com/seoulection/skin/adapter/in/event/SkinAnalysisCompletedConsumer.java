@@ -23,8 +23,10 @@ public class SkinAnalysisCompletedConsumer {
     @KafkaListener(topics = AnalysisCompletedV1.TOPIC)
     public void consume(String payload) {
         AnalysisCompletedV1 event = objectMapper.readValue(payload, AnalysisCompletedV1.class);
-        if (!AnalysisCompletedV1.EVENT_TYPE.equals(event.eventType())
-                || event.schemaVersion() != AnalysisCompletedV1.SCHEMA_VERSION) {
+        // 계약 0.7.0 — 이 이벤트는 봉투가 선택이다(모델 워커가 싣지 않는다). 실려 왔을 때만 맞는지 본다.
+        // 중복은 eventId 가 아니라 requestId 로 거른다(완료 서비스가 이미 끝난 요청을 건너뛴다).
+        if ((event.eventType() != null && !AnalysisCompletedV1.EVENT_TYPE.equals(event.eventType()))
+                || (event.schemaVersion() != null && event.schemaVersion() != AnalysisCompletedV1.SCHEMA_VERSION)) {
             throw new IllegalArgumentException("Unsupported skin analysis completed contract");
         }
         var request = completion.complete(event, payload);
