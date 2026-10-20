@@ -72,7 +72,10 @@ class SkinAnalysisRequestServiceTest {
         var event = (AnalysisRequestedV1) eventCaptor.getValue();
         assertThat(event.requestId()).isEqualTo(result.requestId());
         assertThat(event.userId()).isEqualTo("42");
-        assertThat(event.images()).hasSize(3);
+        assertThat(event.images()).as("계약 0.7.0 — 방향 키 객체, 값은 s3:// URI").isEqualTo(new AnalysisRequestedV1.AnalysisRequestedV1Images(
+                "s3://skin-bucket/analysis/request/front",
+                "s3://skin-bucket/analysis/request/left",
+                "s3://skin-bucket/analysis/request/right"));
 
         verify(shadow).submit(result.requestId(), images);
         assertThat(result.status()).isEqualTo("PENDING");

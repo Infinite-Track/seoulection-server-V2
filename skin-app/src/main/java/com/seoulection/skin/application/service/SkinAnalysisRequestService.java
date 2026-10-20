@@ -11,8 +11,11 @@ import org.springframework.kafka.core.KafkaTemplate;
 import org.springframework.stereotype.Service;
 
 import java.time.Instant;
+import java.util.List;
+import java.util.Map;
 import java.util.UUID;
 import java.util.concurrent.TimeUnit;
+import java.util.stream.Collectors;
 
 /**
  * 비동기 피부 분석 요청 — 자체 모델(Kafka 워커)에게 사진을 넘긴다. 리포트는 여기서 만들지 않는다.
@@ -45,11 +48,7 @@ public class SkinAnalysisRequestService {
         var stored = storeOrRefund(requestId, images, userId);
         try {
             requests.saveAndFlush(new SkinAnalysisRequestJpaEntity(requestId, userId, sharpness, images.poses()));
-            var eventImages = stored.stream()
-                    .map(image -> new AnalysisRequestedV1.AnalysisRequestedV1ImagesItem(
-                            AnalysisRequestedV1.AnalysisRequestedV1ImagesItemPose.valueOf(image.pose()),
-                            image.bucket(), image.key()))
-                    .toList();
+            var eventImages = toEventImages(stored);
             // 계약 0.5.0 부터 sharpness 는 이벤트에 싣지 않는다 — 요청 행이 들고 있다가 리포트가 만들어질 때 옮긴다.
             var event = new AnalysisRequestedV1(
                     UUID.randomUUID().toString(),
@@ -69,6 +68,18 @@ public class SkinAnalysisRequestService {
 
         shadow.submit(requestId, images);
         return SkinAnalysisRequestResult.pending(requestId);
+    }
+
+    /**
+     * 계약 0.7.0 — 방향 키 객체 {@code {"front": "s3://…", "left": …, "right": …}}. 모델 워커와 처음 합의한 모양이다
+     * (0.6.0 까지 계약이 {@code [{pose, bucket, key}]} 배열로 잘못 적혀 있어, 워커가 모든 요청을 MODEL_ERROR 로 실패시켰다).
+     * 측면을 안 찍었으면 left·right 는 null 이고, 직렬화에서 빠지거나 null 로 나가도 워커는 "없음"으로 읽는다.
+     */
+    static AnalysisRequestedV1.AnalysisRequestedV1Images toEventImages(List<SkinImageStorage.StoredImage> stored) {
+        Map<String, String> uris = stored.stream().collect(Collectors.toMap(
+                SkinImageStorage.StoredImage::pose,
+                image -> "s3://%s/%s".formatted(image.bucket(), image.key())));
+        return new AnalysisRequestedV1.AnalysisRequestedV1Images(uris.get("front"), uris.get("left"), uris.get("right"));
     }
 
     private java.util.List<SkinImageStorage.StoredImage> storeOrRefund(String requestId, SkinImageSet images, Long userId) {
