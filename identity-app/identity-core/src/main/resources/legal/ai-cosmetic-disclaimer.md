@@ -1,7 +1,7 @@
 # AI Skin Analysis & Cosmetic Disclaimer
 
-> Effective date: August 15, 2026
-> Version: 1.0
+> Effective date: October 21, 2026
+> Version: 1.2
 
 This plain-language notice supplements and is incorporated into the
 MySeoulection Terms of Service. It is displayed separately so that important AI,
@@ -22,11 +22,12 @@ other information you provide. Lighting, camera quality, image angle, makeup,
 distance, compression, and other conditions may affect the result. Results may
 be incomplete, inconsistent, or incorrect and may change between scans.
 
-AILabTools does not provide a fixed test-retest repeatability range or a
-confidence score for every skin metric. Small differences between scans may
-reflect changes in lighting, distance, angle, exposure, reflections, or camera
-processing rather than an actual change in your skin. Some AILabTools metrics
-may also apply a minimum returned score of 30. Results should therefore be
+AI Skin Scan is performed by MySeoulection's own AI skin-analysis model, which
+does not provide a fixed test-retest repeatability range or a confidence score
+for every skin metric. Small differences between scans may reflect changes in
+lighting, distance, angle, exposure, reflections, or camera processing rather
+than an actual change in your skin. Results for the same photograph may also
+change when the analysis-model version changes. Results should therefore be
 interpreted as general cosmetic references and long-term trends, not as precise
 or absolute measurements.
 

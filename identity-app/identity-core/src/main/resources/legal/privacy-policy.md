@@ -1,7 +1,7 @@
 # MySeoulection Privacy Policy
 
-> Effective date: August 15, 2026
-> Version: 1.0
+> Effective date: October 21, 2026
+> Version: 1.2
 
 This Privacy Policy explains how 만나봄, doing business as MySeoulection
 (“MySeoulection,” “we,” “us,” or “our”), collects, uses, discloses, retains, and deletes personal
@@ -35,46 +35,66 @@ links without providing account credentials. If a Guest provides separate
 optional consent, the questionnaire may include pregnancy, breastfeeding,
 allergy, or similar health-related questions so potentially unsuitable products
 can be excluded. Those answers are used only while processing the recommendation
-request and are not stored in MySeoulection's server databases. Facial-photo
-analysis is not available to Guests.
+request and are not stored in MySeoulection's server databases.
+
+On the advertising landing path, a Guest may use a one-time AI skin analysis of a
+facial photograph after giving a separate one-time photo-analysis consent. The
+photograph is sent directly to an analysis server operated by MySeoulection, is
+used only to process that request, and is not stored in cloud storage or in
+databases. The result is returned to the browser and used temporarily. It is not
+linked to any Member record or recommendation history unless the Guest signs in
+and chooses to save it, in which case only the skin scores—not the
+photograph—are saved as that Member's skin report.
+
+Guests may optionally submit free-text feedback about recommendations. We
+retain the submitted feedback text to improve the Service, and if the Guest
+later signs in and saves the analysis, the feedback is linked to that Member
+account.
 
 Guest questionnaire answers and recommendation results are used only while
 processing the request and displaying the result. They are not stored in
 MySeoulection's Member, skin-analysis, or recommendation-history databases.
 Temporary screen state may remain in browser memory or sessionStorage, but it
-is not transferred to a Member account. Device, log, cookie, and analytics
+is not transferred to a Member account except where the Guest signs in and
+chooses to save a photo-analysis result as described above. Device, log, cookie, and analytics
 information may still be processed under the separate terms below.
 
 ### Facial photograph
 
-When a Member uses AI Skin Scan, MySeoulection receives the photograph long
-enough to transmit it to AILabTools. MySeoulection does not intentionally retain
-the original photograph after the analysis request is completed.
+MySeoulection does not send facial photographs to any external face-analysis
+provider or external analysis API. Skin analysis is performed by MySeoulection's
+own AI skin-analysis model running on servers that MySeoulection operates on
+Amazon Web Services (AWS) in us-east-1 (Northern Virginia, United States).
 
-AILabTools states that it processes the photograph temporarily in memory on
-servers located in Singapore and automatically discards it after the analysis
-is completed. AILabTools also states that successfully generated skin-analysis
-results are returned directly to MySeoulection and are not retained by
-AILabTools. AILabTools does not share or transfer uploaded photographs or
-skin-analysis results to third parties or subprocessors.
+When a Member uses AI Skin Scan, the front photograph and any optional left- and
+right-side photographs are uploaded to MySeoulection's private cloud storage for
+analysis. Uploaded photographs are automatically deleted one day after upload;
+the deletion may take up to one additional day to complete.
+
+For a Guest's one-time photo analysis, the photograph is sent directly to
+MySeoulection's analysis server, is used only to process that request, and is
+not stored in cloud storage or in databases.
 
 ### Skin-analysis information
 
-We may store information derived from the analysis, such as:
+We may store the following information derived from a Member's analysis:
 
-- estimated skin type;
-- cosmetic skin-category scores;
-- top cosmetic skin concerns;
-- analysis date and provider;
-- technical response data returned by the analysis provider; and
+- cosmetic skin-category scores (for example, pores, wrinkles, and
+  pigmentation);
+- analysis date and analysis-model version;
+- the analysis model's raw output (such as grades, region-level results,
+  estimated pore count, wrinkle measurements, and estimated skin age); and
 - an identifier linking the processed report to the Member account.
 
-We retain the face-analysis providers' complete raw responses with the Member
-account to provide and reproduce results, investigate errors, and verify
-analysis quality. Raw responses and selected skin scores and report fields are
-retained until the Member requests deletion of the skin-analysis data or
-deletes the account. Following a verified deletion request, we delete the raw
-responses and linked reports from MySeoulection's active systems, except for
+Skin type is not estimated from the photograph; we use the answer the user
+provides in the questionnaire. Top cosmetic skin concerns are calculated from
+the combined category scores when the result is displayed.
+
+We retain the analysis model's raw output with the Member account to provide
+and reproduce results, investigate errors, and verify analysis quality. Raw
+output and selected skin scores and report fields are retained until the Member
+requests deletion of the skin-analysis data or deletes the account. Following a
+verified deletion request, we delete the raw output and linked reports from MySeoulection's active systems, except for
 limited records that must be retained by law.
 
 ### Preferences and activity
@@ -103,7 +123,7 @@ We use Google Analytics 4 and PostHog only for service analytics,
 reliability, and product improvement. These providers may receive a random
 device or browser identifier, device and browser type, timestamp, page or
 screen category, feature used, error status, retailer-link click event, broad
-age band, and estimated skin-type code. A link click does not necessarily mean
+age band, and skin-type code. A link click does not necessarily mean
 that a purchase occurred.
 
 For Members, MySeoulection may also store account-linked product interaction
@@ -114,8 +134,8 @@ recommendations. These account-linked signals are not sent to Google Analytics
 
 We do not send our internal Member user ID, email address, nickname, facial
 photograph, questionnaire answers, exact birth year, total or category-level
-skin scores, allergy, pregnancy, or other health-related information, or raw
-AILabTools responses to Google Analytics 4 or PostHog.
+skin scores, allergy, pregnancy, or other health-related information, or the
+AI skin-analysis model's raw output to Google Analytics 4 or PostHog.
 Broad age bands and skin-type codes are used only to measure aggregate service
 trends and are not used for advertising targeting.
 
@@ -154,10 +174,11 @@ We use personal information to:
 
 We do not use AI Skin Scan to identify or authenticate users.
 
-MySeoulection and AILabTools use uploaded photographs only to perform the
-requested skin analysis. They do not use facial photographs, raw provider
-responses, or skin-analysis results to train or fine-tune AI models or for
-algorithm development.
+MySeoulection uses uploaded photographs only to perform the requested skin
+analysis. We do not use facial photographs, the analysis model's raw output, or
+skin-analysis results to train or fine-tune AI models or for algorithm
+development. If we wish to use them for such purposes in the future, we will
+first obtain separate consent.
 
 ## 4. First-Scan Consent
 
@@ -166,16 +187,21 @@ describing:
 
 - the photograph and facial information being processed;
 - the purpose of processing;
-- the identity of AILabTools as the face-analysis provider;
-- whether MySeoulection and the provider retain the photograph or output;
+- who analyzes the photograph (MySeoulection's own AI skin-analysis model) and
+  where it is processed;
+- whether MySeoulection retains the photograph or output;
 - the applicable retention periods; and
 - how to withdraw consent.
 
 We record the Member identifier, consent time, and consent-notice version. The
 consent applies to later scans performed under the same disclosed purpose and
 material terms while the current document version remains in effect. We request
-new consent if the provider, purpose, data use, or retention terms materially
-change.
+new consent if the analyzing party, purpose, data use, or retention terms
+materially change.
+
+When a Guest uses photo analysis, we obtain the separate Guest one-time AI skin
+analysis consent in the Consent to the Processing of Sensitive Information
+before the camera is enabled.
 
 ## 5. How We Disclose Information
 
@@ -184,16 +210,18 @@ behalf, including:
 
 | Recipient category | Data | Purpose |
 |---|---|---|
-| AILabTools | Facial photograph and analysis inputs | AI Skin Scan; transient processing in Singapore |
-| Amazon Web Services (AWS) | Account, report, preference, and service data | Hosting and infrastructure in us-east-1 (Northern Virginia, United States) |
+| Amazon Web Services (AWS) | Account, report, preference, and service data, and facial photographs for skin analysis | Cloud hosting and infrastructure in us-east-1 (Northern Virginia, United States), including running MySeoulection's own AI skin-analysis model |
+| AWS cloud storage | Facial photographs uploaded by Members for AI Skin Scan | Private storage for analysis in us-east-1 (Northern Virginia, United States); automatically deleted one day after upload |
 | PostgreSQL hosted within AWS | Structured account, report, preference, and service data | Database storage in us-east-1 (Northern Virginia, United States) |
-| MongoDB operated on AWS EC2 | Complete raw face-analysis provider response | Stored in us-east-1 (Northern Virginia, United States) until the Member deletes the skin-analysis data or account |
+| MongoDB operated on AWS EC2 | Raw output of the AI skin-analysis model | Stored in us-east-1 (Northern Virginia, United States) until the Member deletes the skin-analysis data or account |
 | Authentication and security providers | Account and technical data | Login, security, and fraud prevention |
 | Analytics providers | Identifiers, device data, and app events | Analytics and service improvement |
 | Support providers | Account and communication data | Customer support |
 
-AILabTools does not share or transfer uploaded photographs or skin-analysis
-results to third parties or subprocessors.
+MySeoulection does not provide facial photographs or skin-analysis results to
+any external face-analysis provider. AWS provides the infrastructure for the
+servers and storage that MySeoulection operates, and skin analysis is performed
+by MySeoulection's own AI skin-analysis model.
 
 We may also disclose information:
 
@@ -226,11 +254,11 @@ requirements.
 
 | Data category | While account is active | After verified account deletion |
 |---|---|---|
-| Original facial photograph on MySeoulection systems | Not retained after request processing | Not retained |
-| Photograph processed by AILabTools | In-memory processing only; AILabTools states that it is discarded after analysis | Not retained by AILabTools |
-| Successful analysis output at AILabTools | Returned directly to MySeoulection; AILabTools states that it is not retained | Not retained by AILabTools |
+| Facial photographs uploaded by Members for AI Skin Scan | Automatically deleted one day after upload; deletion may take up to one additional day to complete | Automatically deleted under the one-day period above |
+| Facial photograph for a Guest's one-time analysis | Used only while processing that analysis request; not stored in cloud storage or databases | Not applicable (not stored) |
 | Stored skin reports and derived scores | Until the Member deletes the skin-analysis data or account | Delete from active systems after a verified deletion request |
-| Raw provider response stored by MySeoulection | Until the Member deletes the skin-analysis data or account | Delete the linked raw responses from active systems after a verified deletion request |
+| Raw analysis-model output stored by MySeoulection | Until the Member deletes the skin-analysis data or account | Delete the linked raw output from active systems after a verified deletion request |
+| Free-text recommendation feedback submitted by Guests | Retained as needed for service improvement; linked to the account if the Guest signs in and saves the analysis | If linked to an account, delete from active systems without undue delay after the verified request |
 | Survey and preference data | Until the user deletes the account | Delete from active systems without undue delay after the verified request |
 | Recommendation history, feedback, likes, and saved products | Until the user deletes the account | Delete from active systems without undue delay after the verified request |
 | Account-linked product searches and retailer-link click records | Until the user deletes the account | Delete account-linked records from active systems without undue delay; selected measurements may be included only in the de-identified aggregate statistics described below |
@@ -245,7 +273,13 @@ requirements.
 
 ### Guest-data processing
 
-Guests are not offered facial-photo analysis or stored skin reports.
+Guests may be offered a one-time facial-photo analysis after separate consent,
+but not stored skin reports. A Guest's photograph is used only to process that
+request on MySeoulection's analysis server and is not stored in cloud storage or
+databases. The result is used temporarily in the browser, and only if the Guest
+signs in and chooses to save it are the skin scores—not the photograph—saved as
+the Member's skin report. Free-text recommendation feedback that a Guest
+optionally submits is retained to improve the Service.
 Health-related questionnaire items are offered only after separate optional
 consent. General questionnaire answers, consented health-related answers, and
 recommendation results are used only while processing the request and
@@ -275,7 +309,7 @@ they are deleted.
 
 These statistics may include:
 
-- aggregate trends by broad age band, estimated skin type, and skin-score
+- aggregate trends by broad age band, skin type, and skin-score
   range;
 - how often a product was recommended;
 - aggregate save, like, dislike, removal, and recommendation-acceptance rates;
@@ -287,8 +321,8 @@ These statistics may include:
   cosmetic skin-concern groups; and
 - aggregate model-quality and error metrics.
 
-We do not include original photographs, facial geometry, raw face-analysis
-responses, or individual recommendation timelines in these retained
+We do not include original photographs, facial geometry, the analysis model's
+raw output, or individual recommendation timelines in these retained
 statistics. Before retaining them, we remove direct identifiers and stable
 account, device, advertising, session, recommendation, and scan identifiers.
 This includes removing the internal user or account identifier used while the
@@ -307,22 +341,23 @@ recommendations.
 ## 7. Deleting Skin Analysis Data
 
 You may request deletion of your stored skin reports, derived scores, and
-associated raw provider responses without deleting your account through:
+associated raw analysis-model output without deleting your account through:
 
 Settings → Legal & Privacy → Delete Skin Analysis Data
 
-Guests are not offered facial-photo analysis or stored skin reports, so this
-skin-analysis deletion control does not apply to them. A Guest's general
+A Guest's photo-analysis result is not kept as a Member skin report unless the
+Guest signs in and saves it, so this skin-analysis deletion control does not
+apply to Guests. A Guest's general
 questionnaire answers and, after separate optional consent, pregnancy,
 breastfeeding, and allergy answers are used only while processing the request
 and are not stored in MySeoulection's server databases.
 
 When you delete your skin-analysis data, we delete the stored report, derived
-scores, associated raw provider response, and recommendations linked to that
-report from active MySeoulection systems without undue delay after verifying
-the request. AILabTools does not retain successfully processed photographs or
-analysis results, so there is normally no corresponding photograph or result
-stored there to delete. Residual backup copies remain isolated from ordinary
+scores, associated raw analysis-model output, and recommendations linked to
+that report from active MySeoulection systems without undue delay after
+verifying the request. Facial photographs uploaded for analysis are
+automatically deleted one day after upload regardless of a deletion request;
+the deletion may take up to one additional day to complete. Residual backup copies remain isolated from ordinary
 use until overwritten through the normal backup cycle. If a backup is restored,
 the deletion request is reapplied before ordinary use.
 
@@ -344,8 +379,9 @@ linked to the account, subject to the limited exceptions below. Before or as
 part of deletion, selected measurements may be irreversibly transformed into
 the de-identified aggregate statistics described in Section 6.
 
-This section applies only to Members. Guests do not have an account,
-facial-photo analysis record, or stored skin report to delete. Guest
+This section applies only to Members. Guests do not have an account or stored
+skin report to delete, and photographs from a Guest's one-time analysis are not
+stored. Guest
 questionnaire answers—including pregnancy, breastfeeding, and allergy answers
 provided after separate optional consent—and general recommendation results
 are used only while processing the request and are not stored in MySeoulection's
@@ -390,8 +426,9 @@ Submit requests to `seoulection00@gmail.com`. We may verify your identity and
 may deny or limit a request where permitted by law. We will not discriminate
 against you for exercising applicable privacy rights.
 
-Guests are not offered facial-photo analysis, stored skin reports, or an
-account-linked recommendation history. Their questionnaire answers, including
+A Guest's facial-photo analysis is processed one time after consent, and
+Guests are not offered stored skin reports or an account-linked recommendation
+history. Their questionnaire answers, including
 pregnancy, breastfeeding, and allergy answers provided after separate optional
 consent, are used only while processing the request and are not stored in
 MySeoulection's server databases. This does not waive any privacy right provided
@@ -411,7 +448,8 @@ You must be at least 14 years old to create a Member account or use the Guest
 questionnaire and recommendation features.
 
 We request a neutral, self-reported age confirmation before a Guest begins the
-general questionnaire or a Member begins AI Skin Scan, and we request a birth
+general questionnaire or a one-time AI skin analysis or a Member begins AI Skin
+Scan, and we request a birth
 year during sign-up. A user who reports being under 14 is blocked from these
 features and from creating an account. The age check is a self-attestation and
 is not a verified identity or age-verification service.
@@ -431,8 +469,10 @@ contractual and organizational safeguards where required.
 
 Account, recommendation, and stored skin-report data are hosted by Amazon Web
 Services (AWS) in us-east-1 (Northern Virginia, United States), using
-PostgreSQL hosted within AWS. Facial photographs are transmitted to AILabTools
-for skin analysis and are temporarily processed in Singapore. Google Analytics
+PostgreSQL hosted within AWS. Personal information, including facial
+photographs, is processed and stored for skin analysis in the same us-east-1
+region (Northern Virginia, United States) and is not transmitted to any external
+face-analysis provider. Google Analytics
 and PostHog may process
 analytics information in the United States and other countries in which they
 or their subprocessors operate. Where required, we use contractual and

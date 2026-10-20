@@ -1,7 +1,7 @@
 # MySeoulection Terms of Service
 
-> Effective date: August 15, 2026
-> Version: 1.0
+> Effective date: October 21, 2026
+> Version: 1.2
 
 These Terms of Service (“Terms”) govern your access to and use of MySeoulection,
 including our website, mobile application, AI-assisted cosmetic skin analysis,
@@ -21,8 +21,9 @@ available feature without creating or signing in to an account. These Terms
 apply to both Members and Guests.
 
 You must be at least 14 years old to create a Member account or use the Guest
-questionnaire and recommendation features. AI Skin Scan is available only to
-Members who complete the required consents. You may not use the Service if
+questionnaire and recommendation features. AI Skin Scan is available to
+Members who complete the required consents and to Guests on the advertising
+landing path who give a separate one-time photo-analysis consent. You may not use the Service if
 applicable law prohibits you from doing so.
 
 You represent that the information you provide is accurate and that any photo
@@ -40,7 +41,9 @@ follow retailer links without creating an account. If a Guest provides separate
 optional consent, the questionnaire may include pregnancy, breastfeeding,
 allergy, or similar health-related questions; those responses are used only to
 process the recommendation request and are not stored in MySeoulection's server
-databases. Facial-photo AI Skin Scan is not available to Guests. An
+databases. On the advertising landing path, Guests may use a one-time
+facial-photo AI skin analysis after giving a separate one-time photo-analysis
+consent, and the photo is not stored. An
 account and the applicable consents are required to create or save a skin
 report and to save, recover, synchronize, or manage history, preferences,
 likes, feedback, or results across sessions or devices.
@@ -64,29 +67,40 @@ the result and are not stored as a Member record, skin-analysis record, or
 recommendation history in MySeoulection's server databases. Pregnancy,
 breastfeeding, allergy, or similar health-related questions are offered only
 after separate optional consent and the answers are not stored in MySeoulection's
-server databases. Guests are not offered facial-photo analysis. Temporary browser state may disappear when the tab or
-browser is closed and is not transferred to an account.
+server databases. After a separate one-time photo-analysis consent, Guests on
+the advertising landing path may use facial-photo analysis; the photo is used
+only to process that analysis request and is not stored. The result is not kept
+as a Member skin-analysis record unless the Guest signs in and chooses to save
+it, in which case only the skin scores—not the photo—are saved as the Member's
+skin report. Temporary browser state may disappear when the tab or browser is
+closed and, except where the Guest chooses to save a result as described above,
+is not transferred to an account.
 
 Before a Member uses AI Skin Scan, we request agreement to these Terms,
 acknowledgment of the Privacy Policy and AI & Cosmetic Disclaimer, and separate
-consent to sensitive-information processing and transfer of the facial photo to
-AILabTools. Required checkboxes are unchecked by default.
+consent to sensitive-information processing and facial-photo processing.
+Required checkboxes are unchecked by default. If a Guest chooses photo analysis,
+we obtain a separate one-time photo-analysis consent before the camera is
+enabled.
 
 ## 4. Photos and AI Skin Scan
 
-When you choose to use AI Skin Scan, MySeoulection transmits your photo to
-AILabTools to estimate visible cosmetic skin characteristics. MySeoulection
-does not use the photo to identify or authenticate you.
+When you choose to use AI Skin Scan, MySeoulection analyzes your photo with its
+own AI skin-analysis model, operated by MySeoulection, to estimate visible
+cosmetic skin characteristics. Your photo is not sent to any external
+face-analysis provider. MySeoulection does not use the photo to identify or
+authenticate you.
 
 Before a Member's first scan, we will provide a
-specific notice describing AILabTools, the purpose, data involved, and
-applicable retention period. The survey-response and facial-photo processing
-consent is separate from agreement to the legal documents, although both may be
-presented on the same screen. You must affirmatively consent before a photo is
-transmitted.
+specific notice describing who analyzes the photo, the purpose, data involved,
+and applicable retention period. The survey-response and facial-photo
+processing consent is separate from agreement to the legal documents, although
+both may be presented on the same screen. You must affirmatively consent before
+a photo is uploaded or analyzed. Photo retention periods and processing
+locations are described in the Privacy Policy.
 
-You grant MySeoulection a limited, non-exclusive license to receive, transmit,
-and process the submitted photo solely to provide AI Skin Scan, maintain
+You grant MySeoulection a limited, non-exclusive license to receive,
+temporarily store, and process the submitted photo solely to provide AI Skin Scan, maintain
 security, and comply with law. This license ends when processing is complete,
 except for data that must be retained as described in the Privacy Policy.
 
@@ -160,7 +174,7 @@ Terms.
 ## 10. Third-Party Services
 
 The Service depends on third-party providers, including hosting, analytics,
-authentication, face analysis, and retailer services. Their availability and
+authentication, and retailer services. Their availability and
 performance may affect the Service. Links to third-party services do not mean
 that MySeoulection controls or endorses all content or practices on those
 services.
@@ -174,9 +188,12 @@ Account deletion and data deletion are governed by the Privacy Policy. Some
 limited records may be retained where necessary for security, fraud prevention,
 legal compliance, or dispute resolution, as specifically described there.
 
-Guests are not provided facial-photo analysis or stored skin-analysis records.
-Guest questionnaire and general recommendation requests are not stored as
-Member records in MySeoulection's server databases.
+Guests do not have an account or stored skin-analysis records to delete. A
+Guest's separately consented facial photo and one-time skin-analysis result, and
+Guest questionnaire and general recommendation requests, are not stored as
+Member records in MySeoulection's server databases. However, recommendation
+feedback that a Guest optionally submits, and analysis results a Guest chooses
+to save after signing in, are handled as described in the Privacy Policy.
 
 We may suspend or terminate access if we reasonably believe you violated these
 Terms, created risk or harm, or used the Service unlawfully.
