@@ -23,8 +23,9 @@ class SkinAnalysisControllerGuestTest {
 
     private final GuestSkinAnalysisService guest = mock(GuestSkinAnalysisService.class);
     private final ConsentGate consentGate = mock(ConsentGate.class);
+    private final SkinAnalysisRequestService requestService = mock(SkinAnalysisRequestService.class);
     private final SkinAnalysisController controller = new SkinAnalysisController(
-            mock(SkinAnalysisService.class), mock(SkinAnalysisRequestService.class), guest, consentGate);
+            mock(SkinAnalysisService.class), requestService, guest, consentGate);
     private final MockMultipartFile photo = new MockMultipartFile("image", "a.jpg", "image/jpeg", new byte[]{1});
     private final MockMultipartFile left = new MockMultipartFile("left_image", "l.jpg", "image/jpeg", new byte[]{2});
     private final MockMultipartFile right = new MockMultipartFile("right_image", "r.jpg", "image/jpeg", new byte[]{3});
@@ -61,6 +62,21 @@ class SkinAnalysisControllerGuestTest {
         assertThatThrownBy(() -> controller.guestAnalyze(photo, null, right, true, "1.2"))
                 .isInstanceOf(IllegalArgumentException.class);
         verifyNoInteractions(guest);
+    }
+
+    @Test
+    @DisplayName("★ 회원 비동기 분석도 3장 필수 — 측면이 없으면 요청을 만들지 않는다(400). 워커가 세 방향을 모두 요구한다")
+    void memberAsyncRequiresAllThreePhotos() {
+        var member = new AuthenticatedUser(7L, "token", Instant.now().plusSeconds(60));
+
+        assertThatThrownBy(() -> controller.requestAnalysis(photo, null, null, null, member))
+                .isInstanceOf(IllegalArgumentException.class);
+        assertThatThrownBy(() -> controller.requestAnalysis(photo, left, null, null, member))
+                .isInstanceOf(IllegalArgumentException.class);
+        verifyNoInteractions(requestService);
+
+        controller.requestAnalysis(photo, left, right, null, member);
+        verify(requestService).request(any(), org.mockito.ArgumentMatchers.eq(7L), org.mockito.ArgumentMatchers.isNull());
     }
 
     @Test

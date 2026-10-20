@@ -48,7 +48,7 @@ AWS에서는 access key를 컨테이너 환경변수로 저장하지 않고 Pod 
 `s3:PutObject`, `s3:GetObject`, `s3:DeleteObject` 최소 권한을 준다. 객체 key는
 `analysis/{requestId}/{front|left|right}`이고 public ACL이나 presigned URL은 이벤트에 넣지 않는다.
 
-`POST /api/v1/skin/analysis-requests`는 자체 모델(Kafka 워커)에 분석을 맡긴다 — 사진을 S3에 저장 → 요청 행(`skin_analysis_request`, PENDING, 선명도 보관)을 커밋 → 요청 이벤트 발행.
+`POST /api/v1/skin/analysis-requests`는 자체 모델(Kafka 워커)에 분석을 맡긴다(사진 정면·왼쪽·오른쪽 **3장 필수** — 워커가 세 방향을 모두 요구한다) — 사진을 S3에 저장 → 요청 행(`skin_analysis_request`, PENDING, 선명도 보관)을 커밋 → 요청 이벤트 발행.
 응답은 `202 Accepted`와 `{ "requestId": "...", "status": "PENDING" }`이고 결과는 상태 조회를 폴링해 받는다. 리포트는 여기서 만들지 않는다.
 S3·Kafka 단계가 실패하면 요청 행·S3 객체를 되돌린다.
 `SKIN_SHADOW_ANALYZER=ailabtools`면 같은 사진을 AILabTools로 백그라운드에서 한 번 더 분석해 **원문만** Mongo에 남긴다

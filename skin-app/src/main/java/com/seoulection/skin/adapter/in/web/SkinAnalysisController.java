@@ -34,8 +34,9 @@ import java.io.UncheckedIOException;
  * 분석 서비스에는 바이트 묶음({@link SkinImageSet})만 넘긴다. 추후 "프론트가 업로드한 URL 수신" 방식으로 바뀌어도
  * 이 컨트롤러의 입력부만 교체하면 되고, 서비스/도메인은 그대로다.
  *
- * <p><b>사진 수:</b> 정면({@code image}) 1장 또는 정면 + 좌·우 측면({@code left_image}/{@code right_image}) 3장.
- * 1장은 갤러리 업로드와 구버전 앱의 경로라 계속 받는다. 측면이 한쪽만 오면 400이다({@link SkinImageSet}).
+ * <p><b>사진 수:</b> 자체 모델로 가는 두 경로(회원 {@code /analysis-requests}, 비회원 {@code /guest-analyze})는
+ * 정면({@code image}) + 좌·우 측면({@code left_image}/{@code right_image}) <b>3장 필수</b>다 — 모델이 세 방향을 모두 요구한다.
+ * 동기 {@code /analyze}(AILabTools)만 정면 1장도 받는다(구버전 앱 경로). 측면이 한쪽만 오면 400이다({@link SkinImageSet}).
  */
 @RestController
 @RequestMapping("/api/v1/skin")
@@ -90,6 +91,7 @@ public class SkinAnalysisController {
     /**
      * 비동기 분석 요청. 사진을 private S3에 저장하고 요청 소유권을 DB에 기록한 뒤
      * {@code skin.analysis.requested.v1}을 발행한다. 결과는 상태 조회({@code GET /analysis-requests/{requestId}})를 폴링해 받는다.
+     * 사진은 3장 필수다 — 1장으로 보내면 워커가 INVALID_REQUEST 로 실패시키므로 S3·Kafka 를 쓰기 전에 400 으로 알린다.
      */
     @PostMapping(value = "/analysis-requests", consumes = MediaType.MULTIPART_FORM_DATA_VALUE)
     public ResponseEntity<SkinAnalysisRequestResult> requestAnalysis(
@@ -100,11 +102,10 @@ public class SkinAnalysisController {
             @AuthenticationPrincipal AuthenticatedUser user) {
         consentGate.requireSkinAnalysisConsents(user.userId());
         validateImage(image, "Please attach a selfie image.");
-        if (leftImage != null) validateImage(leftImage, "Please attach a left side photo.");
-        if (rightImage != null) validateImage(rightImage, "Please attach a right side photo.");
+        validateImage(leftImage, "Please attach all three photos: front, left side, and right side.");
+        validateImage(rightImage, "Please attach all three photos: front, left side, and right side.");
 
-        SkinImageSet images = new SkinImageSet(
-                readBytes(image), readBytesOrNull(leftImage), readBytesOrNull(rightImage));
+        SkinImageSet images = new SkinImageSet(readBytes(image), readBytes(leftImage), readBytes(rightImage));
         return ResponseEntity.accepted()
                 .body(skinAnalysisRequestService.request(images, user.userId(), sharpness));
     }
