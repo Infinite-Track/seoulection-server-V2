@@ -61,6 +61,15 @@ final class UserDeletedEventTestSupport {
         return jdbc.queryForObject("select count(*) from skin_report where user_id = ?", Long.class, userId);
     }
 
+    static void insertFeedback(JdbcTemplate jdbc, long userId) {
+        jdbc.update("insert into feedback (user_id, source, message, created_at) values (?, 'MEMBER_RECOMMENDATION', 'good', now())",
+                userId);
+    }
+
+    static long feedbackCount(JdbcTemplate jdbc, long userId) {
+        return jdbc.queryForObject("select count(*) from feedback where user_id = ?", Long.class, userId);
+    }
+
     static long answerCount(JdbcTemplate jdbc, long userId) {
         return jdbc.queryForObject("select count(*) from survey_answer where user_id = ?", Long.class, userId);
     }

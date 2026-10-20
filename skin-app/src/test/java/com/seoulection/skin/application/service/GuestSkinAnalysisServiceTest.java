@@ -1,5 +1,6 @@
 package com.seoulection.skin.application.service;
 
+import com.seoulection.feedback.application.port.out.FeedbackRepository;
 import com.seoulection.skin.application.dto.command.SkinImageSet;
 import com.seoulection.skin.application.dto.result.SkinAnalysisResult;
 import com.seoulection.skin.application.dto.result.SkinCategoryReport;
@@ -44,8 +45,9 @@ class GuestSkinAnalysisServiceTest {
     private final GuestAnalysisClaimRegistry registry = mock(GuestAnalysisClaimRegistry.class);
     private final SkinReportRepository reports = mock(SkinReportRepository.class);
     private final SurveyFeatureResolver surveys = mock(SurveyFeatureResolver.class);
+    private final FeedbackRepository feedback = mock(FeedbackRepository.class);
     private final GuestSkinAnalysisService service =
-            new GuestSkinAnalysisService(analyzer, combiner, codec, registry, reports, surveys);
+            new GuestSkinAnalysisService(analyzer, combiner, codec, registry, reports, surveys, feedback);
 
     @BeforeEach
     void setUp() {
@@ -114,6 +116,7 @@ class GuestSkinAnalysisServiceTest {
         assertThat(saved.skinTypeCode()).isEqualTo("oily");
         assertThat(saved.analyzedAt()).isEqualTo(AT);
         assertThat(result.skinReportId()).isEqualTo(77L);
+        verify(feedback).attachGuestFeedback(codec.verify(token).analysisId(), 9L, 77L);
     }
 
     @Test
@@ -125,6 +128,7 @@ class GuestSkinAnalysisServiceTest {
 
         assertThatThrownBy(() -> service.claim(token, 9L)).isInstanceOf(GuestAnalysisAlreadyClaimedException.class);
         verify(reports, never()).save(any());
+        verify(feedback, never()).attachGuestFeedback(anyString(), any(), any());
     }
 
     @Test

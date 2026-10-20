@@ -78,6 +78,15 @@ S3·Kafka 단계가 실패하면 요청 행·S3 객체를 되돌린다.
 비회원 추천은 recommendation-app 의 `POST /api/v1/products/guest-photo-recommend` 가 skin 내부 API
 `POST /internal/v1/guest/photo-recommendation-input` 으로 사진 지표(비회원 분석기의 신뢰 지표만)와 설문 답을 합쳐 계산한다.
 어느 지표가 사진에서 오는지는 `PhotoAnalysisProvider` 한곳에서 정한다(자체 모델: 모공·주름·색소).
+
+### 추천 피드백
+
+`POST /api/v1/feedback`(공개) `{source, message(≤1000), skinReportId?, guestAnalysisId?}` → 201 `{id}`.
+`source` 는 `PHOTO_RECOMMENDATION`(비회원 사진만)·`REFINED_RECOMMENDATION`(비회원 설문 정교화)·`MEMBER_RECOMMENDATION`.
+회원이면 자기 리포트일 때만 `skinReportId` 를 남기고, 비회원이면 `guestAnalysisId`(guest-analyze 의 `analysisId`)만 남긴다.
+비회원 분석을 claim 하면 같은 분석 id 의 피드백이 그 회원·리포트로 이어진다.
+`GET /api/v1/feedback/status?skinReportId=`(로그인)는 그 리포트에 정교화·회원 추천 피드백을 보냈는지 답한다(남의 리포트는 항상 false).
+회원 탈퇴 이벤트를 받으면 피드백도 함께 지운다.
 회원 탈퇴 시 `skin_analysis_request`도 함께 지운다.
 
 마지막 피부 리포트가 기본 14일을 넘으면 매일 03:00 UTC 스캔에서

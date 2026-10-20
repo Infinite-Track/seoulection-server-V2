@@ -47,6 +47,11 @@ spring:
               uri: ${GATEWAY_SKIN_URI:${GATEWAY_MONOLITH_URI:http://localhost:8186}}
               predicates:
                 - Path=/api/v1/survey/**
+            - id: monolith-feedback
+              # 추천 피드백. 비회원 분석 저장(claim) 때 같은 트랜잭션으로 피드백을 회원에게 이어야 해서 skin 이 맡는다.
+              uri: ${GATEWAY_SKIN_URI:${GATEWAY_MONOLITH_URI:http://localhost:8186}}
+              predicates:
+                - Path=/api/v1/feedback,/api/v1/feedback/**
             - id: monolith-product-likes
               uri: ${GATEWAY_PRODUCT_URI:${GATEWAY_MONOLITH_URI:http://localhost:8185}}
               # ⚠️ /products/** 보다 위에 둔다. 접두사가 다르지만 실수하기 쉬운 짝이다.

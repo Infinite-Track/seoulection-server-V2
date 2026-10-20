@@ -14,7 +14,9 @@ import java.time.Duration;
 
 import static com.seoulection.userdeletion.UserDeletedEventTestSupport.answerCount;
 import static com.seoulection.userdeletion.UserDeletedEventTestSupport.awaitTrue;
+import static com.seoulection.userdeletion.UserDeletedEventTestSupport.feedbackCount;
 import static com.seoulection.userdeletion.UserDeletedEventTestSupport.insertAnalysis;
+import static com.seoulection.userdeletion.UserDeletedEventTestSupport.insertFeedback;
 import static com.seoulection.userdeletion.UserDeletedEventTestSupport.insertSurveyAnswer;
 import static com.seoulection.userdeletion.UserDeletedEventTestSupport.newUserId;
 import static com.seoulection.userdeletion.UserDeletedEventTestSupport.publishUserDeleted;
@@ -36,7 +38,7 @@ class UserDeletedEventConsumerTest {
     @Autowired KafkaContainer kafka;
 
     @Test
-    @DisplayName("★ 탈퇴 이벤트를 받으면 리포트·분석 원본·설문 답을 모두 지운다 — 남의 데이터는 그대로")
+    @DisplayName("★ 탈퇴 이벤트를 받으면 리포트·분석 원본·설문 답·피드백을 모두 지운다 — 남의 데이터는 그대로")
     void erasesReportsRawsAndAnswers() throws Exception {
         long deleted = newUserId();
         long other = newUserId();
@@ -45,15 +47,19 @@ class UserDeletedEventConsumerTest {
         insertSurveyAnswer(jdbc, deleted);
         String otherRaw = insertAnalysis(jdbc, raws, other);
         insertSurveyAnswer(jdbc, other);
+        insertFeedback(jdbc, deleted);
+        insertFeedback(jdbc, other);
 
         publishUserDeleted(kafka.getBootstrapServers(), deleted);
 
-        awaitTrue(() -> reportCount(jdbc, deleted) == 0 && answerCount(jdbc, deleted) == 0, TIMEOUT,
+        awaitTrue(() -> reportCount(jdbc, deleted) == 0 && answerCount(jdbc, deleted) == 0
+                        && feedbackCount(jdbc, deleted) == 0, TIMEOUT,
                 "탈퇴 회원의 데이터가 정리되지 않았다: userId=" + deleted);
         assertThat(raws.findById(deletedRaw1)).as("분석 원본(얼굴 분석 결과)도 지워져야 한다").isEmpty();
         assertThat(raws.findById(deletedRaw2)).isEmpty();
         assertThat(reportCount(jdbc, other)).isEqualTo(1);
         assertThat(answerCount(jdbc, other)).isEqualTo(1);
+        assertThat(feedbackCount(jdbc, other)).isEqualTo(1);
         assertThat(raws.findById(otherRaw)).isPresent();
     }
 

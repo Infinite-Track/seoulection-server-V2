@@ -1,5 +1,6 @@
 package com.seoulection.skin.application.service;
 
+import com.seoulection.feedback.application.port.out.FeedbackRepository;
 import com.seoulection.skin.application.dto.command.SkinImageSet;
 import com.seoulection.skin.application.dto.result.GuestSkinAnalysisResult;
 import com.seoulection.skin.application.dto.result.SkinAnalysisReportResult;
@@ -30,7 +31,8 @@ import java.util.UUID;
  * S3·Mongo·Postgres·Kafka 모두 안 쓴다. 사진 지표는 그 분석기가 믿는 지표만 남기고({@link PhotoAnalysisProvider}),
  * 회원 화면과 같은 규칙으로 등급을 매겨 돌려준다. 저장용 티켓({@link GuestAnalysisClaimCodec})을 함께 준다.
  *
- * <p><b>저장(claim)</b>: 티켓을 검증하고 1회 사용 처리한 뒤 리포트를 만든다(원문이 없으니 {@code raw_id} 는 null).
+ * <p><b>저장(claim)</b>: 티켓을 검증하고 1회 사용 처리한 뒤 리포트를 만들고(원문이 없으니 {@code raw_id} 는 null),
+ * 비회원일 때 같은 분석 id 로 보낸 피드백을 이 회원·리포트에 잇는다.
  * 피부 타입은 분석기가 준 값, 없으면(자체 모델) 회원 설문의 값 — 비동기 모델 경로({@link SkinAnalysisCompletionService})와 같다.
  * ⚠️ 사용 기록을 저장보다 먼저 남긴다. 저장이 실패하면 그 티켓은 다시 못 쓴다(다시 분석해야 한다) — 중복 리포트보다 낫다.
  */
@@ -43,19 +45,22 @@ public class GuestSkinAnalysisService {
     private final GuestAnalysisClaimRegistry claimRegistry;
     private final SkinReportRepository skinReportRepository;
     private final SurveyFeatureResolver surveyFeatureResolver;
+    private final FeedbackRepository feedbackRepository;
 
     public GuestSkinAnalysisService(@Qualifier(SkinAnalyzerConfiguration.GUEST_ANALYZER) SkinAnalyzer guestAnalyzer,
                                     SkinScoreCombiner skinScoreCombiner,
                                     GuestAnalysisClaimCodec claimCodec,
                                     GuestAnalysisClaimRegistry claimRegistry,
                                     SkinReportRepository skinReportRepository,
-                                    SurveyFeatureResolver surveyFeatureResolver) {
+                                    SurveyFeatureResolver surveyFeatureResolver,
+                                    FeedbackRepository feedbackRepository) {
         this.guestAnalyzer = guestAnalyzer;
         this.skinScoreCombiner = skinScoreCombiner;
         this.claimCodec = claimCodec;
         this.claimRegistry = claimRegistry;
         this.skinReportRepository = skinReportRepository;
         this.surveyFeatureResolver = surveyFeatureResolver;
+        this.feedbackRepository = feedbackRepository;
     }
 
     public GuestSkinAnalysisResult analyze(SkinImageSet images) {
@@ -92,6 +97,8 @@ public class GuestSkinAnalysisService {
         SkinReport saved = skinReportRepository.save(SkinReport.of(
                 userId, null, claim.provider(), claim.modelVersion(), skinTypeCode,
                 trustedOnly(claim.provider(), claim.categories()), claim.analyzedAt(), null));
+        // 비회원일 때 보낸 피드백을 이 회원·리포트에 잇는다 — 로그인 뒤 같은 사람에게 다시 묻지 않게.
+        feedbackRepository.attachGuestFeedback(claim.analysisId(), userId, saved.id());
         return SkinAnalysisReportResult.from(saved, skinScoreCombiner.combine(saved.categories(), survey));
     }
 
