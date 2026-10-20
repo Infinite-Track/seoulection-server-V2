@@ -1,0 +1,314 @@
+<!DOCTYPE html>
+<html lang="ko" xmlns:th="http://www.thymeleaf.org">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>설문 관리 | MySeoulection Admin</title>
+    <link rel="stylesheet" th:href="@{/css/admin.css}">
+</head>
+<body>
+<div class="shell">
+    <aside th:replace="~{fragments/sidebar :: nav(active='survey')}"></aside>
+    <div class="shell-main">
+        <header class="topbar">
+            <div>
+                <h1>설문 관리</h1>
+                <p class="description">사용자 설문의 질문 문구와 선택지를 관리합니다. 저장 즉시 사용자 화면에 반영됩니다.</p>
+            </div>
+            <div class="topbar-actions">
+                <button type="button" class="button-secondary" data-panel-toggle="optionPanel" aria-expanded="false" aria-controls="optionPanel">선택지 추가</button>
+                <button type="button" class="button-secondary" data-panel-toggle="evidencePanel" aria-expanded="false" aria-controls="evidencePanel">근거 추가</button>
+                <button type="button" class="btn-primary" data-panel-toggle="questionPanel" aria-expanded="false" aria-controls="questionPanel">
+                    <span class="btn-icon" aria-hidden="true">＋</span>문항 추가
+                </button>
+            </div>
+        </header>
+        <main class="content">
+            <div class="alert alert-success" th:if="${successMessage}" th:text="${successMessage}"></div>
+
+            <p class="alert alert-notice">
+                <strong>문항 키(questionKey)·선택지 코드(code)는 만든 뒤 바꿀 수 없습니다.</strong>
+                이미 제출된 사용자 응답이 이 문자열을 그대로 참조하고 있어, 바꾸면 과거 응답이 가리키는 대상이 사라집니다.
+                선택지의 <strong>삭제는 '숨김'으로 동작</strong>합니다 — 신규 설문에서만 사라지고 기존 응답은 보존됩니다.
+            </p>
+
+
+
+
+
+            <section class="card is-flush" th:each="question : ${questions}" th:classappend="${question.active} ? '' : ' is-inactive'">
+                <div class="panel-header">
+                    <form class="title-form" th:action="@{'/admin/survey/questions/' + ${question.key}}" method="post">
+                        <span class="badge badge-accent" th:text="${question.key}"></span>
+                        <input type="text" name="title" th:value="${question.title}" required>
+                        <button class="subtle" type="submit">문구 저장</button>
+                    </form>
+                    <div class="panel-header-actions">
+                        <span class="badge badge-success" th:if="${question.active}">노출</span>
+                        <span class="badge badge-neutral" th:unless="${question.active}">숨김</span>
+                        <form th:action="@{'/admin/survey/questions/' + ${question.key} + '/active'}" method="post">
+                            <input type="hidden" name="active" th:value="${!question.active}">
+                            <button th:classappend="${question.active} ? 'danger' : 'subtle'"
+                                    th:text="${question.active} ? '문항 숨기기' : '문항 되살리기'" type="submit"></button>
+                        </form>
+                    </div>
+                </div>
+
+                <!--
+                  문항 근거 — 한 줄로 접어 둔다. 펼쳐야 편집 칸이 나온다.
+                  표에 textarea 를 넣으니 근거 하나가 서너 줄을 먹어, 정작 자주 쓰는
+                  선택지 편집이 스크롤 아래로 밀렸다. 추가는 상단 "근거 추가" 드로어에서 한다.
+                -->
+                <div class="evidence-list" th:if="${evidenceByQuestion.containsKey(question.key)}">
+                    <details class="evidence" th:each="evidence : ${evidenceByQuestion.get(question.key)}">
+                        <summary>
+                            <span class="data-chip is-neutral" th:text="${evidence.sourceLabel()}">논문</span>
+                            <strong th:text="${evidence.title}">제목</strong>
+                            <span class="evidence-preview" th:text="${evidence.rationale}">묻는 이유</span>
+                        </summary>
+                        <div class="evidence-body">
+                            <p class="evidence-rationale" th:text="${evidence.rationale}">묻는 이유</p>
+                            <a class="text-link" th:if="${evidence.hasUrl()}" th:href="${evidence.url}"
+                               target="_blank" rel="noopener noreferrer">원문 열기</a>
+
+                            <form class="option-form evidence-form"
+                                  th:action="@{'/admin/survey/evidence/' + ${evidence.id}}" method="post">
+                                <input type="text" name="title" th:value="${evidence.title}" required aria-label="제목">
+                                <select name="sourceType" aria-label="종류">
+                                    <option th:each="type : ${sourceTypes}" th:value="${type}" th:text="${type}"
+                                            th:selected="${type == evidence.sourceType}"></option>
+                                </select>
+                                <input type="url" name="url" th:value="${evidence.url}" placeholder="링크(선택)" aria-label="링크">
+                                <input type="number" name="sortOrder" th:value="${evidence.sortOrder}" min="0" aria-label="순서">
+                                <textarea name="rationale" rows="2" required aria-label="묻는 이유"
+                                          th:text="${evidence.rationale}"></textarea>
+                                <button class="subtle" type="submit">저장</button>
+                            </form>
+
+                            <form th:action="@{'/admin/survey/evidence/' + ${evidence.id} + '/delete'}" method="post"
+                                  onsubmit="return confirm('이 근거를 삭제할까요?');">
+                                <button class="danger" type="submit">삭제</button>
+                            </form>
+                        </div>
+                    </details>
+                </div>
+                <p class="empty-inline" th:unless="${evidenceByQuestion.containsKey(question.key)}">
+                    근거가 없습니다. 이 문항을 왜 묻는지 남겨 두면 나중에 고치거나 뺄 때 판단할 수 있습니다.
+                </p>
+
+                <div class="table-scroll" th:if="${!question.options.isEmpty()}">
+                    <table class="admin-table option-table">
+                        <thead>
+                        <tr><th>코드</th><th>선택지 설정</th><th>상태</th><th>관리</th></tr>
+                        </thead>
+                        <tbody>
+                        <tr th:each="option : ${question.options}" th:classappend="${option.active} ? '' : 'is-inactive'">
+                            <td><code th:text="${option.code}"></code></td>
+                            <td>
+                                <form class="option-form" th:action="@{'/admin/survey/options/' + ${option.id}}" method="post">
+                                    <input type="text" name="label" th:value="${option.label}" required aria-label="노출 문구">
+                                    <input type="number" name="value" th:value="${option.value}" min="0" max="100" placeholder="점수" aria-label="점수">
+                                    <input type="number" name="sortOrder" th:value="${option.sortOrder}" min="0" required aria-label="노출 순서">
+                                    <label class="toggle-option">
+                                        <input type="checkbox" name="exclusive" value="true" th:checked="${option.exclusive}">
+                                        <span>단독</span>
+                                    </label>
+                                    <button class="subtle" type="submit">저장</button>
+                                </form>
+                            </td>
+                            <td>
+                                <span class="badge badge-success" th:if="${option.active}">노출</span>
+                                <span class="badge badge-neutral" th:unless="${option.active}">숨김</span>
+                            </td>
+                            <td class="admin-actions">
+                                <form th:action="@{'/admin/survey/options/' + ${option.id} + '/active'}" method="post">
+                                    <input type="hidden" name="active" th:value="${!option.active}">
+                                    <button th:classappend="${option.active} ? 'danger' : 'subtle'"
+                                            th:text="${option.active} ? '숨기기' : '되살리기'" type="submit"></button>
+                                </form>
+                            </td>
+                        </tr>
+                        </tbody>
+                    </table>
+                </div>
+                <div class="empty" th:if="${question.options.isEmpty()}">
+                    <span class="empty-icon">
+                        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M6 3.5h9l4 4v13a1 1 0 0 1-1 1H6a1 1 0 0 1-1-1v-16a1 1 0 0 1 1-1z"/></svg>
+                    </span>
+                    <span>등록된 선택지가 없습니다.</span>
+                </div>
+            </section>
+        </main>
+    </div>
+</div>
+
+<div class="drawer-scrim" data-drawer-scrim></div>
+
+<aside class="drawer" id="questionPanel" role="dialog" aria-modal="true"
+       aria-labelledby="questionPanelTitle" th:classappend="${questionFormOpen} ? ' is-open' : ''">
+    <div class="drawer-header">
+        <div>
+            <h2 id="questionPanelTitle">문항 추가</h2>
+            <p class="card-subtitle">문항 키는 만든 뒤 바꿀 수 없습니다.</p>
+        </div>
+        <button type="button" class="btn-ghost" data-panel-toggle="questionPanel" aria-label="닫기">닫기</button>
+    </div>
+    <form th:action="@{/admin/survey/questions}" th:object="${questionRequest}" method="post">
+        <div class="drawer-body">
+            <div class="form-section">
+                <div class="form-grid">
+                    <div>
+                        <label for="questionKey">문항 키</label>
+                        <input type="text" id="questionKey" th:field="*{questionKey}" placeholder="SKIN_TYPE_CHECK" autocomplete="off">
+                        <p class="error" th:if="${#fields.hasErrors('questionKey')}" th:errors="*{questionKey}"></p>
+                    </div>
+                    <div>
+                        <label for="questionSortOrder">노출 순서</label>
+                        <input type="number" id="questionSortOrder" th:field="*{sortOrder}" min="0" placeholder="0">
+                        <p class="error" th:if="${#fields.hasErrors('sortOrder')}" th:errors="*{sortOrder}"></p>
+                    </div>
+                    <div class="span-full">
+                        <label for="questionTitle">문항 문구</label>
+                        <input type="text" id="questionTitle" th:field="*{title}" placeholder="사용자에게 보일 질문 문구" autocomplete="off">
+                        <p class="error" th:if="${#fields.hasErrors('title')}" th:errors="*{title}"></p>
+                    </div>
+                </div>
+            </div>
+        </div>
+        <div class="form-footer">
+            <button type="button" class="button-secondary" data-panel-toggle="questionPanel">취소</button>
+            <button type="submit" class="btn-primary">문항 추가</button>
+        </div>
+    </form>
+</aside>
+
+<aside class="drawer" id="optionPanel" role="dialog" aria-modal="true"
+       aria-labelledby="optionPanelTitle" th:classappend="${optionFormOpen} ? ' is-open' : ''">
+    <div class="drawer-header">
+        <div>
+            <h2 id="optionPanelTitle">선택지 추가</h2>
+            <p class="card-subtitle">선택지 코드는 만든 뒤 바꿀 수 없습니다.</p>
+        </div>
+        <button type="button" class="btn-ghost" data-panel-toggle="optionPanel" aria-label="닫기">닫기</button>
+    </div>
+    <form th:action="@{/admin/survey/options}" th:object="${request}" method="post">
+        <div class="drawer-body">
+            <div class="form-section">
+                <div class="form-section-title">대상 문항</div>
+                <div class="toggle-group">
+                    <label class="toggle-option" th:each="question : ${questions}">
+                        <input type="radio" th:field="*{questionKey}" th:value="${question.key}">
+                        <span th:text="${question.key}"></span>
+                    </label>
+                </div>
+                <p class="error" th:if="${#fields.hasErrors('questionKey')}" th:errors="*{questionKey}"></p>
+            </div>
+            <div class="form-section">
+                <div class="form-section-title">선택지 내용</div>
+                <div class="form-grid cols-4">
+                    <div>
+                        <label for="code">코드</label>
+                        <input type="text" id="code" th:field="*{code}" placeholder="FRAGRANCE_ALLERGY" autocomplete="off">
+                        <p class="error" th:if="${#fields.hasErrors('code')}" th:errors="*{code}"></p>
+                    </div>
+                    <div>
+                        <label for="label">노출 문구</label>
+                        <input type="text" id="label" th:field="*{label}" placeholder="사용자에게 보일 문구" autocomplete="off">
+                        <p class="error" th:if="${#fields.hasErrors('label')}" th:errors="*{label}"></p>
+                    </div>
+                    <div>
+                        <label for="value">점수(0~100, 선택)</label>
+                        <input type="number" id="value" th:field="*{value}" min="0" max="100" placeholder="비워두면 카테고리성">
+                        <p class="error" th:if="${#fields.hasErrors('value')}" th:errors="*{value}"></p>
+                    </div>
+                    <div>
+                        <label for="sortOrder">노출 순서</label>
+                        <input type="number" id="sortOrder" th:field="*{sortOrder}" min="0" placeholder="0">
+                        <p class="error" th:if="${#fields.hasErrors('sortOrder')}" th:errors="*{sortOrder}"></p>
+                    </div>
+                    <div class="span-full">
+                        <span class="field-label">단독 선택</span>
+                        <div class="toggle-group">
+                            <label class="toggle-option">
+                                <input type="checkbox" th:field="*{exclusive}">
+                                <span>다른 항목과 함께 못 고름</span>
+                            </label>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+        <div class="form-footer">
+            <button type="button" class="button-secondary" data-panel-toggle="optionPanel">취소</button>
+            <button type="submit" class="btn-primary">선택지 추가</button>
+        </div>
+    </form>
+</aside>
+
+<!--
+  근거 추가 드로어 — 선택지 추가와 같은 구조다(대상 문항 라디오 + 입력).
+  문항 카드 안에 추가 폼을 두지 않는 이유: 문항이 늘수록 같은 폼이 그만큼 반복돼
+  정작 자주 쓰는 선택지 편집이 스크롤 아래로 밀린다.
+-->
+<aside class="drawer" id="evidencePanel" role="dialog" aria-modal="true"
+       aria-labelledby="evidencePanelTitle" th:classappend="${evidenceFormOpen} ? ' is-open' : ''">
+    <div class="drawer-header">
+        <div>
+            <h2 id="evidencePanelTitle">근거 추가</h2>
+            <p class="card-subtitle">이 문항을 왜 묻는지 남깁니다. 링크는 선택입니다.</p>
+        </div>
+        <button type="button" class="btn-ghost" data-panel-toggle="evidencePanel" aria-label="닫기">닫기</button>
+    </div>
+    <form th:action="@{/admin/survey/evidence}" method="post">
+        <div class="drawer-body">
+            <div class="form-section">
+                <div class="form-section-title">대상 문항</div>
+                <div class="toggle-group">
+                    <label class="toggle-option" th:each="question : ${questions}">
+                        <input type="radio" name="questionKey" th:value="${question.key}" required>
+                        <span th:text="${question.key}"></span>
+                    </label>
+                </div>
+            </div>
+
+            <div class="form-section">
+                <div class="form-section-title">근거 내용</div>
+                <div class="form-grid cols-2">
+                    <div>
+                        <label for="evidenceTitle">제목</label>
+                        <input type="text" id="evidenceTitle" name="title" required
+                               placeholder="예) 피부 장벽 손상과 수분 손실 상관 연구" autocomplete="off">
+                    </div>
+                    <div>
+                        <label for="evidenceSourceType">종류</label>
+                        <select id="evidenceSourceType" name="sourceType">
+                            <option th:each="type : ${sourceTypes}" th:value="${type}" th:text="${type}"></option>
+                        </select>
+                    </div>
+                    <div class="span-full">
+                        <label for="evidenceRationale">이 문항을 왜 묻는가</label>
+                        <textarea id="evidenceRationale" name="rationale" rows="3" required
+                                  placeholder="링크를 열지 않아도 알 수 있게 적어 주세요."></textarea>
+                        <p class="form-help">이 한 줄이 나중에 문항을 고치거나 뺄 때의 근거가 됩니다.</p>
+                    </div>
+                    <div>
+                        <label for="evidenceUrl">원문 링크<span class="optional-mark">선택</span></label>
+                        <input type="url" id="evidenceUrl" name="url" placeholder="https://">
+                        <p class="form-help">내부 자료라 링크가 없어도 됩니다.</p>
+                    </div>
+                    <div>
+                        <label for="evidenceSortOrder">노출 순서</label>
+                        <input type="number" id="evidenceSortOrder" name="sortOrder" value="0" min="0">
+                    </div>
+                </div>
+            </div>
+        </div>
+        <div class="form-footer">
+            <button type="button" class="button-secondary" data-panel-toggle="evidencePanel">취소</button>
+            <button type="submit" class="btn-primary">근거 추가</button>
+        </div>
+    </form>
+</aside>
+<script th:src="@{/js/admin.js}"></script>
+</body>
+</html>

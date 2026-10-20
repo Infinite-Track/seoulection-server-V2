@@ -26,6 +26,7 @@ on:
       - 'notification-app/**'
       - 'product-app/**'
       - 'skin-app/**'
+      - 'admin-app/**'
       - 'recommendation-app/**'
       # Gradle 빌드 루트가 저장소 루트로 올라왔다(2026-09-01). 루트 빌드 파일도 감시 대상이다.
       - 'settings.gradle.kts'

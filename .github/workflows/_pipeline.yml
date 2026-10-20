@@ -117,6 +117,10 @@ jobs:
             notification:
               - *shared
               - 'notification-app/**'
+            # 어드민. ⚠️ 이미지 이름이 seoulection-admin 이 아니다 — 그 이름(:latest 포함)은 v1 EC2 어드민이 아직 쓴다.
+            admin-server:
+              - *shared
+              - 'admin-app/**'
             # 추천 서버(Python)는 Java 공통 경로와 무관하다.
             recommendation:
               - 'recommendation-app/**'
@@ -140,7 +144,8 @@ jobs:
             {"service":"skin",            "dockerfile":"skin-app/Dockerfile"},
             {"service":"product-catalog", "dockerfile":"product-app/Dockerfile", "module":"product-catalog"},
             {"service":"product-admin",   "dockerfile":"product-app/Dockerfile", "module":"product-admin"},
-            {"service":"notification",    "dockerfile":"notification-app/Dockerfile"}
+            {"service":"notification",    "dockerfile":"notification-app/Dockerfile"},
+            {"service":"admin-server",    "dockerfile":"admin-app/Dockerfile"}
           ]'
           if [ "$BUILD_ALL" = "true" ]; then
             # 전부 빌드: 표 전체
