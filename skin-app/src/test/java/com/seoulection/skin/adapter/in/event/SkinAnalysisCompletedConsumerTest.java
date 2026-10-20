@@ -36,8 +36,7 @@ class SkinAnalysisCompletedConsumerTest {
     void acceptsWorkerMessageWithoutEnvelopeButRejectsForeignEventType() {
         ObjectMapper mapper = mock(ObjectMapper.class);
         SkinAnalysisCompletionService completion = mock(SkinAnalysisCompletionService.class);
-        SkinAnalysisSseRegistry sse = mock(SkinAnalysisSseRegistry.class);
-        var consumer = new SkinAnalysisCompletedConsumer(mapper, completion, sse);
+        var consumer = new SkinAnalysisCompletedConsumer(mapper, completion);
         var fromWorker = new AnalysisCompletedV1(
                 null, null, null, null, "req-1",
                 AnalysisCompletedV1.AnalysisCompletedV1Status.FAILED,
@@ -49,12 +48,9 @@ class SkinAnalysisCompletedConsumerTest {
                 null, null, null, null, null, null);
         when(mapper.readValue("worker", AnalysisCompletedV1.class)).thenReturn(fromWorker);
         when(mapper.readValue("foreign", AnalysisCompletedV1.class)).thenReturn(foreign);
-        var request = new SkinAnalysisRequestJpaEntity("req-1", 42L, null, java.util.List.of("front"));
-        request.fail("MODEL_ERROR", "{\"status\":\"FAILED\"}", Instant.parse("2026-10-16T00:00:00Z"));
-        when(completion.complete(fromWorker, "worker")).thenReturn(request);
 
         consumer.consume("worker");
-        org.mockito.Mockito.verify(sse).complete("req-1", "{\"status\":\"FAILED\"}");
+        verify(completion).complete(fromWorker, "worker");
 
         org.assertj.core.api.Assertions.assertThatThrownBy(() -> consumer.consume("foreign"))
                 .isInstanceOf(IllegalArgumentException.class);
