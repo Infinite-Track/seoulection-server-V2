@@ -26,12 +26,15 @@ public class SkinAnalysisEventController {
     @GetMapping(value = "/{requestId}/events", produces = MediaType.TEXT_EVENT_STREAM_VALUE)
     public SseEmitter events(@PathVariable String requestId,
                              @AuthenticationPrincipal AuthenticatedUser user) {
-        var request = requests.findByRequestIdAndUserId(requestId, user.userId())
+        // 본인 요청인지 먼저 본다 — 연결부터 올리면 남의 requestId 로 주인의 연결을 끊을 수 있다(connect 가 이전 연결을 닫는다).
+        requests.findByRequestIdAndUserId(requestId, user.userId())
                 .orElseThrow(() -> new ResponseStatusException(NOT_FOUND));
         SseEmitter emitter = sse.connect(requestId);
-        if (!"PENDING".equals(request.getStatus()) && request.getResultPayload() != null) {
-            sse.complete(requestId, request.getResultPayload());
-        }
+        // 연결을 올린 <b>뒤에</b> 상태를 다시 읽는다. 첫 조회와 연결 사이에 완료되면 알림이 이 연결을 찾지 못해
+        // 15분 타임아웃까지 기다리게 된다. (open-in-view=false 라 두 번째 조회도 DB 에서 새로 읽는다.)
+        requests.findByRequestIdAndUserId(requestId, user.userId())
+                .filter(request -> !request.isPending() && request.getResultPayload() != null)
+                .ifPresent(request -> sse.complete(requestId, request.getResultPayload()));
         return emitter;
     }
 }

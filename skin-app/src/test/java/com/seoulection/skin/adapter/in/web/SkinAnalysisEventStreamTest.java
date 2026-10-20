@@ -2,6 +2,7 @@ package com.seoulection.skin.adapter.in.web;
 
 import com.seoulection.TestcontainersConfiguration;
 import com.seoulection.configuration.security.AuthenticationHeaders;
+import com.seoulection.skin.adapter.in.event.SkinAnalysisSseBroadcast;
 import com.seoulection.skin.adapter.in.event.SkinAnalysisSseRegistry;
 import com.seoulection.skin.adapter.out.persistence.jpa.SkinAnalysisRequestJpaEntity;
 import com.seoulection.skin.adapter.out.persistence.jpa.SkinAnalysisRequestJpaRepository;
@@ -12,6 +13,7 @@ import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.test.web.server.LocalServerPort;
 import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
 import org.springframework.context.annotation.Import;
+import org.springframework.data.redis.core.StringRedisTemplate;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.MvcResult;
 
@@ -22,9 +24,11 @@ import java.net.http.HttpResponse;
 import java.time.Duration;
 import java.time.Instant;
 import java.util.List;
+import java.util.Map;
 import java.util.UUID;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.TimeUnit;
+import tools.jackson.databind.ObjectMapper;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.asyncDispatch;
@@ -56,6 +60,8 @@ class SkinAnalysisEventStreamTest {
     @Autowired MockMvc mockMvc;
     @Autowired SkinAnalysisRequestJpaRepository requests;
     @Autowired SkinAnalysisSseRegistry sse;
+    @Autowired StringRedisTemplate redis;
+    @Autowired ObjectMapper objectMapper;
     @LocalServerPort int port;
 
     private final HttpClient http = HttpClient.newHttpClient();
@@ -118,6 +124,45 @@ class SkinAnalysisEventStreamTest {
         while (!future.isDone() && System.nanoTime() < deadline) {
             sse.complete(requestId, PAYLOAD);
             Thread.sleep(50);
+        }
+        HttpResponse<String> response = future.get(1, TimeUnit.SECONDS);
+
+        assertThat(response.statusCode()).isEqualTo(200);
+        assertThat(response.body()).contains("event:skin.analysis.completed").contains(PAYLOAD);
+    }
+
+    @Test
+    @DisplayName("★ 실제 Tomcat — 분석이 끝나기 전에도 헤더와 첫 줄(주석)이 바로 온다 — 게이트웨이가 헤더를 넘기게 한다")
+    void pendingRequest_realServer_sendsFirstBytesImmediately() throws Exception {
+        String requestId = pendingRequest();
+
+        // 헤더가 오면 돌아온다 — 완료 전이므로 여기서 멈추면 첫 바이트를 보내지 않은 것이다.
+        HttpResponse<java.io.InputStream> response = http
+                .sendAsync(httpEventsRequest(requestId), HttpResponse.BodyHandlers.ofInputStream())
+                .get(HTTP_TIMEOUT.toSeconds(), TimeUnit.SECONDS);
+        try (var reader = new java.io.BufferedReader(
+                new java.io.InputStreamReader(response.body(), java.nio.charset.StandardCharsets.UTF_8))) {
+            assertThat(response.statusCode()).isEqualTo(200);
+            assertThat(reader.readLine()).isEqualTo(":connected");
+
+            sse.complete(requestId, PAYLOAD);
+            assertThat(reader.lines().toList()).contains("event:skin.analysis.completed", "data:" + PAYLOAD);
+        }
+    }
+
+    @Test
+    @DisplayName("★ 다른 포드가 완료 이벤트를 소비해도(Redis 방송) 이 포드에 열린 연결이 완료 본문을 받고 닫힌다")
+    void completionConsumedByAnotherPod_reachesThisPodsConnection() throws Exception {
+        String requestId = pendingRequest();
+
+        CompletableFuture<HttpResponse<String>> future =
+                http.sendAsync(httpEventsRequest(requestId), HttpResponse.BodyHandlers.ofString());
+        // 다른 포드의 SkinAnalysisSseBroadcast 가 채널에 뿌린 것과 같은 본문 — 이 포드의 레지스트리는 직접 건드리지 않는다.
+        String message = objectMapper.writeValueAsString(Map.of("requestId", requestId, "payload", PAYLOAD));
+        long deadline = System.nanoTime() + HTTP_TIMEOUT.toNanos();
+        while (!future.isDone() && System.nanoTime() < deadline) {
+            redis.convertAndSend(SkinAnalysisSseBroadcast.CHANNEL, message);
+            Thread.sleep(100);
         }
         HttpResponse<String> response = future.get(1, TimeUnit.SECONDS);
 

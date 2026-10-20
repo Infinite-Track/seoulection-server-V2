@@ -19,7 +19,7 @@ class SkinAnalysisCompletedConsumerTest {
     void savesCompletionBeforeForwardingToSse() {
         ObjectMapper mapper = mock(ObjectMapper.class);
         SkinAnalysisCompletionService completion = mock(SkinAnalysisCompletionService.class);
-        SkinAnalysisSseRegistry sse = mock(SkinAnalysisSseRegistry.class);
+        SkinAnalysisSseBroadcast sse = mock(SkinAnalysisSseBroadcast.class);
         var consumer = new SkinAnalysisCompletedConsumer(mapper, completion, sse);
         var event = new AnalysisCompletedV1(
                 "evt-1", AnalysisCompletedV1.EVENT_TYPE, AnalysisCompletedV1.SCHEMA_VERSION,
