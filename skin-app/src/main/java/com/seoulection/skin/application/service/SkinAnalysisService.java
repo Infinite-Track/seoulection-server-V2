@@ -9,7 +9,6 @@ import com.seoulection.skin.application.port.out.SkinAnalyzer;
 import com.seoulection.skin.application.port.out.SkinReportRepository;
 import com.seoulection.skin.domain.entity.SkinAnalysisRaw;
 import com.seoulection.skin.domain.entity.SkinReport;
-import com.seoulection.skin.domain.exception.SkinAnalysisException;
 import com.seoulection.survey.application.service.SurveyFeatureResolver;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
@@ -35,26 +34,16 @@ public class SkinAnalysisService {
     private final SkinAnalyzer skinAnalyzer;
     private final SkinAnalysisRawRepository rawRepository;
     private final SkinReportRepository skinReportRepository;
-    private final SkinAnalysisQuota quota;
     private final SurveyFeatureResolver surveyFeatureResolver;
     private final SkinScoreCombiner skinScoreCombiner;
 
     /**
      * @param sharpness 프론트가 촬영 시점에 계산해 <b>선택으로</b> 함께 보낸 사진 선명도(0.0~1.0).
      *                  서버는 계산하지 않고 클라이언트 값을 품질 원자료로 저장한다.
-     * @param images    정면 + (선택) 좌·우 측면. 사진이 몇 장이든 분석 1회로 센다 — 분석기 호출도 1회다.
+     * @param images    정면 + (선택) 좌·우 측면. 사진이 몇 장이든 분석기 호출은 1회다.
      */
     public SkinAnalysisReportResult analyze(SkinImageSet images, Long userId, Double sharpness) {
-        // ⚠️ 분석 <b>전에</b> 센다. 분석 뒤에 세면 이미 유료 API를 부른 뒤라 막는 의미가 없다.
-        quota.consume(userId);
-
-        SkinAnalysisResult result;
-        try {
-            result = skinAnalyzer.analyze(images);
-        } catch (SkinAnalysisException e) {
-            quota.refund(userId, e.reason().name());
-            throw e;
-        }
+        SkinAnalysisResult result = skinAnalyzer.analyze(images);
 
         // 1) 원본(있으면) → 원본 저장소 먼저. 부여된 id를 가공 행이 가리킨다(원본 없는 Mock은 rawId=null).
         //    몇 장·어느 각도로 분석했는지(poses)를 원본 옆에 남긴다 — 1장·3장 원본은 의미가 다르다.

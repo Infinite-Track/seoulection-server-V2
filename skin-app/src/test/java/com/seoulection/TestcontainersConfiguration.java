@@ -16,7 +16,7 @@ import java.util.Map;
 
 /**
  * skin 통합 테스트용 인프라 — Postgres(리포트·설문, Flyway 가 스키마를 만들고 Hibernate 는 validate)·Mongo(분석 원본)·
- * Redis(분석 호출 한도·토큰)·Kafka(회원 탈퇴 이벤트). {@code @ServiceConnection} 이 접속 정보를 덮어쓴다.
+ * Redis(토큰)·Kafka(회원 탈퇴 이벤트). {@code @ServiceConnection} 이 접속 정보를 덮어쓴다.
  *
  * <p>⚠️ Redis 용 Testcontainers 모듈은 없다 — {@code GenericContainer} + {@code @ServiceConnection(name="redis")}(likely-mistakes #15).
  */

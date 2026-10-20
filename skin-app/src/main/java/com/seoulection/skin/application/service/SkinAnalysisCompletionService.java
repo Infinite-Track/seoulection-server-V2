@@ -33,7 +33,7 @@ import java.util.List;
  *       채워 {@code skin_report}(provider=model) 를 저장한다. 설문이 "모름"이거나 없으면 피부 타입은 비운다.</li>
  *   <li>요청 행에 리포트 id 와, 상태 조회가 돌려줄 본문(설문과 합친 최종 리포트)을 남긴다.</li>
  * </ol>
- * 실패면 실패 코드를 남기고 <b>횟수를 돌려준다</b>(결과 없음 = 차감 없음 — 동기 경로와 같은 규칙).
+ * 실패면 실패 코드를 남긴다(SSE 로 실패 본문을 보낸다).
  *
  * <p>Mongo 저장은 트랜잭션 밖이라 Postgres 가 실패하면 원문이 고아로 남는다 — 동기 경로와 같은 트레이드오프(무해, 재시도 때
  * 하나 더 생길 뿐). 같은 이벤트가 두 번 와도(최소 1회 전달) 이미 끝난 요청은 건너뛴다.
@@ -54,7 +54,6 @@ public class SkinAnalysisCompletionService {
     private final SurveyFeatureResolver surveyFeatureResolver;
     private final SkinScoreCombiner skinScoreCombiner;
     private final ModelReportMapper modelReportMapper;
-    private final SkinAnalysisQuota quota;
     private final ObjectMapper objectMapper;
 
     /** @return 갱신된 요청. {@code resultPayload} 가 상태 조회가 돌려줄 본문이다. */
@@ -76,7 +75,6 @@ public class SkinAnalysisCompletionService {
         } else {
             String reason = event.failureReason() == null ? null : event.failureReason().name();
             request.fail(reason, toJson(SkinAnalysisRequestResult.failed(event.requestId(), reason)), completedAt);
-            quota.refund(request.getUserId(), reason);
         }
         return requests.save(request);
     }

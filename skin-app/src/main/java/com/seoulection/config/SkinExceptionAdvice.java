@@ -3,13 +3,11 @@ package com.seoulection.config;
 import com.seoulection.common.response.ApiResponse;
 import com.seoulection.configuration.web.CommonWebExceptionHandler;
 
-import com.seoulection.common.ratelimit.RateLimitExceededException;
 import com.seoulection.skin.domain.exception.ConsentNotSatisfiedException;
 import com.seoulection.skin.domain.exception.SkinAnalysisException;
 import com.seoulection.skin.domain.exception.SkinAnalysisException.Reason;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
-import org.springframework.http.HttpHeaders;
 import org.springframework.core.annotation.Order;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
@@ -69,20 +67,5 @@ public class SkinExceptionAdvice extends CommonWebExceptionHandler {
         }
         return ResponseEntity.status(status)
                 .body(ApiResponse.fail(reason.code(), reason.userMessage()));
-    }
-
-
-    /**
-     * 호출 횟수 제한 초과 → 429.
-     *
-     * <p><b>{@code Retry-After}를 반드시 붙인다.</b> 없으면 클라이언트는 언제 풀리는지 알 방법이 없어
-     * 계속 두드리는 수밖에 없고, 그게 재시도 폭풍이 된다.
-     */
-    @ExceptionHandler(RateLimitExceededException.class)
-    public ResponseEntity<ApiResponse<Void>> handleRateLimit(RateLimitExceededException e) {
-        log.info("횟수 제한 초과: {}", e.getMessage());
-        return ResponseEntity.status(HttpStatus.TOO_MANY_REQUESTS)
-                .header(HttpHeaders.RETRY_AFTER, String.valueOf(e.retryAfter().toSeconds()))
-                .body(ApiResponse.fail("RATE_LIMITED", e.userMessage()));
     }
 }

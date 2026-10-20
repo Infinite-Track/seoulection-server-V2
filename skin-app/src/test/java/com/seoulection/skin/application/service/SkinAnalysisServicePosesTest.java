@@ -31,7 +31,6 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyList;
 import static org.mockito.ArgumentMatchers.anyLong;
-import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.times;
@@ -40,7 +39,7 @@ import static org.mockito.Mockito.when;
 
 /**
  * 동기 분석 서비스 — 분석기에 사진 묶음을 그대로 넘기고, 원본에 {@code poses}, 리포트에 공급자 꼬리표를 남기며,
- * 실패하면 횟수를 돌려주는지. (컨트롤러 테스트는 원본이 없는 MockSkinAnalyzer라 이 경로를 못 본다.)
+ * 실패하면 리포트 없이 예외를 올리는지. (컨트롤러 테스트는 원본이 없는 MockSkinAnalyzer라 이 경로를 못 본다.)
  */
 class SkinAnalysisServicePosesTest {
 
@@ -49,7 +48,6 @@ class SkinAnalysisServicePosesTest {
     private final SkinAnalyzer analyzer = mock(SkinAnalyzer.class);
     private final SkinAnalysisRawRepository rawRepository = mock(SkinAnalysisRawRepository.class);
     private final SkinReportRepository reportRepository = mock(SkinReportRepository.class);
-    private final SkinAnalysisQuota quota = mock(SkinAnalysisQuota.class);
     private final SurveyFeatureResolver surveyFeatureResolver = mock(SurveyFeatureResolver.class);
     private final SkinScoreCombiner combiner = mock(SkinScoreCombiner.class);
 
@@ -58,7 +56,7 @@ class SkinAnalysisServicePosesTest {
     @BeforeEach
     void setUp() {
         service = new SkinAnalysisService(analyzer, rawRepository, reportRepository,
-                quota, surveyFeatureResolver, combiner);
+                surveyFeatureResolver, combiner);
 
         when(surveyFeatureResolver.resolve(anyLong()))
                 .thenReturn(SurveyDerivedInput.of(List.of(), List.of()));
@@ -86,7 +84,7 @@ class SkinAnalysisServicePosesTest {
     }
 
     @Test
-    @DisplayName("3장 분석이면 원본에 poses=[front,left,right]를 남기고, 분석기 호출·횟수 차감은 1회다")
+    @DisplayName("3장 분석이면 원본에 poses=[front,left,right]를 남기고, 분석기 호출은 1회다")
     void threeShots_recordsPoses() {
         SkinImageSet images = new SkinImageSet(PHOTO, PHOTO, PHOTO);
         when(analyzer.analyze(images)).thenReturn(resultWithRaw());
@@ -98,7 +96,6 @@ class SkinAnalysisServicePosesTest {
         assertThat(captor.getValue().poses()).containsExactly("front", "left", "right");
         assertThat(captor.getValue().requestId()).as("동기 경로는 요청 id 가 없다").isNull();
         verify(analyzer, times(1)).analyze(images);
-        verify(quota, times(1)).consume(1L);
     }
 
     @Test
@@ -137,8 +134,8 @@ class SkinAnalysisServicePosesTest {
 
     @ParameterizedTest
     @EnumSource(Reason.class)
-    @DisplayName("★ 얼굴 미검출·형식 거절·분석기 장애 등 모든 분석 실패는 횟수를 되돌리고 예외는 그대로 올린다")
-    void everyAnalysisFailure_refundsQuota(Reason reason) {
+    @DisplayName("★ 얼굴 미검출·형식 거절·분석기 장애 등 모든 분석 실패는 리포트를 남기지 않고 예외를 그대로 올린다")
+    void everyAnalysisFailure_propagatesWithoutReport(Reason reason) {
         SkinImageSet images = SkinImageSet.frontOnly(PHOTO);
         when(analyzer.analyze(images)).thenThrow(new SkinAnalysisException(reason, "detail"));
 
@@ -146,19 +143,7 @@ class SkinAnalysisServicePosesTest {
                 .isInstanceOf(SkinAnalysisException.class)
                 .extracting(e -> ((SkinAnalysisException) e).reason()).isEqualTo(reason);
 
-        verify(quota).consume(7L);
-        verify(quota).refund(7L, reason.name());
+        verify(rawRepository, never()).save(any());
         verify(reportRepository, never()).save(any());
-    }
-
-    @Test
-    @DisplayName("성공한 분석은 되돌리지 않는다")
-    void success_doesNotRefund() {
-        SkinImageSet images = SkinImageSet.frontOnly(PHOTO);
-        when(analyzer.analyze(images)).thenReturn(resultWithRaw());
-
-        service.analyze(images, 7L, null);
-
-        verify(quota, never()).refund(anyLong(), anyString());
     }
 }
