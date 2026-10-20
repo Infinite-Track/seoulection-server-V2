@@ -22,7 +22,6 @@ import java.util.Map;
 import java.util.Optional;
 
 import static org.assertj.core.api.Assertions.assertThat;
-import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyList;
 import static org.mockito.Mockito.mock;
@@ -156,7 +155,7 @@ class SkinAnalysisCompletionServiceTest {
         request.succeed(77L, "first", COMPLETED_AT);
         when(requests.findById("req-1")).thenReturn(Optional.of(request));
 
-        var returned = service.complete(succeeded("req-1"), PAYLOAD);
+        var returned = service.complete(succeeded("req-1"), PAYLOAD).orElseThrow();
 
         assertThat(returned.getResultPayload()).isEqualTo("first");
         verify(reports, never()).save(any());
@@ -164,12 +163,14 @@ class SkinAnalysisCompletionServiceTest {
     }
 
     @Test
-    void unknownRequestIsAnError() {
-        when(requests.findById("ghost")).thenReturn(Optional.empty());
+    @DisplayName("★ 모르는 요청(워커 테스트 메시지·탈퇴로 지워진 요청)의 완료 이벤트는 저장 없이 건너뛴다 — 예외로 리스너를 멈추지 않는다")
+    void unknownRequestIsSkipped() {
+        when(requests.findById("test-0834")).thenReturn(Optional.empty());
 
-        assertThatThrownBy(() -> service.complete(succeeded("ghost"), PAYLOAD))
-                .isInstanceOf(IllegalStateException.class);
+        assertThat(service.complete(succeeded("test-0834"), PAYLOAD)).isEmpty();
         verify(raws, never()).save(any());
+        verify(reports, never()).save(any());
+        verify(requests, never()).save(any());
     }
 
     /** 계약 레포 examples/skin/analysis-completed.v1.succeeded.json 의 metrics. occurredAt·usedViews 는 이 테스트용으로 싣는다. */
