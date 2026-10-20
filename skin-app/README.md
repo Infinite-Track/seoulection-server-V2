@@ -50,7 +50,7 @@ AWS에서는 access key를 컨테이너 환경변수로 저장하지 않고 Pod 
 
 `POST /api/v1/skin/analysis-requests`는 자체 모델(Kafka 워커)에 분석을 맡긴다 — 분석 횟수 차감(동기 경로와 같은 한도) →
 사진을 S3에 저장 → 요청 행(`skin_analysis_request`, PENDING, 선명도 보관)을 커밋 → 요청 이벤트 발행.
-응답은 `202 Accepted`와 `{ "requestId": "...", "status": "PENDING" }`이고 결과는 SSE로 받는다. 리포트는 여기서 만들지 않는다.
+응답은 `202 Accepted`와 `{ "requestId": "...", "status": "PENDING" }`이고 결과는 상태 조회를 폴링해 받는다. 리포트는 여기서 만들지 않는다.
 S3·Kafka 단계가 실패하면 요청 행·S3 객체를 되돌리고 횟수도 돌려준다.
 `SKIN_SHADOW_ANALYZER=ailabtools`면 같은 사진을 AILabTools로 백그라운드에서 한 번 더 분석해 **원문만** Mongo에 남긴다
 (`skin_analysis_raw.requestId`로 묶인다) — 모델 전환기 비교용이며 응답·리포트에는 영향이 없고, 실패해도 로그만 남는다.
@@ -58,12 +58,13 @@ S3·Kafka 단계가 실패하면 요청 행·S3 객체를 되돌리고 횟수도
 `skin.analysis.completed.v1`(계약 0.6.0)을 소비하면 **모델이 리포트를 만든다** — 이벤트 본문을 모델 원문으로 Mongo에(provider=model,
 요청 id·모델 버전·실제 쓴 사진 방향 `usedViews`) → 얼굴 전체 등급 `totalScore`의 모공·주름·색소 기대값(`expected`)을 점수로 바꿔
 (`ModelGrade`: `1 - expected/(클래스 수-1)`, 모공 4단계·주름 7단계·색소 5단계) `skin_report`(provider=model, `model_version`)에 →
-피부 타입은 설문 `SKIN_TYPE_CHECK`에서(모름·무응답이면 null) → 요청 행에 `report_id`와 SSE 본문(설문과 합친 최종 리포트, `/analyze`
+피부 타입은 설문 `SKIN_TYPE_CHECK`에서(모름·무응답이면 null) → 요청 행에 `report_id`와 결과 본문(설문과 합친 최종 리포트, `/analyze`
 응답과 같은 형태). 부위별 결과 `regionScores`·모공 개수·주름 Ra·피부 나이는 표준 지표가 아니라 원문에만 남는다.
 실패(`FAILED`)는 실패 코드를 남기고 횟수를 돌려준다.
-같은 이벤트가 두 번 오면 두 번째는 건너뛴다. 저장이 커밋된 뒤
-`GET /api/v1/skin/analysis-requests/{requestId}/events` SSE로 `{ requestId, status, failureReason, report }`를 보낸다.
-연결 전에 결과가 도착해도 DB의 완료 payload를 즉시 재전송하므로 재접속으로 복구할 수 있다.
+같은 이벤트가 두 번 오면 두 번째는 건너뛴다.
+프론트는 `GET /api/v1/skin/analysis-requests/{requestId}`를 몇 초 간격으로 불러(폴링) `{ requestId, status, failureReason, report }`를
+받는다 — 대기 중이면 `status: PENDING`, 끝나면 완료 때 저장한 본문 그대로다. 본인 요청이 아니면 404.
+어느 포드든 DB만 읽으므로 포드 수와 상관없다(2026-10-21 SSE 에서 바꿨다 — 컨트롤러 주석 참조).
 회원 탈퇴 시 `skin_analysis_request`도 함께 지운다.
 
 마지막 피부 리포트가 기본 14일을 넘으면 매일 03:00 UTC 스캔에서

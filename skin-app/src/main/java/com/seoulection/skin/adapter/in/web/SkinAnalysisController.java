@@ -75,7 +75,7 @@ public class SkinAnalysisController {
 
     /**
      * 비동기 분석 요청. 사진을 private S3에 저장하고 요청 소유권을 DB에 기록한 뒤
-     * {@code skin.analysis.requested.v1}을 발행한다. 결과는 별도 SSE 엔드포인트에서 받는다.
+     * {@code skin.analysis.requested.v1}을 발행한다. 결과는 상태 조회({@code GET /analysis-requests/{requestId}})를 폴링해 받는다.
      */
     @PostMapping(value = "/analysis-requests", consumes = MediaType.MULTIPART_FORM_DATA_VALUE)
     public ResponseEntity<SkinAnalysisRequestResult> requestAnalysis(

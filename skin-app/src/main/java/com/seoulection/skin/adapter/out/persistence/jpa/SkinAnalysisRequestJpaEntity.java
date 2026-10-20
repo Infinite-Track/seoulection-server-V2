@@ -31,7 +31,7 @@ public class SkinAnalysisRequestJpaEntity {
     @Column(nullable = false)
     private String status;
 
-    /** 완료 때 SSE 로 보낸(그리고 재접속 때 다시 보낼) 본문. 대기 중이면 null. */
+    /** 완료 때 만든, 상태 조회가 그대로 돌려줄 본문. 대기 중이면 null. */
     @Column(columnDefinition = "text")
     private String resultPayload;
 
