@@ -78,3 +78,41 @@ def test_detail_matches_multi_word_effect_targets():
     inferred=[f for f in response["top_features"] if any(e["target"]=="Barrier Repair" for e in f["effects"])]
     assert inferred, response["top_features"]
     assert response["review_keywords"]==[]
+
+
+PHOTO_BODY={"categories":[{"key":"pores_score","score":0.4}],"excludeProductIds":["seen-1"]}
+
+def test_guest_photo_recommend_passes_photo_to_skin_and_excludes_seen_products():
+    with patch("app.api.guest.httpx.post") as post, patch("app.api.guest.RecommendationService") as service, \
+         patch("app.api.guest.check_experiment") as experiment:
+        post.return_value.status_code=200
+        post.return_value.json.return_value={"skin_type_code":None,"categories":[{"key":"pores_score","score":0.4,"level":"bad"}],
+            "avoidances":[],"avoid_ingredient_groups":[],"avoid_ingredient_names":[],"trusted_category_keys":["pores_score"]}
+        service.return_value.recommend.return_value=[]
+        response=client.post("/api/v1/products/guest-photo-recommend",json=PHOTO_BODY)
+    assert response.status_code==200
+    assert post.call_args.args[0].endswith("/internal/v1/guest/photo-recommendation-input")
+    assert post.call_args.kwargs["json"]=={"skinTypeCode":None,"categories":[{"key":"pores_score","score":0.4}],"avoidances":[],"answers":[]}
+    kwargs=service.return_value.recommend.call_args.kwargs
+    assert kwargs["user_id"] is None and kwargs["limit"]==10
+    assert kwargs["requested_excluded_product_ids"]==["seen-1"]
+    assert response.json()["trusted_category_keys"]==["pores_score"]
+    experiment.assert_not_called()
+
+@pytest.mark.parametrize("body", [
+    {"categories":[]},
+    {"categories":[{"key":"pores_score","score":1.5}]},
+    {"categories":[{"key":"pores_score","score":0.4}],"excludeProductIds":["x"]*501},
+])
+def test_guest_photo_recommend_rejects_invalid_body(body):
+    with patch("app.api.guest.httpx.post") as post:
+        response=client.post("/api/v1/products/guest-photo-recommend",json=body)
+    assert response.status_code in (400,422)
+    post.assert_not_called()
+
+def test_guest_photo_recommend_maps_skin_400_to_invalid_input():
+    with patch("app.api.guest.httpx.post") as post:
+        post.return_value.status_code=400
+        response=client.post("/api/v1/products/guest-photo-recommend",json=PHOTO_BODY)
+    assert response.status_code==400
+    assert response.json()["error"]["code"]=="INVALID_INPUT"

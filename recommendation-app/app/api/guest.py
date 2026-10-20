@@ -24,6 +24,20 @@ class GuestRequest(BaseModel):
     algorithm: str | None = None
     category: str = "all"
 
+class PhotoCategory(BaseModel):
+    key: str = Field(min_length=1,max_length=64)
+    score: float = Field(ge=0,le=1)
+
+class GuestPhotoRequest(BaseModel):
+    skinTypeCode: str | None = Field(default=None,max_length=32)
+    categories: list[PhotoCategory] = Field(min_length=1,max_length=30)
+    avoidances: list[str] = Field(default_factory=list,max_length=50)
+    answers: list[Answer] = Field(default_factory=list,max_length=100)
+    excludeProductIds: list[str] = Field(default_factory=list,max_length=500)
+    limit: int = Field(default=10,ge=1,le=100)
+    algorithm: str | None = None
+    category: str = "all"
+
 class GuestDetailRequest(BaseModel):
     product_id: str = Field(min_length=1,max_length=64)
     matched_features: list[str] = Field(default_factory=list,max_length=20)
@@ -70,6 +84,36 @@ def recommend_guest(body: GuestRequest, identity: Identity | None = Depends(opti
         limit=body.limit,match_algorithm=algorithm,category=category,avoidances=skin["avoidances"],
         avoid_ingredient_groups=skin.get("avoid_ingredient_groups", []), avoid_ingredient_names=skin.get("avoid_ingredient_names", []))
     return {"user_id":None,"algorithm":algorithm.version,"results":results,"survey_categories":skin["categories"]}
+
+@router.post("/api/v1/products/guest-photo-recommend")
+def recommend_guest_photo(body: GuestPhotoRequest):
+    """광고 유입 비회원의 사진 분석 결과(브라우저가 들고 있는 지표)로 추천한다. 설문 답이 오면 사진과 합쳐 정교화한다.
+    아무것도 저장하지 않는다 — "더 보기"는 클라이언트가 이미 받은 상품 id 를 excludeProductIds 로 다시 보낸다.
+    광고 유입 경로 자체가 실험 대상이라 PostHog 실험 게이트는 두지 않는다(V1 과 같다)."""
+    category=normalize_category(body.category)
+    try:
+        if category != "all" and category not in PRODUCT_CATEGORY_KEYWORDS: raise ValueError()
+        algorithm=resolve_match_algorithm(body.algorithm)
+    except ValueError:
+        raise ServiceError(400,"INVALID_PRODUCT_QUERY","Please check category and algorithm.")
+    try:
+        response=httpx.post(settings.skin_base_url+"/internal/v1/guest/photo-recommendation-input",
+            headers={"X-Service-Key":settings.service_api_key},
+            json=body.model_dump(include={"skinTypeCode","categories","avoidances","answers"}), timeout=5.0)
+        if response.status_code == 400:
+            raise ServiceError(400,"INVALID_INPUT","Please check your analysis result and survey answers.")
+        response.raise_for_status()
+        skin=response.json()
+    except (httpx.HTTPError,ValueError):
+        raise ServiceError(503,"SERVICE_UNAVAILABLE","Please try again shortly.")
+    results=RecommendationService(RemoteProductRepository(),None).recommend(
+        user_id=None,skin_type_code=skin["skin_type_code"],
+        categories=[SkinCategorySnapshot.model_validate(c) for c in skin["categories"]],
+        limit=body.limit,match_algorithm=algorithm,category=category,avoidances=skin["avoidances"],
+        avoid_ingredient_groups=skin.get("avoid_ingredient_groups", []), avoid_ingredient_names=skin.get("avoid_ingredient_names", []),
+        requested_excluded_product_ids=body.excludeProductIds)
+    return {"user_id":None,"algorithm":algorithm.version,"results":results,"survey_categories":skin["categories"],
+            "trusted_category_keys":skin.get("trusted_category_keys", [])}
 
 @router.post("/api/v1/products/guest-recommend/detail")
 def guest_detail(body: GuestDetailRequest, identity: Identity | None = Depends(optional_identity),
