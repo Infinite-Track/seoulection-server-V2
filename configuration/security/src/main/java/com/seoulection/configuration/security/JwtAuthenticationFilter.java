@@ -11,13 +11,11 @@ import org.slf4j.MDC;
 import org.springframework.dao.DataAccessException;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpStatus;
-import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
 import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
 import org.springframework.stereotype.Component;
 
 import java.io.IOException;
-import java.util.List;
 
 /**
  * {@code Authorization: Bearer <token>} 헤더를 읽어 {@code SecurityContext}에 인증 주체를 채운다.
@@ -58,8 +56,7 @@ public class JwtAuthenticationFilter extends RequestIdentityFilter {
         if (token != null) {
             try {
                 AuthenticatedUser user = tokenVerifier.verify(token);
-                var authentication = new UsernamePasswordAuthenticationToken(user, null, List.of());
-                SecurityContextHolder.getContext().setAuthentication(authentication);
+                authenticate(user, request, response);
                 // 이 요청의 모든 로그 줄에 userId가 붙는다. 지우는 건 RequestLoggingFilter(configuration:web)의 finally가 한다.
                 MDC.put(RequestLogKeys.USER_ID, String.valueOf(user.userId()));
             } catch (UnauthenticatedException e) {

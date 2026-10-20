@@ -9,13 +9,11 @@ import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.slf4j.MDC;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
-import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
 import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.stereotype.Component;
 
 import java.io.IOException;
 import java.time.Instant;
-import java.util.List;
 
 /**
  * 게이트웨이가 붙인 <b>신원 헤더</b>를 읽어 요청 주체를 복원한다.
@@ -44,8 +42,7 @@ public class HeaderAuthenticationFilter extends RequestIdentityFilter {
                                     FilterChain filterChain) throws ServletException, IOException {
         AuthenticatedUser user = readIdentity(request);
         if (user != null) {
-            SecurityContextHolder.getContext().setAuthentication(
-                    new UsernamePasswordAuthenticationToken(user, null, List.of()));
+            authenticate(user, request, response);
             // JwtAuthenticationFilter 와 같다 — header 모드 서비스의 로그 줄에도 userId가 붙는다.
             // 지우는 건 RequestLoggingFilter(configuration:web)의 finally가 한다.
             MDC.put(RequestLogKeys.USER_ID, String.valueOf(user.userId()));
