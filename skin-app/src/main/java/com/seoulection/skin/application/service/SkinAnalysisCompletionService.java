@@ -21,6 +21,7 @@ import tools.jackson.databind.ObjectMapper;
 import java.time.Instant;
 import java.util.Arrays;
 import java.util.List;
+import java.util.Optional;
 
 /**
  * 모델 워커의 완료 이벤트({@code skin.analysis.completed.v1})로 <b>리포트를 만든다</b> — 자체 모델 경로의 리포트 생성 지점.
@@ -39,8 +40,9 @@ import java.util.List;
  * <p>Mongo 저장은 트랜잭션 밖이라 Postgres 가 실패하면 원문이 고아로 남는다 — 동기 경로와 같은 트레이드오프(무해, 재시도 때
  * 하나 더 생길 뿐). 같은 이벤트가 두 번 와도(최소 1회 전달) 이미 끝난 요청은 건너뛴다.
  *
- * <p>모르는 requestId 는 예외다. 요청 행은 발행 전에 커밋되므로(요청 서비스) 정상 경로에서는 생길 수 없고,
- * 생겼다면 테스트 메시지나 탈퇴로 지워진 요청이다. 예외로 올려 기본 팩토리가 컨테이너를 멈추게 둔다(조용히 버리지 않는다).
+ * <p>모르는 requestId 는 경고 로그만 남기고 건너뛴다. 요청 행은 발행 전에 커밋되므로(요청 서비스) 우리 요청이면 항상 있다 —
+ * 없다면 워커 점검용 테스트 메시지이거나 탈퇴로 지워진 요청이다. 예전에는 예외로 올렸는데, 기본 오류 처리가 리스너를 멈추는
+ * 방식이라 테스트 메시지 하나(test-0834, 2026-10-21)로 모든 회원의 완료 처리가 멈췄다. 처리할 대상이 없는 메시지라 버려도 잃는 게 없다.
  */
 @Slf4j
 @Service
@@ -57,16 +59,22 @@ public class SkinAnalysisCompletionService {
     private final ModelReportMapper modelReportMapper;
     private final ObjectMapper objectMapper;
 
-    /** @return 갱신된 요청. {@code resultPayload} 가 상태 조회가 돌려줄 본문이다. */
+    /**
+     * @return 갱신된 요청. {@code resultPayload} 가 상태 조회가 돌려줄 본문이다. 모르는 requestId 면 빈 값(건너뜀).
+     */
     @Transactional
-    public SkinAnalysisRequestJpaEntity complete(AnalysisCompletedV1 event, String payload) {
-        var request = requests.findById(event.requestId())
-                .orElseThrow(() -> new IllegalStateException(
-                        "Unknown skin analysis request: " + event.requestId()));
+    public Optional<SkinAnalysisRequestJpaEntity> complete(AnalysisCompletedV1 event, String payload) {
+        var found = requests.findById(event.requestId());
+        if (found.isEmpty()) {
+            log.warn("모르는 분석 요청의 완료 이벤트 — 건너뛴다(테스트 메시지이거나 탈퇴로 지워진 요청): requestId={} status={}",
+                    event.requestId(), event.status());
+            return Optional.empty();
+        }
+        var request = found.get();
         if (!request.isPending()) {
             log.info("이미 끝난 요청에 완료 이벤트가 다시 왔다 — 건너뛴다: requestId={} status={}",
                     event.requestId(), request.getStatus());
-            return request;
+            return Optional.of(request);
         }
 
         // 계약 0.7.0 — 워커는 occurredAt 을 싣지 않는다. 없으면 받은 시각을 분석 시각으로 쓴다.
@@ -77,7 +85,7 @@ public class SkinAnalysisCompletionService {
             String reason = event.failureReason() == null ? null : event.failureReason().name();
             request.fail(reason, toJson(SkinAnalysisRequestResult.failed(event.requestId(), reason)), completedAt);
         }
-        return requests.save(request);
+        return Optional.of(requests.save(request));
     }
 
     private void succeed(SkinAnalysisRequestJpaEntity request, AnalysisCompletedV1 event, String payload,
