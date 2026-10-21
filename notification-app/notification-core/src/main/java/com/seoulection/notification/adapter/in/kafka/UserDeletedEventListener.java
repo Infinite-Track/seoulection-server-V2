@@ -21,7 +21,12 @@ public class UserDeletedEventListener {
     private final EraseUserDataUseCase eraseUserData;
     private final ObjectMapper objectMapper;
 
+    /**
+     * 그룹은 계약(asyncapi.yaml)의 {@code x-consumer-group} 을 따른다 — 서비스 기본 그룹({@code spring.kafka.consumer.group-id})을 덮는다.
+     * ⚠️ 바꾸면 커밋된 오프셋이 없는 새 그룹이라 보관 중인 처음부터 다시 읽는다(삭제가 멱등이라 무해하다).
+     */
     @KafkaListener(topics = "${notification.events.user-deleted-topic}",
+            groupId = "${notification.events.user-deleted-group}",
             containerFactory = ContractEventListenerAutoConfiguration.CONTRACT_EVENT_LISTENER_CONTAINER_FACTORY)
     public void onUserDeleted(String payload) {
         UserDeletedMessage message = objectMapper.readValue(payload, UserDeletedMessage.class).requireSupported();

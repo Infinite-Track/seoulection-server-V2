@@ -39,7 +39,7 @@ public class TestcontainersConfiguration {
         return new GenericContainer<>("redis:8").withExposedPorts(6379);
     }
 
-    /** 회원 탈퇴 이벤트 소비 검증용. 운영과 같은 이미지({@code apache/kafka:4.3.1})를 쓴다. */
+    /** 회원 탈퇴·피부분석 만료 이벤트 소비 검증용. 운영과 같은 이미지({@code apache/kafka:4.3.1})를 쓴다. */
     @Bean
     @ServiceConnection
     KafkaContainer kafkaContainer() {
@@ -54,12 +54,15 @@ public class TestcontainersConfiguration {
     @Bean
     SubscribedTopics subscribedTopics(KafkaContainer kafka) throws Exception {
         try (Admin admin = Admin.create(Map.of(AdminClientConfig.BOOTSTRAP_SERVERS_CONFIG, kafka.getBootstrapServers()))) {
-            admin.createTopics(List.of(new NewTopic(SubscribedTopics.USER_DELETED, 3, (short) 1))).all().get();
+            admin.createTopics(List.of(
+                    new NewTopic(SubscribedTopics.USER_DELETED, 3, (short) 1),
+                    new NewTopic(SubscribedTopics.SKIN_ANALYSIS_EXPIRED, 3, (short) 1))).all().get();
         }
         return new SubscribedTopics();
     }
 
     public record SubscribedTopics() {
         public static final String USER_DELETED = "identity.user.deleted.v1";
+        public static final String SKIN_ANALYSIS_EXPIRED = "skin.analysis.expired.v1";
     }
 }

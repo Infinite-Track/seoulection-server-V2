@@ -8,7 +8,7 @@ dependencies {
     api(project(":configuration:web"))
     api(project(":configuration:persistence"))
     api(project(":configuration:security"))
-    // 회원 탈퇴 이벤트 소비(adapter.in.kafka). 실행 모듈의 application.properties 에 공통 yml import 도 필요하다.
+    // 회원 탈퇴·피부분석 만료 이벤트 소비(adapter.in.kafka). 실행 모듈의 application.properties 에 공통 yml import 도 필요하다.
     api(project(":configuration:kafka"))
     // ⚠️ 스타터는 조립 모듈(notification-app)이 실제로 제공한다 — 여기서는 컴파일에만 쓴다.
     compileOnly("org.springframework.boot:spring-boot-starter-validation")
