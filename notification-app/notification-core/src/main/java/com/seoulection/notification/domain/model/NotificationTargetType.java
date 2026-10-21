@@ -13,5 +13,7 @@ public enum NotificationTargetType {
      * 🔴 "신상품만" 거르는 화면·API 는 <b>아직 없다</b> — product-app 담당자의 후속 작업이다.
      * 그때까지는 일반 목록으로 보낸다.
      */
-    PRODUCT_LIST
+    PRODUCT_LIST,
+    /** 피부분석 시작 화면. {@code targetId} 는 없다. */
+    SKIN_ANALYSIS
 }
