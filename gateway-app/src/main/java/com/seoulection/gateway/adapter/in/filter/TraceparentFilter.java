@@ -1,5 +1,6 @@
 package com.seoulection.gateway.adapter.in.filter;
 
+import com.seoulection.configuration.web.logging.AgentTrace;
 import jakarta.servlet.FilterChain;
 import jakarta.servlet.ServletException;
 import jakarta.servlet.http.HttpServletRequest;
@@ -26,6 +27,10 @@ import java.util.HexFormat;
  * <p>⚠️ 클라이언트가 이미 보낸 {@code traceparent} 는 <b>그대로 존중한다</b> — 프론트나 모니터링
  * 도구가 시작한 추적을 게이트웨이가 끊으면 그 앞 구간이 사라진다. 다만 형식이 틀리면 새로 만든다.
  *
+ * <p>🔴 <b>OTel agent 가 켜져 있으면 아무것도 만들지 않는다.</b> agent 가 이 필터보다 먼저 trace 를 시작하고 하류로 나가는
+ * {@code traceparent} 를 자기 값으로 덮어쓰므로, 여기서 만든 값은 게이트웨이 로그에만 남고 하류·Tempo 와 갈라진다
+ * (2026-10-22 운영에서 확인). 이 필터의 생성은 agent 가 없을 때(로컬·테스트)의 대체 수단이다.
+ *
  * <p>🔴 이 필터를 신원 헤더 처리(T038n)와 <b>혼동하지 말 것</b>. 추적 식별자는 위조돼도
  * 로그가 지저분해질 뿐이지만, 신원 헤더는 위조되면 그대로 인증 우회다. 둘의 신뢰 등급이 다르다.
  */
@@ -45,6 +50,17 @@ public class TraceparentFilter extends OncePerRequestFilter {
     @Override
     protected void doFilterInternal(HttpServletRequest request, HttpServletResponse response,
                                     FilterChain filterChain) throws ServletException, IOException {
+        String agentTraceId = AgentTrace.currentTraceId();
+        if (agentTraceId != null) {
+            // 전파는 agent 가 한다 — 요청을 감싸지 않는다.
+            MDC.put(MDC_KEY, agentTraceId);
+            try {
+                filterChain.doFilter(request, response);
+            } finally {
+                MDC.remove(MDC_KEY);
+            }
+            return;
+        }
         String incoming = request.getHeader(HEADER);
         String traceparent = isWellFormed(incoming) ? incoming : generate();
 

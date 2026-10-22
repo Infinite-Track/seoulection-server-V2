@@ -24,6 +24,9 @@ import java.util.regex.Pattern;
  *
  * <p><b>요청 ID를 정하는 순서</b> — 게이트웨이와 하류 서비스가 <b>같은 ID</b>를 찍게 하는 것이 목적이다:
  * <ol>
+ *   <li>OTel agent 가 붙인 trace id 가 있으면 그것을 쓴다({@link AgentTrace}). 하류 로그·Tempo 트레이스와 같은 값이다.
+ *       🔴 클라이언트의 {@code X-Request-Id} 보다 앞선다 — 뒤로 두면 그 헤더를 보낸 요청만 다시 Tempo 와 갈라진다.
+ *       아래 셋은 agent 가 없을 때(로컬·테스트)의 순서다.</li>
  *   <li>클라이언트가 보낸 {@code X-Request-Id} 가 안전한 형식이면 그대로 이어받는다(V1 동작).
  *       게이트웨이는 이 헤더를 하류로 그대로 넘기므로 하류도 같은 값을 고른다.</li>
  *   <li>없으면 {@code traceparent} 의 trace-id(32 hex)를 쓴다. 게이트웨이의 {@code TraceparentFilter}
@@ -117,6 +120,10 @@ public class RequestLoggingFilter extends OncePerRequestFilter {
     }
 
     private String resolveRequestId(HttpServletRequest request) {
+        String agentTraceId = AgentTrace.currentTraceId();
+        if (agentTraceId != null) {
+            return agentTraceId;
+        }
         String incoming = request.getHeader(REQUEST_ID_HEADER);
         if (incoming != null && SAFE_REQUEST_ID.matcher(incoming).matches()) {
             return incoming;
