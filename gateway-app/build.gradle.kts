@@ -46,6 +46,8 @@ dependencies {
 
     testImplementation("org.springframework.boot:spring-boot-starter-webmvc-test")
     testImplementation("org.springframework.security:spring-security-test")
+    // TraceparentFilterTest 가 agent 대신 span 을 직접 둔다. 운영 코드는 AgentTrace(configuration:web) 를 거쳐서만 쓴다.
+    testImplementation("io.opentelemetry:opentelemetry-api")
     // 취소·세대 검사가 실제 Redis 를 본다. ⚠️ Redis 용 Testcontainers 모듈은 없다(#15) —
     // GenericContainer("redis:8") + @ServiceConnection(name = "redis").
     testImplementation("org.springframework.boot:spring-boot-testcontainers")

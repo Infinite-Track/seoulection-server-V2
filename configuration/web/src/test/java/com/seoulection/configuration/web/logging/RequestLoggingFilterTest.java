@@ -1,6 +1,11 @@
 package com.seoulection.configuration.web.logging;
 
 import com.seoulection.common.logging.RequestLogKeys;
+import io.opentelemetry.api.trace.Span;
+import io.opentelemetry.api.trace.SpanContext;
+import io.opentelemetry.api.trace.TraceFlags;
+import io.opentelemetry.api.trace.TraceState;
+import io.opentelemetry.context.Scope;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
@@ -97,6 +102,24 @@ class RequestLoggingFilterTest {
     }
 
     @Test
+    @DisplayName("★ OTel agent 의 trace 가 있으면 X-Request-Id·traceparent 보다 그 trace id 를 쓴다 — 하류·Tempo 와 같은 값이다")
+    void agentTraceId_winsOverHeaders() throws Exception {
+        String agentTraceId = "0af7651916cd43dd8448eb211c80319c";
+
+        // agent 대신 span 을 직접 현재 컨텍스트에 둔다. MockMvc 는 이 스레드에서 돌므로 필터가 같은 span 을 본다.
+        // 샘플링되지 않은 span(flags 00)이다 — 저장 여부와 무관하게 ID 는 있어야 한다.
+        try (Scope ignored = currentSpan(agentTraceId)) {
+            String requestId = mockMvc.perform(get("/probe")
+                            .header(REQUEST_ID_HEADER, "front-req")
+                            .header("traceparent", "00-4bf92f3577b34da6a3ce929d0e0e4736-00f067aa0ba902b7-01"))
+                    .andReturn().getResponse().getHeader(REQUEST_ID_HEADER);
+
+            assertThat(requestId).isEqualTo(agentTraceId);
+            assertThat(probe.seen.get(RequestLogKeys.REQUEST_ID)).isEqualTo(agentTraceId);
+        }
+    }
+
+    @Test
     @DisplayName("형식이 틀린 traceparent 는 쓰지 않고 새로 만든다")
     void malformedTraceparent_isIgnored() throws Exception {
         String requestId = mockMvc.perform(get("/probe").header("traceparent", "garbage\nFAKE"))
@@ -156,6 +179,11 @@ class RequestLoggingFilterTest {
         new WebApplicationContextRunner()
                 .withConfiguration(AutoConfigurations.of(RequestLoggingAutoConfiguration.class))
                 .run(context -> assertThat(context).hasSingleBean(RequestLoggingFilter.class));
+    }
+
+    private static Scope currentSpan(String traceId) {
+        SpanContext context = SpanContext.create(traceId, "b7ad6b7169203331", TraceFlags.getDefault(), TraceState.getDefault());
+        return Span.wrap(context).makeCurrent();
     }
 
     @RestController

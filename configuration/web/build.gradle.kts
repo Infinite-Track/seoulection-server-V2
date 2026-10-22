@@ -10,5 +10,8 @@ dependencies {
     api("org.springframework.boot:spring-boot-starter-webmvc")
     // 공통 타임아웃 처리에 필요한 예외 타입을 소비 서비스에도 제공한다.
     implementation("org.springframework:spring-tx")
+    // 요청 ID = OTel agent 의 trace id(AgentTrace). API 만 — 구현은 운영에서 agent 가 이어 붙이고, 없으면 no-op 이다.
+    // ⚠️ SDK 를 넣지 말 것. agent 와 앱 SDK 가 둘 다 trace 를 만들면 같은 요청이 두 번 기록된다.
+    implementation("io.opentelemetry:opentelemetry-api")
     testImplementation("org.springframework.boot:spring-boot-starter-webmvc-test")
 }
