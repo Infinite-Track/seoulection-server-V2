@@ -34,6 +34,7 @@ class GatewayRoutingTest {
             "identity-users,           /api/v1/users/**",
             "identity-legal,           /api/v1/legal/**",
             "monolith-skin,            /api/v1/skin/**",
+            "monolith-demo-faces,      /api/v1/demo-faces",
             "monolith-survey,          /api/v1/survey/**",
             "monolith-product-likes,   /api/v1/product-likes/**",
             "monolith-products,        /api/v1/products/**",

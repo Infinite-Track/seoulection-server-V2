@@ -40,6 +40,12 @@ class GuestPhotoRequest(BaseModel):
     algorithm: str | None = None
     category: str = "all"
 
+class GuestDemoRequest(BaseModel):
+    profileCodes: list[str] = Field(min_length=1,max_length=20)
+    limit: int = Field(default=10,ge=1,le=100)
+    algorithm: str | None = None
+    category: str = "all"
+
 class GuestDetailRequest(BaseModel):
     product_id: str = Field(min_length=1,max_length=64)
     matched_features: list[str] = Field(default_factory=list,max_length=20)
@@ -119,6 +125,34 @@ def recommend_guest_photo(body: GuestPhotoRequest):
         requested_excluded_product_ids=body.excludeProductIds)
     return {"user_id":None,"algorithm":algorithm.version,"results":results,"survey_categories":skin["categories"],
             "trusted_category_keys":skin.get("trusted_category_keys", [])}
+
+@router.post("/api/v1/products/guest-demo-recommend")
+def recommend_guest_demo(body: GuestDemoRequest):
+    """광고 유입 비회원의 데모 얼굴 추천(/start, V1 #85). 로그인·사진·설문 없이 고른 얼굴 코드만으로 계산하고 저장하지 않는다.
+    응답의 source = "DEMO" 로 화면이 "AI 예시 얼굴 기반 체험용 추천" 문구를 띄운다. 유입 첫 화면이라 실험 게이트는 두지 않는다."""
+    category=normalize_category(body.category)
+    try:
+        if category != "all" and category not in PRODUCT_CATEGORY_KEYWORDS: raise ValueError()
+        algorithm=resolve_match_algorithm(body.algorithm)
+    except ValueError:
+        raise ServiceError(400,"INVALID_PRODUCT_QUERY","Please check category and algorithm.")
+    try:
+        response=httpx.post(settings.skin_base_url+"/internal/v1/guest/demo-recommendation-input",
+            headers={"X-Service-Key":settings.service_api_key},
+            json={"profileCodes":body.profileCodes}, timeout=5.0)
+        if response.status_code == 400:
+            raise ServiceError(400,"INVALID_INPUT","Please check the selected demo faces.")
+        response.raise_for_status()
+        skin=response.json()
+    except (httpx.HTTPError,ValueError):
+        raise ServiceError(503,"SERVICE_UNAVAILABLE","Please try again shortly.")
+    results=RecommendationService(RemoteProductRepository(),None).recommend(
+        user_id=None,skin_type_code=skin.get("skin_type_code") or "",
+        categories=[SkinCategorySnapshot.model_validate(c) for c in skin["categories"]],
+        limit=body.limit,match_algorithm=algorithm,category=category,avoidances=[],
+        avoid_ingredient_groups=[], avoid_ingredient_names=[])
+    return {"user_id":None,"algorithm":algorithm.version,"results":results,"survey_categories":skin["categories"],
+            "source":"DEMO","demo_profile_codes":skin.get("demo_profile_codes", [])}
 
 @router.post("/api/v1/products/guest-recommend/detail")
 def guest_detail(body: GuestDetailRequest, identity: Identity | None = Depends(optional_identity),

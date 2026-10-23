@@ -43,6 +43,11 @@ spring:
               uri: ${GATEWAY_SKIN_URI:${GATEWAY_MONOLITH_URI:http://localhost:8186}}
               predicates:
                 - Path=/api/v1/skin/**
+            - id: monolith-demo-faces
+              uri: ${GATEWAY_SKIN_URI:${GATEWAY_MONOLITH_URI:http://localhost:8186}}
+              # /start 의 데모 얼굴 목록(V20). 점수 테이블이 skin-db(skin_score_policy FK)라 skin-app 이 낸다.
+              predicates:
+                - Path=/api/v1/demo-faces
             - id: monolith-survey
               uri: ${GATEWAY_SKIN_URI:${GATEWAY_MONOLITH_URI:http://localhost:8186}}
               predicates:
@@ -62,7 +67,7 @@ spring:
               predicates:
                 # for-you: 카테고리 탭의 "For Your Skin" 정렬. 경로는 /products 아래지만 점수 계산이라 추천 앱이 맡는다.
                 # ⚠️ 아래 monolith-products(/api/v1/products/**)보다 **위에** 있어야 한다 — 먼저 맞은 라우트가 이긴다.
-                - Path=/api/v1/products/recommend,/api/v1/products/guest-recommend,/api/v1/products/guest-recommend/detail,/api/v1/products/guest-photo-recommend,/api/v1/products/for-you
+                - Path=/api/v1/products/recommend,/api/v1/products/guest-recommend,/api/v1/products/guest-recommend/detail,/api/v1/products/guest-photo-recommend,/api/v1/products/guest-demo-recommend,/api/v1/products/for-you
             - id: monolith-products
               uri: ${GATEWAY_PRODUCT_URI:${GATEWAY_MONOLITH_URI:http://localhost:8185}}
               # ⚠️ ProductLikeController 는 like 도메인인데 경로가 /api/v1/products/{id}/like 다.

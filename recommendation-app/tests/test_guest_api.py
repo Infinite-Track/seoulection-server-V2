@@ -132,3 +132,35 @@ def test_guest_recommend_excludes_seen_products_and_passes_skin_type_source():
     assert response.json()["skin_type_code"]=="combination"
     assert response.json()["skin_type_source"]=="COMPUTED"
 
+
+def test_guest_demo_recommend_uses_skin_demo_input_and_marks_source():
+    with patch("app.api.guest.httpx.post") as post, patch("app.api.guest.RecommendationService") as service, \
+         patch("app.api.guest.check_experiment") as experiment:
+        post.return_value.status_code=200
+        post.return_value.json.return_value={"skin_type_code":None,"categories":[{"key":"wrinkle_score","score":0.2,"level":"bad"}],
+            "avoidances":[],"avoid_ingredient_groups":[],"avoid_ingredient_names":[],"demo_profile_codes":["DEMO_WRINKLES"]}
+        service.return_value.recommend.return_value=[]
+        response=client.post("/api/v1/products/guest-demo-recommend",json={"profileCodes":["DEMO_WRINKLES","DEMO_WRINKLES"]})
+    assert response.status_code==200
+    assert post.call_args.args[0].endswith("/internal/v1/guest/demo-recommendation-input")
+    assert post.call_args.kwargs["json"]=={"profileCodes":["DEMO_WRINKLES","DEMO_WRINKLES"]}
+    kwargs=service.return_value.recommend.call_args.kwargs
+    assert kwargs["user_id"] is None and kwargs["limit"]==10 and kwargs["skin_type_code"]==""
+    body=response.json()
+    assert body["source"]=="DEMO" and body["demo_profile_codes"]==["DEMO_WRINKLES"]
+    experiment.assert_not_called()
+
+@pytest.mark.parametrize("body", [{"profileCodes":[]}, {"profileCodes":["x"]*21}, {}])
+def test_guest_demo_recommend_rejects_invalid_body(body):
+    with patch("app.api.guest.httpx.post") as post:
+        response=client.post("/api/v1/products/guest-demo-recommend",json=body)
+    assert response.status_code in (400,422)
+    post.assert_not_called()
+
+def test_guest_demo_recommend_maps_skin_400_to_invalid_input():
+    with patch("app.api.guest.httpx.post") as post:
+        post.return_value.status_code=400
+        response=client.post("/api/v1/products/guest-demo-recommend",json={"profileCodes":["NOPE"]})
+    assert response.status_code==400
+    assert response.json()["error"]["code"]=="INVALID_INPUT"
+

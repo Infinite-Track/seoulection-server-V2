@@ -130,9 +130,12 @@ public class SecurityConfig {
                         // 서비스 간 내부 API(recommendation 의 비회원 설문 계산). 사용자 토큰은 요구하지 않지만
                         // 🔴 아래 ServiceKeyFilter 가 X-Service-Key 를 요구한다. 게이트웨이는 /internal 을 라우팅하지 않는다.
                         .requestMatchers("/internal/v1/survey/recommendation-input",
-                                "/internal/v1/guest/photo-recommendation-input").permitAll()
+                                "/internal/v1/guest/photo-recommendation-input",
+                                "/internal/v1/guest/demo-recommendation-input").permitAll()
                         .requestMatchers(HttpMethod.GET,
-                                "/api/v1/survey/questions").permitAll()
+                                "/api/v1/survey/questions",
+                                // /start 의 데모 얼굴 목록(V20) — 유입 첫 화면이라 모두에게 열려 있어야 한다. 점수는 안 나간다.
+                                "/api/v1/demo-faces").permitAll()
                         // 광고 유입 비회원의 일회성 사진 분석. 동의 버전은 컨트롤러가 확인한다. 저장(claim)은 보호 경로다.
                         .requestMatchers(HttpMethod.POST, "/api/v1/skin/guest-analyze").permitAll()
                         // 추천 피드백은 비회원도 보낸다. 토큰이 있으면 회원 id 가 붙는다(GET /feedback/status 는 보호).

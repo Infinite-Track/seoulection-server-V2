@@ -61,6 +61,8 @@ public class GatewaySecurityConfig {
                                 "/api/v1/products/guest-recommend/detail",
                                 // 비회원 사진 추천 — 사진 지표는 브라우저가 들고 오고, 서버는 아무것도 저장하지 않는다.
                                 "/api/v1/products/guest-photo-recommend",
+                                // 데모 얼굴 추천 — /start 에서 고른 예시 얼굴 코드만으로 계산하고 저장하지 않는다(V20).
+                                "/api/v1/products/guest-demo-recommend",
                                 // 광고 유입 비회원의 일회성 사진 분석 — 저장하지 않는다. 저장(.../claim)은 보호 경로로 남긴다.
                                 "/api/v1/skin/guest-analyze",
                                 // 추천 피드백 — 비회원도 보낸다. 토큰이 유효하면 신원 헤더가 붙어 회원 피드백이 된다.
@@ -74,6 +76,8 @@ public class GatewaySecurityConfig {
                                 "/api/v1/products",
                                 "/api/v1/products/*",
                                 "/api/v1/legal/*",
+                                // /start 의 데모 얼굴 목록 — 점수는 내려가지 않는다.
+                                "/api/v1/demo-faces",
                                 // 설문 **문항**만 공개다. 가입 전 설문 화면이 떠야 유입이 성립한다.
                                 //
                                 // 🔴 답변 제출(POST /api/v1/survey)은 여기 없다 — **의도된 것이다.**
