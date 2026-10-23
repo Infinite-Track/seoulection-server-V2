@@ -1,12 +1,10 @@
 package com.seoulection.skin.application.service;
 
-import com.seoulection.skin.domain.enums.PhotoAnalysisProvider;
 import com.seoulection.skin.domain.enums.SkinCategory;
 import com.seoulection.skin.domain.vo.CategoryScore;
 import com.seoulection.survey.application.dto.command.SubmitSurveyCommand;
 import com.seoulection.survey.application.dto.result.SurveyDerivedInput;
 import com.seoulection.survey.application.service.SurveyFeatureResolver;
-import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Service;
 
 import java.util.List;
@@ -17,7 +15,7 @@ import java.util.Set;
  * 아무것도 저장하지 않는다(사진·지표·설문 모두 요청 처리 중에만 쓴다).
  *
  * <ol>
- *   <li>사진 지표는 비회원 분석기({@code skin.guest-analyzer})가 <b>믿는 지표만</b> 남긴다({@link PhotoAnalysisProvider}).
+ *   <li>사진 지표는 비회원 분석기({@code skin.guest-analyzer})가 <b>믿는 지표만</b> 남긴다({@link SkinAnalyzerFeatureCatalog}, 어드민 데이터).
  *       클라이언트가 보낸 값이라 그 밖의 키는 버린다 — 자체 모델이면 모공·주름·색소뿐이다.</li>
  *   <li>설문 답·기피 항목이 있으면 회원과 같은 규칙({@link SkinScoreCombiner})으로 합친다. 없으면 사진 지표만으로(등급 판정만 붙여).</li>
  *   <li>피부 타입은 설문({@code SKIN_TYPE_CHECK})이 우선이고, 없으면 클라이언트가 보낸 값(AILabTools 가 추정한 값). 둘 다 없으면 null.</li>
@@ -28,23 +26,21 @@ public class GuestPhotoRecommendationInputService {
 
     private final SurveyFeatureResolver surveyFeatureResolver;
     private final SkinScoreCombiner skinScoreCombiner;
-    private final List<String> trustedCategoryKeys;
+    /** 비회원 분석기가 믿는 지표 — 어드민 데이터(V18), 없으면 enum 고정 목록. 호출마다 읽는다. */
+    private final SkinAnalyzerFeatureCatalog analyzerFeatureCatalog;
 
     public GuestPhotoRecommendationInputService(SurveyFeatureResolver surveyFeatureResolver,
                                                 SkinScoreCombiner skinScoreCombiner,
-                                                @Value("${skin.guest-analyzer}") String guestAnalyzer) {
+                                                SkinAnalyzerFeatureCatalog analyzerFeatureCatalog) {
         this.surveyFeatureResolver = surveyFeatureResolver;
         this.skinScoreCombiner = skinScoreCombiner;
-        this.trustedCategoryKeys = PhotoAnalysisProvider.fromCode(guestAnalyzer)
-                .orElseThrow(() -> new IllegalStateException(
-                        "skin.guest-analyzer(SKIN_GUEST_ANALYZER) 는 mock / ailabtools / model 중 하나여야 한다: " + guestAnalyzer))
-                .trustedCategoryKeys();
+        this.analyzerFeatureCatalog = analyzerFeatureCatalog;
     }
 
     public Result resolve(String skinTypeCode, List<CategoryScore> photoCategories,
                           List<String> avoidances, List<SubmitSurveyCommand.AnswerInput> answers) {
         photoCategories.forEach(GuestPhotoRecommendationInputService::requireValid);
-        Set<String> trusted = Set.copyOf(trustedCategoryKeys);
+        Set<String> trusted = analyzerFeatureCatalog.trustedKeySet();
         List<CategoryScore> trustedPhoto = photoCategories.stream()
                 .filter(c -> trusted.contains(c.key()))
                 .map(c -> new CategoryScore(c.key(), c.score()))

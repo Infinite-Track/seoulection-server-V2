@@ -86,4 +86,28 @@ class SkinScoreCombinerTest {
     private SkinScorePolicy policy(String key, double badBoundary, double goodBoundary) {
         return new SkinScorePolicy(key, key, 0.0, 1.0, 0.7, badBoundary, goodBoundary, "skin-score-v1");
     }
+
+    @Test
+    @DisplayName("★ 설문 점수는 설문 경계(25/75)로, 사진 점수는 사진 경계(P30/P70)로 판정한다(V19)")
+    void surveyScoresUseSurveyBoundaries() {
+        // 여드름: 사진 경계 0.95/1.0 이면 설문 0.5(Mild)가 Bad 가 된다 — 설문 경계 0.25/0.75 로는 Okay.
+        var acne = new SkinScorePolicy("acne_score", "Acne", 0.0, 1.0, 0.7, 0.95, 1.0, "v1", 0.5, 0.25, 0.75);
+        given(policyRepository.findAll()).willReturn(List.of(acne));
+        var survey = new SurveyDerivedInput(List.of(), List.of(new CategoryScore("acne_score", 0.5)), null, Set.of());
+
+        var fromSurveyOnly = combiner.combine(List.of(), survey);
+        var fromPhoto = combiner.combine(List.of(new CategoryScore("acne_score", 0.96)), SurveyDerivedInput.of(List.of(), List.of()));
+
+        assertThat(fromSurveyOnly).containsExactly(new CategoryScore("acne_score", 0.5, "okay"));
+        assertThat(fromPhoto).containsExactly(new CategoryScore("acne_score", 0.96, "okay"));
+    }
+
+    @Test
+    @DisplayName("설문 경계가 비어 있으면(V19 전 행) 설문 점수도 사진 경계로 판정한다")
+    void missingSurveyBoundaryFallsBackToPhotoBoundary() {
+        given(policyRepository.findAll()).willReturn(List.of(policy("acne_score", 0.95, 1.0)));
+        var survey = new SurveyDerivedInput(List.of(), List.of(new CategoryScore("acne_score", 0.5)), null, Set.of());
+
+        assertThat(combiner.combine(List.of(), survey)).containsExactly(new CategoryScore("acne_score", 0.5, "bad"));
+    }
 }

@@ -28,8 +28,12 @@ public record SurveyQuestionsResult(List<Question> questions) {
      *                {@code trustedCategoryKeys} 에 있는 것만 숨긴다 — 분석기마다 재는 지표가 달라서(자체 모델은 모공·주름·색소뿐)
      *                tier 만으로 통째로 숨기면 블랙헤드·여드름·붉은기를 아무도 묻지 않게 된다.
      * @param options 노출 순서로 정렬된 활성 선택지
+     * @param photoCovered 이 문항의 지표를 <b>지금 켜진 비회원 분석기</b>가 사진으로 주는가(어드민 데이터 skin_analyzer_feature, V18).
+     *                true 면 사진이 있는 사용자에게 건너뛰어도 되는 문항이다. tier 는 그대로 둔다(옛 앱 호환) —
+     *                새 클라이언트는 tier 대신 이 값을 본다.
      */
-    public record Question(String key, String title, String tier, String featureKey, List<Option> options) {
+    public record Question(String key, String title, String tier, String featureKey, List<Option> options,
+                           boolean photoCovered) {
     }
 
     /**
@@ -49,8 +53,8 @@ public record SurveyQuestionsResult(List<Question> questions) {
         }
     }
 
-    public static Question question(SurveyQuestion q, SurveyOptionCatalog catalog) {
+    public static Question question(SurveyQuestion q, SurveyOptionCatalog catalog, boolean photoCovered) {
         return new Question(q.questionKey(), q.title(), q.tier().name(), q.featureKey(),
-                catalog.activeOptions().stream().map(Option::from).toList());
+                catalog.activeOptions().stream().map(Option::from).toList(), photoCovered);
     }
 }

@@ -1,5 +1,6 @@
 package com.seoulection.skin.application.service;
 
+import com.seoulection.skin.application.port.out.SkinAnalyzerFeatureRepository;
 import com.seoulection.skin.domain.vo.CategoryScore;
 import com.seoulection.survey.application.dto.command.SubmitSurveyCommand;
 import com.seoulection.survey.application.dto.result.SurveyDerivedInput;
@@ -24,9 +25,14 @@ class GuestPhotoRecommendationInputServiceTest {
     private final SurveyFeatureResolver resolver = mock(SurveyFeatureResolver.class);
     private final SkinScoreCombiner combiner = mock(SkinScoreCombiner.class);
 
+    private final SkinAnalyzerFeatureRepository featureRepository = mock(SkinAnalyzerFeatureRepository.class);
+
+    /** 어드민 행이 없는 상태 — 카탈로그가 enum 고정 목록으로 떨어진다(배포 직후와 같다). */
     private GuestPhotoRecommendationInputService service(String guestAnalyzer) {
         when(combiner.combine(anyList(), any())).thenAnswer(invocation -> invocation.getArgument(0));
-        return new GuestPhotoRecommendationInputService(resolver, combiner, guestAnalyzer);
+        when(featureRepository.findTrustedKeys(guestAnalyzer)).thenReturn(List.of());
+        return new GuestPhotoRecommendationInputService(resolver, combiner,
+                new SkinAnalyzerFeatureCatalog(featureRepository, guestAnalyzer));
     }
 
     private static final List<CategoryScore> PHOTO = List.of(
@@ -83,7 +89,21 @@ class GuestPhotoRecommendationInputServiceTest {
     @Test
     @DisplayName("비회원 분석기 설정이 틀리면 기동 실패")
     void unknownGuestAnalyzerFailsFast() {
-        assertThatThrownBy(() -> new GuestPhotoRecommendationInputService(resolver, combiner, "none"))
+        assertThatThrownBy(() -> new SkinAnalyzerFeatureCatalog(featureRepository, "none"))
                 .isInstanceOf(IllegalStateException.class);
+    }
+
+    @Test
+    @DisplayName("★ 어드민이 분석기 신뢰 지표를 바꾸면 enum 과 무관하게 그 목록을 쓴다(V18)")
+    void adminRowsOverrideEnumList() {
+        when(combiner.combine(anyList(), any())).thenAnswer(invocation -> invocation.getArgument(0));
+        when(featureRepository.findTrustedKeys("model")).thenReturn(List.of("acne_score", "pores_score"));
+        var svc = new GuestPhotoRecommendationInputService(resolver, combiner,
+                new SkinAnalyzerFeatureCatalog(featureRepository, "model"));
+
+        var result = svc.resolve(null, PHOTO, List.of(), List.of());
+
+        // 순서는 enum 목록 순서(모공 → 주름 → 색소)를 따르고, 새로 켠 여드름은 뒤에.
+        assertThat(result.trustedCategoryKeys()).containsExactly("pores_score", "acne_score");
     }
 }
