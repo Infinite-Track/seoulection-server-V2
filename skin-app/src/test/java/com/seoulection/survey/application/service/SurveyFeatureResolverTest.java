@@ -466,4 +466,32 @@ class SurveyFeatureResolverTest {
 
         assertThat(result.categoryScores()).isEmpty();
     }
+
+    // ── V2.4(V16) 이식 ────────────────────────────────────────────────────────────────────
+
+    @Test
+    @DisplayName("SKIN_TYPE_CHECK 의 '잘 모르겠다'(NOT_SURE)는 피부타입 null 이다 — not_sure 가 추천 서버로 가지 않는다")
+    void resolveFromSubmission_notSureSkinTypeIsNull() {
+        catalog("AVOIDANCE");
+        catalog("SKIN_TYPE_CHECK", option("SKIN_TYPE_CHECK", "NOT_SURE", null));
+
+        SurveyDerivedInput result = resolver.resolveFromSubmission(List.of(),
+                List.of(new SubmitSurveyCommand.AnswerInput("SKIN_TYPE_CHECK", List.of("NOT_SURE"))));
+
+        assertThat(result.skinTypeCode()).isNull();
+    }
+
+    @Test
+    @DisplayName("두 문항짜리 지표에서 한 문항만 답하면 점수는 나오지만 '일관'으로 표시하지 않는다(어긋남을 확인할 수 없다)")
+    void resolve_partialAnswerIsNotConsistent() {
+        given(surveyAnswerRepository.findByUserId(7L)).willReturn(List.of(
+                answer("WATER_DIRECT", "WATER_BALANCED")
+        ));
+        catalog("WATER_DIRECT", option("WATER_DIRECT", "WATER_BALANCED", 66));
+
+        SurveyDerivedInput result = resolver.resolve(7L);
+
+        assertThat(result.categoryScores()).containsExactly(new CategoryScore("water_score", 0.66));
+        assertThat(result.isConsistent("water_score")).isFalse();
+    }
 }
