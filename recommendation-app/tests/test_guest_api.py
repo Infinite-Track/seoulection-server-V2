@@ -116,3 +116,19 @@ def test_guest_photo_recommend_maps_skin_400_to_invalid_input():
         response=client.post("/api/v1/products/guest-photo-recommend",json=PHOTO_BODY)
     assert response.status_code==400
     assert response.json()["error"]["code"]=="INVALID_INPUT"
+
+
+def test_guest_recommend_excludes_seen_products_and_passes_skin_type_source():
+    with patch("app.api.guest.guard"), patch("app.api.guest.httpx.post") as post, patch("app.api.guest.RecommendationService") as service:
+        post.return_value.status_code=200
+        post.return_value.json.return_value={"skin_type_code":"combination","skin_type_source":"COMPUTED",
+            "categories":[{"key":"water_score","score":0.4}],"avoidances":[],"avoid_ingredient_groups":[],"avoid_ingredient_names":[]}
+        service.return_value.recommend.return_value=[]
+        response=client.post("/api/v1/products/guest-recommend",json={"answers":[],"avoidances":[],"limit":10,"excludeProductIds":["seen-1","seen-2"]})
+    assert response.status_code==200
+    assert post.call_args.kwargs["json"]=={"answers":[],"avoidances":[]}
+    kwargs=service.return_value.recommend.call_args.kwargs
+    assert kwargs["requested_excluded_product_ids"]==["seen-1","seen-2"] and kwargs["limit"]==10
+    assert response.json()["skin_type_code"]=="combination"
+    assert response.json()["skin_type_source"]=="COMPUTED"
+

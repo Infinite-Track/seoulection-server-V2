@@ -1,6 +1,7 @@
 package com.seoulection.survey.application.dto.result;
 
 import com.seoulection.skin.domain.vo.CategoryScore;
+import com.seoulection.survey.application.service.SkinTypeClassifier;
 
 import java.util.List;
 import java.util.Map;
@@ -23,11 +24,24 @@ import java.util.Set;
  *                       설명·보조 분석용으로만 전달된다 — 선택 문항이 산식을 바꾸면 사용자 간 점수를 비교할 수 없다.
  * @param dermatologistReferral 고른 선택지 중 {@code referDermatologist}가 켜진 것이 하나라도 있으면 true.
  *                       결과 화면이 피부과 진료 안내를 띄운다.
+ * @param skinTypeSource {@code skinTypeCode}가 어디서 왔나 — T존·볼·건조감으로 계산(COMPUTED)했는지, 자기 선언으로
+ *                       돌아갔는지(SELF_DECLARED). 코드가 null 이면 null. 결과 화면이 "응답을 바탕으로 계산한 타입"이라고
+ *                       설명할지 정하는 데 쓴다.
  */
 public record SurveyDerivedInput(List<String> avoidances, List<CategoryScore> categoryScores, String skinTypeCode,
                                  Set<String> consistentFeatureKeys, List<String> avoidIngredientGroups,
                                  List<String> avoidIngredientNames, Map<String, Double> modifiers,
-                                 boolean dermatologistReferral) {
+                                 boolean dermatologistReferral, SkinTypeClassifier.Source skinTypeSource) {
+
+    /** 출처 없이 만든 입력(옛 호출부·테스트). 코드가 있으면 자기 선언으로 본다. */
+    public SurveyDerivedInput(List<String> avoidances, List<CategoryScore> categoryScores, String skinTypeCode,
+                              Set<String> consistentFeatureKeys, List<String> avoidIngredientGroups,
+                              List<String> avoidIngredientNames, Map<String, Double> modifiers,
+                              boolean dermatologistReferral) {
+        this(avoidances, categoryScores, skinTypeCode, consistentFeatureKeys, avoidIngredientGroups,
+                avoidIngredientNames, modifiers, dermatologistReferral,
+                skinTypeCode == null ? null : SkinTypeClassifier.Source.SELF_DECLARED);
+    }
 
     public SurveyDerivedInput(List<String> avoidances, List<CategoryScore> categoryScores, String skinTypeCode,
                               Set<String> consistentFeatureKeys, List<String> avoidIngredientGroups,

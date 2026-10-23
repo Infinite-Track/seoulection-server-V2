@@ -41,13 +41,17 @@ public class RecommendationInputController {
 
     private Map<String, Object> memberInput(com.seoulection.skin.domain.entity.SkinReport report, Long userId) {
         var survey = surveys.resolve(userId);
-        return Map.of("skin_report_id", report.id(),
-                "skin_type_code", report.skinTypeCode(), "categories", combiner.combine(report.categories(), survey),
-                "avoidances", survey.avoidances(),
-                // 성분 선호(V1 #70). 그룹 코드는 product 쪽 AvoidIngredientGroup 과 같은 값이고 NONE 처럼 그룹이 아닌 코드도
-                // 섞여 있을 수 있다 — 이름으로 펼치는 것은 product-catalog 의 몫이다(그룹 → 성분 이름의 유일한 출처).
-                "avoid_ingredient_groups", survey.avoidIngredientGroups(),
-                "avoid_ingredient_names", survey.avoidIngredientNames());
+        // 피부 타입은 null 일 수 있다(V14 이후 자체 모델 리포트). Map.of 는 null 값에서 NPE → 추천 전체가 503 이 된다.
+        Map<String, Object> body = new java.util.LinkedHashMap<>();
+        body.put("skin_report_id", report.id());
+        body.put("skin_type_code", report.skinTypeCode());
+        body.put("categories", combiner.combine(report.categories(), survey));
+        body.put("avoidances", survey.avoidances());
+        // 성분 선호(V1 #70). 그룹 코드는 product 쪽 AvoidIngredientGroup 과 같은 값이고 NONE 처럼 그룹이 아닌 코드도
+        // 섞여 있을 수 있다 — 이름으로 펼치는 것은 product-catalog 의 몫이다(그룹 → 성분 이름의 유일한 출처).
+        body.put("avoid_ingredient_groups", survey.avoidIngredientGroups());
+        body.put("avoid_ingredient_names", survey.avoidIngredientNames());
+        return body;
     }
 
     public record GuestInput(java.util.List<String> avoidances,
@@ -59,8 +63,15 @@ public class RecommendationInputController {
         if (input.answers()==null || input.avoidances()==null || input.answers().size()>100 || input.avoidances().size()>50)
             throw new IllegalArgumentException("Invalid survey input.");
         var survey = surveys.resolveFromSubmission(input.avoidances(),input.answers());
-        return Map.of("skin_type_code",survey.skinTypeCode(),"categories",survey.categoryScores(),"avoidances",survey.avoidances(),
-                "avoid_ingredient_groups", survey.avoidIngredientGroups(),
-                "avoid_ingredient_names", survey.avoidIngredientNames());
+        // 피부 타입은 null 일 수 있다(SKIN_TYPE_CHECK 미응답·NOT_SURE, 계산 불가 조합). Map.of 는 null 값에서 NPE.
+        Map<String, Object> body = new java.util.LinkedHashMap<>();
+        body.put("skin_type_code", survey.skinTypeCode());
+        // COMPUTED(T존·볼·건조감으로 계산) / SELF_DECLARED(자기 선언) / null. 결과 화면이 설명 문구를 가른다(V1 #84).
+        body.put("skin_type_source", survey.skinTypeSource() == null ? null : survey.skinTypeSource().name());
+        body.put("categories", survey.categoryScores());
+        body.put("avoidances", survey.avoidances());
+        body.put("avoid_ingredient_groups", survey.avoidIngredientGroups());
+        body.put("avoid_ingredient_names", survey.avoidIngredientNames());
+        return body;
     }
 }

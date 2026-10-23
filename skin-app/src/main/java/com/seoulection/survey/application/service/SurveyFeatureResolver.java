@@ -11,7 +11,9 @@ import com.seoulection.survey.domain.entity.SurveyQuestion;
 import com.seoulection.survey.domain.entity.SurveyQuestionRole;
 import com.seoulection.survey.application.port.out.SurveyAnswerRepository;
 import com.seoulection.survey.application.port.out.SurveyOptionRepository;
+import com.seoulection.survey.application.port.out.SkinTypeRuleRepository;
 import com.seoulection.survey.application.port.out.SurveyQuestionRepository;
+import com.seoulection.survey.domain.entity.SkinTypeRule;
 import com.seoulection.survey.domain.vo.AvoidIngredientNames;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
@@ -65,6 +67,9 @@ public class SurveyFeatureResolver {
     /** SKIN_TYPE_CHECK 의 "잘 모르겠다" 선택지 코드(V16). 피부타입 null 로 다룬다. */
     private static final String SKIN_TYPE_NOT_SURE = "NOT_SURE";
 
+    /** 피부타입 계산(건성/일반 구분)에 쓰는 건조감 지표. */
+    private static final String WATER_FEATURE_KEY = "water_score";
+
     /**
      * 같은 지표의 SCORE 답끼리 "일관됐다"고 볼 최대 차이(0~100 점수 기준). 5칸 척도(0/25/50/75/100, V2.4)에서는
      * 한 칸 차이(25)는 통과하고 두 칸(50)은 걸린다. 4칸 척도(0/33/66/100)의 한 칸도 통과한다.
@@ -78,6 +83,7 @@ public class SurveyFeatureResolver {
     private final SurveyOptionRepository surveyOptionRepository;
     private final SurveyQuestionRepository surveyQuestionRepository;
     private final SkinScorePolicyRepository skinScorePolicyRepository;
+    private final SkinTypeRuleRepository skinTypeRuleRepository;
 
     /** 회원 경로 — 저장된(제출 완료된) 답을 읽는다. */
     public SurveyDerivedInput resolve(Long userId) {
@@ -161,14 +167,32 @@ public class SurveyFeatureResolver {
         boolean dermatologistReferral = selectedByQuestion.values().stream()
                 .anyMatch(SurveyOption::referDermatologist);
 
-        String skinTypeCode = resolveSkinTypeCode(codesByQuestion);
+        // 피부타입: T존·볼 답과 계산된 건조감으로 분류하고, 안 되는 조합이면 자기 선언(SKIN_TYPE_CHECK)으로.
+        // 어느 문항이 T존·볼인지, 절단점, 자기 선언 우선 여부는 어드민 데이터(survey_skin_type_rule, V17)다 — 호출마다 읽는다.
+        SkinTypeRule rule = skinTypeRuleRepository.find().orElse(SkinTypeRule.DEFAULT);
+        SkinTypeClassifier.Resolution skinType = SkinTypeClassifier.classify(
+                rule,
+                selectedValue(selectedByQuestion, rule.tZoneQuestionKey()),
+                selectedValue(selectedByQuestion, rule.cheekQuestionKey()),
+                categoryScores.stream()
+                        .filter(c -> WATER_FEATURE_KEY.equals(c.key()))
+                        .map(c -> (int) Math.round(c.score() * 100))
+                        .findFirst().orElse(null),
+                resolveSkinTypeCode(codesByQuestion));
         List<String> avoidIngredientGroups = codesByQuestion.getOrDefault(AVOID_INGREDIENT, List.of());
         List<String> avoidIngredientNames =
                 codesByQuestion.getOrDefault(AvoidIngredientNames.QUESTION_KEY, List.of());
 
         return new SurveyDerivedInput(
-                avoidances, List.copyOf(categoryScores), skinTypeCode, Set.copyOf(consistentFeatureKeys),
-                avoidIngredientGroups, avoidIngredientNames, Map.copyOf(modifiers), dermatologistReferral);
+                avoidances, List.copyOf(categoryScores), skinType.code(), Set.copyOf(consistentFeatureKeys),
+                avoidIngredientGroups, avoidIngredientNames, Map.copyOf(modifiers), dermatologistReferral,
+                skinType.source());
+    }
+
+    /** 문항에 답했고 점수가 있는 선택지면 그 값(0~100), 아니면 null. */
+    private static Integer selectedValue(Map<String, SurveyOption> selectedByQuestion, String questionKey) {
+        SurveyOption selected = selectedByQuestion.get(questionKey);
+        return selected == null ? null : selected.value();
     }
 
     private String resolveSkinTypeCode(Map<String, List<String>> codesByQuestion) {

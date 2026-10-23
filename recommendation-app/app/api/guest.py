@@ -23,6 +23,8 @@ class GuestRequest(BaseModel):
     limit: int = Field(default=5,ge=1,le=100)
     algorithm: str | None = None
     category: str = "all"
+    # "더 보기" — 같은 답으로 다음 묶음을 뽑을 때 이미 본 상품을 뺀다(사진 추천과 같다). 없으면 빈 목록(예전 앱 호환).
+    excludeProductIds: list[str] = Field(default_factory=list,max_length=500)
 
 class PhotoCategory(BaseModel):
     key: str = Field(min_length=1,max_length=64)
@@ -82,8 +84,11 @@ def recommend_guest(body: GuestRequest, identity: Identity | None = Depends(opti
         user_id=None,skin_type_code=skin["skin_type_code"],
         categories=[SkinCategorySnapshot.model_validate(c) for c in skin["categories"]],
         limit=body.limit,match_algorithm=algorithm,category=category,avoidances=skin["avoidances"],
-        avoid_ingredient_groups=skin.get("avoid_ingredient_groups", []), avoid_ingredient_names=skin.get("avoid_ingredient_names", []))
-    return {"user_id":None,"algorithm":algorithm.version,"results":results,"survey_categories":skin["categories"]}
+        avoid_ingredient_groups=skin.get("avoid_ingredient_groups", []), avoid_ingredient_names=skin.get("avoid_ingredient_names", []),
+        requested_excluded_product_ids=body.excludeProductIds)
+    # skin_type_code/skin_type_source: 설문으로 계산(COMPUTED)·자기 선언(SELF_DECLARED)한 피부타입 — 결과 화면 설명용(V1 #84).
+    return {"user_id":None,"algorithm":algorithm.version,"results":results,"survey_categories":skin["categories"],
+            "skin_type_code":skin.get("skin_type_code"),"skin_type_source":skin.get("skin_type_source")}
 
 @router.post("/api/v1/products/guest-photo-recommend")
 def recommend_guest_photo(body: GuestPhotoRequest):
