@@ -43,6 +43,8 @@ class SurveyAdminServiceTest {
     void setUp() {
         jdbcTemplate = new JdbcTemplate(skinDataSource);
         jdbcTemplate.update("delete from survey_option");
+        // survey_skin_type_rule(V17) 이 survey_question 을 FK 로 가리킨다 — 문항을 비우려면 규칙 행부터 지운다.
+        jdbcTemplate.update("delete from survey_skin_type_rule");
         jdbcTemplate.update("delete from survey_question");
         jdbcTemplate.update("""
                 insert into survey_question (question_key, title, sort_order, active)

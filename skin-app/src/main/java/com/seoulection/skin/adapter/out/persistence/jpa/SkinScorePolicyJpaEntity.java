@@ -33,8 +33,16 @@ public class SkinScorePolicyJpaEntity {
     @Column(name = "min_answered_weight", nullable = false, columnDefinition = "float(53) default 0.5")
     private double minAnsweredWeight;
 
+    /** 설문 점수용 경계(V19). null 이면 사진 경계를 쓴다. */
+    @Column(name = "survey_bad_boundary")
+    private Double surveyBadBoundary;
+
+    @Column(name = "survey_good_boundary")
+    private Double surveyGoodBoundary;
+
     SkinScorePolicy toDomain() {
         return new SkinScorePolicy(featureKey, label, surveyReliability, photoReliability,
-                inconsistentSurveyFactor, badBoundary, goodBoundary, policyVersion, minAnsweredWeight);
+                inconsistentSurveyFactor, badBoundary, goodBoundary, policyVersion, minAnsweredWeight,
+                surveyBadBoundary, surveyGoodBoundary);
     }
 }

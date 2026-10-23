@@ -12,7 +12,9 @@ import com.seoulection.survey.domain.entity.SurveyQuestionRole;
 import com.seoulection.survey.domain.entity.SurveyQuestionTier;
 import com.seoulection.survey.application.port.out.SurveyAnswerRepository;
 import com.seoulection.survey.application.port.out.SurveyOptionRepository;
+import com.seoulection.survey.application.port.out.SkinTypeRuleRepository;
 import com.seoulection.survey.application.port.out.SurveyQuestionRepository;
+import com.seoulection.survey.domain.entity.SkinTypeRule;
 import com.seoulection.survey.domain.vo.SurveyOptionCatalog;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
@@ -24,6 +26,7 @@ import org.mockito.junit.jupiter.MockitoExtension;
 
 import java.time.Instant;
 import java.util.List;
+import java.util.Optional;
 import java.util.Map;
 import java.util.stream.Stream;
 
@@ -55,6 +58,9 @@ class SurveyFeatureResolverTest {
 
     @Mock
     SkinScorePolicyRepository skinScorePolicyRepository;
+
+    @Mock
+    SkinTypeRuleRepository skinTypeRuleRepository;
 
     @InjectMocks
     SurveyFeatureResolver resolver;
@@ -97,6 +103,8 @@ class SurveyFeatureResolverTest {
         // 매핑·정책은 대부분의 테스트가 쓰지만 전부는 아니다(예: 제출 거부 테스트) → lenient.
         lenient().when(surveyQuestionRepository.findAllOrdered()).thenReturn(DEFAULT_QUESTIONS);
         lenient().when(skinScorePolicyRepository.findAll()).thenReturn(DEFAULT_POLICIES);
+        // 규칙 행이 없으면 V17 초깃값 — T존·볼 문항은 _V24 키라 옛 문항만 쓰는 테스트에는 영향이 없다.
+        lenient().when(skinTypeRuleRepository.find()).thenReturn(Optional.empty());
     }
 
     private static SurveyOption option(String questionKey, String code, Integer value) {
@@ -465,5 +473,80 @@ class SurveyFeatureResolverTest {
         SurveyDerivedInput result = resolver.resolve(7L);
 
         assertThat(result.categoryScores()).isEmpty();
+    }
+
+    // ── V2.4(V16) 이식 ────────────────────────────────────────────────────────────────────
+
+    @Test
+    @DisplayName("SKIN_TYPE_CHECK 의 '잘 모르겠다'(NOT_SURE)는 피부타입 null 이다 — not_sure 가 추천 서버로 가지 않는다")
+    void resolveFromSubmission_notSureSkinTypeIsNull() {
+        catalog("AVOIDANCE");
+        catalog("SKIN_TYPE_CHECK", option("SKIN_TYPE_CHECK", "NOT_SURE", null));
+
+        SurveyDerivedInput result = resolver.resolveFromSubmission(List.of(),
+                List.of(new SubmitSurveyCommand.AnswerInput("SKIN_TYPE_CHECK", List.of("NOT_SURE"))));
+
+        assertThat(result.skinTypeCode()).isNull();
+    }
+
+    @Test
+    @DisplayName("두 문항짜리 지표에서 한 문항만 답하면 점수는 나오지만 '일관'으로 표시하지 않는다(어긋남을 확인할 수 없다)")
+    void resolve_partialAnswerIsNotConsistent() {
+        given(surveyAnswerRepository.findByUserId(7L)).willReturn(List.of(
+                answer("WATER_DIRECT", "WATER_BALANCED")
+        ));
+        catalog("WATER_DIRECT", option("WATER_DIRECT", "WATER_BALANCED", 66));
+
+        SurveyDerivedInput result = resolver.resolve(7L);
+
+        assertThat(result.categoryScores()).containsExactly(new CategoryScore("water_score", 0.66));
+        assertThat(result.isConsistent("water_score")).isFalse();
+    }
+
+    // ── 피부타입 계산(V17) ────────────────────────────────────────────────────────────────
+
+    private static final List<SurveyQuestion> V24_OIL_QUESTIONS = List.of(
+            flag("AVOIDANCE"), flag("SKIN_TYPE_CHECK"),
+            core("WATER_CORE_V24", "water_score", 50), core("WATER_SITUATIONAL_V24", "water_score", 50),
+            core("OILY_INTENSITY_CORE_V24", "oily_intensity_score", 50),
+            core("OILY_INTENSITY_SITUATIONAL_V24", "oily_intensity_score", 50)
+    );
+
+    @Test
+    @DisplayName("T존·볼·건조감 답으로 피부타입을 계산하고 출처를 COMPUTED 로 표시한다 — 자기 선언보다 우선")
+    void resolveFromSubmission_computesSkinTypeFromOilAndWaterAnswers() {
+        given(surveyQuestionRepository.findAllOrdered()).willReturn(V24_OIL_QUESTIONS);
+        catalog("AVOIDANCE");
+        catalog("OILY_INTENSITY_CORE_V24", option("OILY_INTENSITY_CORE_V24", "NOTICEABLY_OILY", 25));
+        catalog("OILY_INTENSITY_SITUATIONAL_V24", option("OILY_INTENSITY_SITUATIONAL_V24", "NOT_OILY", 100));
+        catalog("SKIN_TYPE_CHECK", option("SKIN_TYPE_CHECK", "DRY", null));
+
+        SurveyDerivedInput result = resolver.resolveFromSubmission(List.of(), List.of(
+                new SubmitSurveyCommand.AnswerInput("OILY_INTENSITY_CORE_V24", List.of("NOTICEABLY_OILY")),
+                new SubmitSurveyCommand.AnswerInput("OILY_INTENSITY_SITUATIONAL_V24", List.of("NOT_OILY")),
+                new SubmitSurveyCommand.AnswerInput("SKIN_TYPE_CHECK", List.of("DRY"))));
+
+        assertThat(result.skinTypeCode()).isEqualTo("combination");
+        assertThat(result.skinTypeSource()).isEqualTo(SkinTypeClassifier.Source.COMPUTED);
+    }
+
+    @Test
+    @DisplayName("어드민이 자기 선언 우선을 켜면 자기 선언을 쓰고 출처는 SELF_DECLARED")
+    void resolveFromSubmission_prefersSelfDeclaredWhenRuleSaysSo() {
+        given(surveyQuestionRepository.findAllOrdered()).willReturn(V24_OIL_QUESTIONS);
+        given(skinTypeRuleRepository.find()).willReturn(Optional.of(
+                new SkinTypeRule("OILY_INTENSITY_CORE_V24", "OILY_INTENSITY_SITUATIONAL_V24", 50, 75, 40, true)));
+        catalog("AVOIDANCE");
+        catalog("OILY_INTENSITY_CORE_V24", option("OILY_INTENSITY_CORE_V24", "NOTICEABLY_OILY", 25));
+        catalog("OILY_INTENSITY_SITUATIONAL_V24", option("OILY_INTENSITY_SITUATIONAL_V24", "NOT_OILY", 100));
+        catalog("SKIN_TYPE_CHECK", option("SKIN_TYPE_CHECK", "DRY", null));
+
+        SurveyDerivedInput result = resolver.resolveFromSubmission(List.of(), List.of(
+                new SubmitSurveyCommand.AnswerInput("OILY_INTENSITY_CORE_V24", List.of("NOTICEABLY_OILY")),
+                new SubmitSurveyCommand.AnswerInput("OILY_INTENSITY_SITUATIONAL_V24", List.of("NOT_OILY")),
+                new SubmitSurveyCommand.AnswerInput("SKIN_TYPE_CHECK", List.of("DRY"))));
+
+        assertThat(result.skinTypeCode()).isEqualTo("dry");
+        assertThat(result.skinTypeSource()).isEqualTo(SkinTypeClassifier.Source.SELF_DECLARED);
     }
 }

@@ -1,5 +1,6 @@
 package com.seoulection.survey.application.service;
 
+import com.seoulection.skin.application.service.SkinAnalyzerFeatureCatalog;
 import com.seoulection.survey.application.dto.command.SubmitSurveyCommand;
 import com.seoulection.survey.application.dto.result.MySurveyResult;
 import com.seoulection.survey.application.dto.result.SurveyQuestionsResult;
@@ -32,6 +33,7 @@ public class SurveyService {
     /** 제출 요청의 {@code avoidances} 필드와 대응하는 문항 키. 이 문항만 전용 필드로 남기고 나머지는 제네릭하게 다룬다. */
     private static final String AVOIDANCE = "AVOIDANCE";
 
+    private final SkinAnalyzerFeatureCatalog skinAnalyzerFeatureCatalog;
     private final SurveyAnswerRepository surveyAnswerRepository;
     private final SurveyOptionRepository surveyOptionRepository;
     private final SurveyQuestionRepository surveyQuestionRepository;
@@ -73,9 +75,12 @@ public class SurveyService {
      * 일을 문항 단위로도 똑같이 한다.
      */
     public SurveyQuestionsResult findQuestions() {
+        // 분석기 신뢰 지표는 한 번만 읽는다(문항마다 읽으면 문항 수만큼 쿼리).
+        java.util.Set<String> photoCoveredKeys = skinAnalyzerFeatureCatalog.trustedKeySet();
         List<SurveyQuestionsResult.Question> questions = surveyQuestionRepository.findAllOrdered().stream()
                 .filter(SurveyQuestion::active)
-                .map(q -> SurveyQuestionsResult.question(q, surveyOptionRepository.findCatalog(q.questionKey())))
+                .map(q -> SurveyQuestionsResult.question(q, surveyOptionRepository.findCatalog(q.questionKey()),
+                        q.featureKey() != null && photoCoveredKeys.contains(q.featureKey())))
                 .toList();
         return new SurveyQuestionsResult(questions);
     }

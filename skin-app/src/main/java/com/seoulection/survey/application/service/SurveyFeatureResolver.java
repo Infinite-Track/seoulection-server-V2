@@ -11,7 +11,9 @@ import com.seoulection.survey.domain.entity.SurveyQuestion;
 import com.seoulection.survey.domain.entity.SurveyQuestionRole;
 import com.seoulection.survey.application.port.out.SurveyAnswerRepository;
 import com.seoulection.survey.application.port.out.SurveyOptionRepository;
+import com.seoulection.survey.application.port.out.SkinTypeRuleRepository;
 import com.seoulection.survey.application.port.out.SurveyQuestionRepository;
+import com.seoulection.survey.domain.entity.SkinTypeRule;
 import com.seoulection.survey.domain.vo.AvoidIngredientNames;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
@@ -47,7 +49,7 @@ import java.util.stream.Collectors;
  *       다시 하지 않은 사용자는 옛 답으로 계속 추천을 받아야 한다. 지표마다 <b>활성 문항의 답이 하나라도 있으면 활성
  *       문항만</b>으로, 하나도 없으면 비활성 문항의 답으로 계산한다(둘을 섞지 않는다 — 새 설문을 한 사용자의 점수에
  *       옛 답이 끼어들면 안 된다).</li>
- *   <li>AVOIDANCE·AVOID_INGREDIENT는 코드를 그대로, SKIN_TYPE_CHECK는 소문자 코드를 넘긴다(전과 같음).</li>
+ *   <li>AVOIDANCE·AVOID_INGREDIENT는 코드를 그대로, SKIN_TYPE_CHECK는 소문자 코드를 넘긴다(NOT_SURE 는 null).</li>
  * </ul>
  */
 @Service
@@ -62,9 +64,15 @@ public class SurveyFeatureResolver {
 
     private static final String SKIN_TYPE_CHECK = "SKIN_TYPE_CHECK";
 
+    /** SKIN_TYPE_CHECK 의 "잘 모르겠다" 선택지 코드(V16). 피부타입 null 로 다룬다. */
+    private static final String SKIN_TYPE_NOT_SURE = "NOT_SURE";
+
+    /** 피부타입 계산(건성/일반 구분)에 쓰는 건조감 지표. */
+    private static final String WATER_FEATURE_KEY = "water_score";
+
     /**
-     * 같은 지표의 SCORE 답끼리 "일관됐다"고 볼 최대 차이(0~100 점수 기준). 4칸 척도(0/33/66/100)의 한 칸이다.
-     * 문항을 5칸(0/25/50/75/100)으로 바꾸면 25로 내려야 한 칸 차이만 통과한다.
+     * 같은 지표의 SCORE 답끼리 "일관됐다"고 볼 최대 차이(0~100 점수 기준). 5칸 척도(0/25/50/75/100, V2.4)에서는
+     * 한 칸 차이(25)는 통과하고 두 칸(50)은 걸린다. 4칸 척도(0/33/66/100)의 한 칸도 통과한다.
      */
     static final int CONSISTENT_SPREAD = 33;
 
@@ -75,6 +83,7 @@ public class SurveyFeatureResolver {
     private final SurveyOptionRepository surveyOptionRepository;
     private final SurveyQuestionRepository surveyQuestionRepository;
     private final SkinScorePolicyRepository skinScorePolicyRepository;
+    private final SkinTypeRuleRepository skinTypeRuleRepository;
 
     /** 회원 경로 — 저장된(제출 완료된) 답을 읽는다. */
     public SurveyDerivedInput resolve(Long userId) {
@@ -158,14 +167,32 @@ public class SurveyFeatureResolver {
         boolean dermatologistReferral = selectedByQuestion.values().stream()
                 .anyMatch(SurveyOption::referDermatologist);
 
-        String skinTypeCode = resolveSkinTypeCode(codesByQuestion);
+        // 피부타입: T존·볼 답과 계산된 건조감으로 분류하고, 안 되는 조합이면 자기 선언(SKIN_TYPE_CHECK)으로.
+        // 어느 문항이 T존·볼인지, 절단점, 자기 선언 우선 여부는 어드민 데이터(survey_skin_type_rule, V17)다 — 호출마다 읽는다.
+        SkinTypeRule rule = skinTypeRuleRepository.find().orElse(SkinTypeRule.DEFAULT);
+        SkinTypeClassifier.Resolution skinType = SkinTypeClassifier.classify(
+                rule,
+                selectedValue(selectedByQuestion, rule.tZoneQuestionKey()),
+                selectedValue(selectedByQuestion, rule.cheekQuestionKey()),
+                categoryScores.stream()
+                        .filter(c -> WATER_FEATURE_KEY.equals(c.key()))
+                        .map(c -> (int) Math.round(c.score() * 100))
+                        .findFirst().orElse(null),
+                resolveSkinTypeCode(codesByQuestion));
         List<String> avoidIngredientGroups = codesByQuestion.getOrDefault(AVOID_INGREDIENT, List.of());
         List<String> avoidIngredientNames =
                 codesByQuestion.getOrDefault(AvoidIngredientNames.QUESTION_KEY, List.of());
 
         return new SurveyDerivedInput(
-                avoidances, List.copyOf(categoryScores), skinTypeCode, Set.copyOf(consistentFeatureKeys),
-                avoidIngredientGroups, avoidIngredientNames, Map.copyOf(modifiers), dermatologistReferral);
+                avoidances, List.copyOf(categoryScores), skinType.code(), Set.copyOf(consistentFeatureKeys),
+                avoidIngredientGroups, avoidIngredientNames, Map.copyOf(modifiers), dermatologistReferral,
+                skinType.source());
+    }
+
+    /** 문항에 답했고 점수가 있는 선택지면 그 값(0~100), 아니면 null. */
+    private static Integer selectedValue(Map<String, SurveyOption> selectedByQuestion, String questionKey) {
+        SurveyOption selected = selectedByQuestion.get(questionKey);
+        return selected == null ? null : selected.value();
     }
 
     private String resolveSkinTypeCode(Map<String, List<String>> codesByQuestion) {
@@ -173,7 +200,12 @@ public class SurveyFeatureResolver {
         if (codes == null || codes.isEmpty()) {
             return null;
         }
-        return codes.get(0).toLowerCase();
+        String code = codes.get(0);
+        // "잘 모르겠다"(V16에서 추가)는 피부타입이 아니다 — 소문자로 넘기면 추천 서버가 not_sure 를 찾는다.
+        if (SKIN_TYPE_NOT_SURE.equals(code)) {
+            return null;
+        }
+        return code.toLowerCase();
     }
 
     private record ResolvedFeature(CategoryScore score, boolean consistent) {
@@ -248,10 +280,12 @@ public class SurveyFeatureResolver {
             }
         }
 
-        boolean consistent = answeredValues.size() == 1
-                || (answeredWeight == totalWeight
+        // 지표의 문항을 전부 답했을 때만 "일관"을 판단한다. 한 문항만 답한(partial) 지표는 어긋남을 확인할 길이 없으므로
+        // 일관으로 표시하지 않는다 — 사용자에게 과도한 확신을 주지 않기 위해(통합본 V2.4 3장). 문항이 하나뿐인
+        // 지표(옛 PHOTO_SUBSTITUTE 문항)는 그 하나를 답하면 전부 답한 것이라 일관이다.
+        boolean consistent = answeredWeight == totalWeight
                 && answeredValues.stream().mapToInt(Integer::intValue).max().orElseThrow()
-                - answeredValues.stream().mapToInt(Integer::intValue).min().orElseThrow() <= CONSISTENT_SPREAD);
+                - answeredValues.stream().mapToInt(Integer::intValue).min().orElseThrow() <= CONSISTENT_SPREAD;
 
         return new ResolvedFeature(new CategoryScore(featureKey, score / 100.0), consistent);
     }
