@@ -58,3 +58,9 @@ def skin_input(report_id, identity: Identity):
 def latest_skin_input(identity: Identity):
     """이 사용자의 최신 피부 리포트 기준 입력. 리포트가 없으면 skin 이 404 를 준다 — 호출자가 SKIN_REPORT_NOT_FOUND 로 바꾼다."""
     return fetch(f"{settings.skin_base_url}/api/v1/skin/latest-report/recommendation-input", identity)
+
+
+def scoring_categories(skin: dict) -> list:
+    """추천 점수를 매길 피부 지표 — skin-app 이 경계(bad/good)에 맞춰 편 recommendation_categories 를 쓴다(V1 #90).
+    categories(원점수·등급)는 화면에 그대로 돌려주는 값이다. 옛 skin-app 이 recommendation_categories 를 안 주면 원점수로."""
+    return skin.get("recommendation_categories") or skin["categories"]

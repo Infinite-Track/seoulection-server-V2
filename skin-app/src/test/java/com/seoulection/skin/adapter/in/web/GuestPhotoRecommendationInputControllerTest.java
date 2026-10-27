@@ -24,7 +24,7 @@ class GuestPhotoRecommendationInputControllerTest {
     void nullSkinTypeIsAllowed() {
         var categories = List.of(new CategoryScore("pores_score", 0.4));
         when(service.resolve(null, categories, List.of(), List.of())).thenReturn(new GuestPhotoRecommendationInputService.Result(
-                null, categories, List.of(), List.of(), List.of(), List.of("pores_score")));
+                null, categories, categories, List.of(), List.of(), List.of(), List.of("pores_score")));
 
         var body = controller.input(new GuestPhotoRecommendationInputController.Input(null, categories, List.of(), List.of()));
 

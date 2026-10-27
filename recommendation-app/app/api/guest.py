@@ -5,7 +5,7 @@ from app.core.auth import Identity, optional_identity
 from app.core.config import settings
 from app.core.errors import ServiceError
 from app.services.guest_policy import check_experiment
-from app.services.service_clients import RemoteProductRepository
+from app.services.service_clients import RemoteProductRepository, scoring_categories
 from app.services.recommendation_service import RecommendationService, normalize_category, PRODUCT_CATEGORY_KEYWORDS
 from app.schemas.recommendation import SkinCategorySnapshot, FeatureContribution
 from app.scoring.algorithms import resolve_match_algorithm
@@ -88,7 +88,7 @@ def recommend_guest(body: GuestRequest, identity: Identity | None = Depends(opti
         raise ServiceError(503,"SERVICE_UNAVAILABLE","Please try again shortly.")
     results=RecommendationService(RemoteProductRepository(),None).recommend(
         user_id=None,skin_type_code=skin["skin_type_code"],
-        categories=[SkinCategorySnapshot.model_validate(c) for c in skin["categories"]],
+        categories=[SkinCategorySnapshot.model_validate(c) for c in scoring_categories(skin)],
         limit=body.limit,match_algorithm=algorithm,category=category,avoidances=skin["avoidances"],
         avoid_ingredient_groups=skin.get("avoid_ingredient_groups", []), avoid_ingredient_names=skin.get("avoid_ingredient_names", []),
         requested_excluded_product_ids=body.excludeProductIds)
@@ -119,7 +119,7 @@ def recommend_guest_photo(body: GuestPhotoRequest):
         raise ServiceError(503,"SERVICE_UNAVAILABLE","Please try again shortly.")
     results=RecommendationService(RemoteProductRepository(),None).recommend(
         user_id=None,skin_type_code=skin["skin_type_code"],
-        categories=[SkinCategorySnapshot.model_validate(c) for c in skin["categories"]],
+        categories=[SkinCategorySnapshot.model_validate(c) for c in scoring_categories(skin)],
         limit=body.limit,match_algorithm=algorithm,category=category,avoidances=skin["avoidances"],
         avoid_ingredient_groups=skin.get("avoid_ingredient_groups", []), avoid_ingredient_names=skin.get("avoid_ingredient_names", []),
         requested_excluded_product_ids=body.excludeProductIds)
@@ -148,7 +148,7 @@ def recommend_guest_demo(body: GuestDemoRequest):
         raise ServiceError(503,"SERVICE_UNAVAILABLE","Please try again shortly.")
     results=RecommendationService(RemoteProductRepository(),None).recommend(
         user_id=None,skin_type_code=skin.get("skin_type_code") or "",
-        categories=[SkinCategorySnapshot.model_validate(c) for c in skin["categories"]],
+        categories=[SkinCategorySnapshot.model_validate(c) for c in scoring_categories(skin)],
         limit=body.limit,match_algorithm=algorithm,category=category,avoidances=[],
         avoid_ingredient_groups=[], avoid_ingredient_names=[])
     return {"user_id":None,"algorithm":algorithm.version,"results":results,"survey_categories":skin["categories"],

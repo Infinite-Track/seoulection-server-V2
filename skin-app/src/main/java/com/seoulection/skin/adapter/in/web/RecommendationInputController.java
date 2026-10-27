@@ -46,6 +46,8 @@ public class RecommendationInputController {
         body.put("skin_report_id", report.id());
         body.put("skin_type_code", report.skinTypeCode());
         body.put("categories", combiner.combine(report.categories(), survey));
+        // 추천 앱은 recommendation_categories(경계에 맞춰 편 점수)로 순위를 매기고, categories(원점수·등급)는 화면에 그대로 돌려준다.
+        body.put("recommendation_categories", combiner.combineForRecommendation(report.categories(), survey));
         body.put("avoidances", survey.avoidances());
         // 성분 선호(V1 #70). 그룹 코드는 product 쪽 AvoidIngredientGroup 과 같은 값이고 NONE 처럼 그룹이 아닌 코드도
         // 섞여 있을 수 있다 — 이름으로 펼치는 것은 product-catalog 의 몫이다(그룹 → 성분 이름의 유일한 출처).
@@ -69,6 +71,8 @@ public class RecommendationInputController {
         // COMPUTED(T존·볼·건조감으로 계산) / SELF_DECLARED(자기 선언) / null. 결과 화면이 설명 문구를 가른다(V1 #84).
         body.put("skin_type_source", survey.skinTypeSource() == null ? null : survey.skinTypeSource().name());
         body.put("categories", survey.categoryScores());
+        // 추천 앱은 recommendation_categories(경계에 맞춰 편 점수)로 순위를 매기고, categories(원점수·등급)는 화면에 그대로 돌려준다.
+        body.put("recommendation_categories", combiner.combineForRecommendation(java.util.List.of(), survey));
         body.put("avoidances", survey.avoidances());
         body.put("avoid_ingredient_groups", survey.avoidIngredientGroups());
         body.put("avoid_ingredient_names", survey.avoidIngredientNames());

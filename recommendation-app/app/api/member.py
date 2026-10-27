@@ -12,7 +12,7 @@ from app.repository.history_repository import HistoryRepository, encode_cursor
 from app.repository.recommendation_exclusion_repository import RecommendationExclusionRepository
 from app.services.recommendation_service import RecommendationService, normalize_category, PRODUCT_CATEGORY_KEYWORDS
 from app.services import report_ordering
-from app.services.service_clients import RemoteProductRepository, skin_input, latest_skin_input, catalog_items
+from app.services.service_clients import RemoteProductRepository, skin_input, latest_skin_input, catalog_items, scoring_categories
 from app.scoring.algorithms import resolve_match_algorithm
 from app.schemas.recommendation import SkinCategorySnapshot
 
@@ -39,7 +39,7 @@ def recommend_member(body: MemberRequest, identity: Identity = Depends(current_i
     service = RecommendationService(RemoteProductRepository(),
         RecommendationExclusionRepository(get_redis(), settings.recommendation_exclusion_ttl_days))
     results = service.recommend(user_id=user_id, skin_type_code=skin["skin_type_code"],
-        categories=[SkinCategorySnapshot.model_validate(c) for c in skin["categories"]],
+        categories=[SkinCategorySnapshot.model_validate(c) for c in scoring_categories(skin)],
         limit=body.limit, match_algorithm=algorithm, category=category, avoidances=skin["avoidances"], persist_exclusions=False,
         avoid_ingredient_groups=skin.get("avoid_ingredient_groups", []), avoid_ingredient_names=skin.get("avoid_ingredient_names", []),
         skin_report_id=body.skinReportId)
@@ -99,7 +99,7 @@ def item(item_id: int, identity: Identity = Depends(current_identity)):
         snapshot = HistoryRepository(connection).item(identity.user_id,item_id)
     from app.services.detail import detail
     skin = skin_input(snapshot["skin_report_id"], identity)
-    return detail(snapshot, skin["categories"], item_id)
+    return detail(snapshot, scoring_categories(skin), item_id)
 
 
 # 추천 서버가 한 번에 점수 매기는 상품 수 상한(RemoteProductRepository.find_all)과 같다.
@@ -157,7 +157,7 @@ def products_for_you(brand: str | None = None, category: str | None = None,
     service = RecommendationService(RemoteProductRepository(),
         RecommendationExclusionRepository(get_redis(), settings.recommendation_exclusion_ttl_days))
     scored = service.recommend(user_id=None, skin_type_code=skin["skin_type_code"],
-        categories=[SkinCategorySnapshot.model_validate(c) for c in skin["categories"]],
+        categories=[SkinCategorySnapshot.model_validate(c) for c in scoring_categories(skin)],
         limit=FOR_YOU_MAX_PRODUCTS, category="all", avoidances=skin["avoidances"], persist_exclusions=False,
         avoid_ingredient_groups=skin.get("avoid_ingredient_groups", []),
         avoid_ingredient_names=skin.get("avoid_ingredient_names", []))

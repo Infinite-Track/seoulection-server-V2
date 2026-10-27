@@ -15,6 +15,8 @@ import java.util.List;
 import java.util.Set;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.tuple;
+import static org.assertj.core.api.Assertions.within;
 import static org.mockito.BDDMockito.given;
 
 @ExtendWith(MockitoExtension.class)
@@ -81,6 +83,36 @@ class SkinScoreCombinerTest {
         assertThat(result).containsExactly(
                 new CategoryScore("pores_score", 0.9),
                 new CategoryScore("blackhead_score", 0.5, "okay"));
+    }
+
+    @Test
+    @DisplayName("★ 추천용 점수는 경계에 맞춰 편다 — 화면에서 Bad 인 사진 색소(0.78, 경계 0.80)도 필요도 0.7 이상이 된다")
+    void recommendationScoresFollowBoundaries() {
+        var melanin = new SkinScorePolicy("melanin_score", "Pigmentation", 0.0, 1.0, 0.7, 0.80, 0.93, "v1", 0.5, 0.25, 0.75);
+        var water = new SkinScorePolicy("water_score", "Hydration", 1.0, 0.0, 0.7, 0.25, 0.75, "v1", 0.5, 0.25, 0.75);
+        given(policyRepository.findAll()).willReturn(List.of(melanin, water));
+        var photo = List.of(new CategoryScore("melanin_score", 0.78));
+        var survey = SurveyDerivedInput.of(List.of(), List.of(new CategoryScore("water_score", 0.2)));
+
+        var display = combiner.combine(photo, survey);
+        var recommendation = combiner.combineForRecommendation(photo, survey);
+
+        assertThat(display).as("화면 점수는 그대로")
+                .containsExactly(new CategoryScore("melanin_score", 0.78, "bad"), new CategoryScore("water_score", 0.2, "bad"));
+        assertThat(recommendation).extracting(CategoryScore::key, CategoryScore::level)
+                .containsExactly(tuple("melanin_score", "bad"), tuple("water_score", "bad"));
+        assertThat(recommendation.get(0).score()).isCloseTo(0.2925, within(1e-9));
+        assertThat(recommendation.get(1).score()).isCloseTo(0.24, within(1e-9));
+    }
+
+    @Test
+    void calibratedMapsEachBandLinearly() {
+        assertThat(SkinScoreCombiner.calibrated(0.0, 0.80, 0.93)).isEqualTo(0.0);
+        assertThat(SkinScoreCombiner.calibrated(0.80, 0.80, 0.93)).isCloseTo(0.3, within(1e-9));
+        assertThat(SkinScoreCombiner.calibrated(0.865, 0.80, 0.93)).isCloseTo(0.5, within(1e-9));
+        assertThat(SkinScoreCombiner.calibrated(0.93, 0.80, 0.93)).isCloseTo(0.7, within(1e-9));
+        assertThat(SkinScoreCombiner.calibrated(1.0, 0.80, 0.93)).isEqualTo(1.0);
+        assertThat(SkinScoreCombiner.calibrated(0.4, 0.6, 0.6)).as("경계가 비정상이면 원점수").isEqualTo(0.4);
     }
 
     private SkinScorePolicy policy(String key, double badBoundary, double goodBoundary) {
