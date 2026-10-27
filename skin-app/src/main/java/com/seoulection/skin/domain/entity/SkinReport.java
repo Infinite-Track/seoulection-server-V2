@@ -1,5 +1,6 @@
 package com.seoulection.skin.domain.entity;
 
+import com.seoulection.skin.domain.enums.SkinReportSource;
 import com.seoulection.skin.domain.vo.CategoryScore;
 
 import java.time.Instant;
@@ -24,6 +25,8 @@ import java.util.List;
  * @param categories     사진으로 잰 지표. AILabTools 는 10개, 자체 모델은 모공·주름·색소 3개 — 10개가 아니어도 된다.
  * @param analyzedAt     분석 시각
  * @param photoSharpness 프론트가 촬영 시점에 계산해 <b>선택으로</b> 함께 보낸 사진 선명도(0.0~1.0). 안 보내면 {@code null}.
+ * @param source         사진 분석인지 설문만인지. 설문만이면 {@code provider}가 없고 {@code categories}가 비어 있다
+ *                       ({@link #surveyOnly}).
  */
 public record SkinReport(
         Long id,
@@ -34,14 +37,32 @@ public record SkinReport(
         String skinTypeCode,
         List<CategoryScore> categories,
         Instant analyzedAt,
-        Double photoSharpness
+        Double photoSharpness,
+        SkinReportSource source
 ) {
+
+    /** 사진 분석 리포트 — {@code source}를 받기 전부터 쓰던 생성자. */
+    public SkinReport(Long id, Long userId, String rawId, String provider, String modelVersion,
+                      String skinTypeCode, List<CategoryScore> categories, Instant analyzedAt,
+                      Double photoSharpness) {
+        this(id, userId, rawId, provider, modelVersion, skinTypeCode, categories, analyzedAt, photoSharpness,
+                SkinReportSource.PHOTO);
+    }
 
     /** 아직 저장되지 않은 신규 리포트(id 미부여). */
     public static SkinReport of(Long userId, String rawId, String provider, String modelVersion,
                                 String skinTypeCode, List<CategoryScore> categories,
                                 Instant analyzedAt, Double photoSharpness) {
         return new SkinReport(null, userId, rawId, provider, modelVersion, skinTypeCode,
-                categories, analyzedAt, photoSharpness);
+                categories, analyzedAt, photoSharpness, SkinReportSource.PHOTO);
+    }
+
+    /**
+     * 회원이 사진 없이 설문만으로 받은 리포트(id 미부여). 사진 지표·분석기가 없으니 {@code categories}는 비어 있고,
+     * 점수는 조회 때 최신 설문과 합쳐 채운다. 피부 타입은 자체 모델 리포트처럼 설문에서 채운다(모름·무응답이면 {@code null}).
+     */
+    public static SkinReport surveyOnly(Long userId, String skinTypeCode, Instant analyzedAt) {
+        return new SkinReport(null, userId, null, null, null, skinTypeCode, List.of(), analyzedAt, null,
+                SkinReportSource.SURVEY);
     }
 }

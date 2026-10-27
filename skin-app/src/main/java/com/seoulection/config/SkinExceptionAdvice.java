@@ -7,6 +7,7 @@ import com.seoulection.skin.domain.exception.ConsentNotSatisfiedException;
 import com.seoulection.skin.domain.exception.GuestAnalysisAlreadyClaimedException;
 import com.seoulection.skin.domain.exception.SkinAnalysisException;
 import com.seoulection.skin.domain.exception.SkinAnalysisException.Reason;
+import com.seoulection.skin.domain.exception.SurveyNotSubmittedException;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.core.annotation.Order;
@@ -68,6 +69,14 @@ public class SkinExceptionAdvice extends CommonWebExceptionHandler {
         }
         return ResponseEntity.status(status)
                 .body(ApiResponse.fail(reason.code(), reason.userMessage()));
+    }
+
+    /** 설문만 리포트를 만들려는데 저장된 설문 답이 없다 → 400. 프론트는 설문을 먼저 제출한다. */
+    @ExceptionHandler(SurveyNotSubmittedException.class)
+    public ResponseEntity<ApiResponse<Void>> handleSurveyNotSubmitted(SurveyNotSubmittedException e) {
+        log.info("설문 리포트 거절: {}", e.getMessage());
+        return ResponseEntity.status(HttpStatus.BAD_REQUEST)
+                .body(ApiResponse.fail("SURVEY_REQUIRED", "Please answer the survey first."));
     }
 
     /** 이미 저장한 비회원 분석 티켓을 다시 보냈다 — 리포트가 두 개 생기지 않게 막는다. */

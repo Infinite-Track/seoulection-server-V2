@@ -1,9 +1,12 @@
 package com.seoulection.skin.adapter.out.persistence.jpa;
 
 import com.seoulection.skin.domain.entity.SkinReport;
+import com.seoulection.skin.domain.enums.SkinReportSource;
 import com.seoulection.skin.domain.vo.CategoryScore;
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
+import jakarta.persistence.EnumType;
+import jakarta.persistence.Enumerated;
 import jakarta.persistence.GeneratedValue;
 import jakarta.persistence.GenerationType;
 import jakarta.persistence.Id;
@@ -40,8 +43,8 @@ public class SkinReportJpaEntity {
     @Column
     private String rawId;           // Mongo skin_analysis_raw _id. 원본 없는 Mock 경로는 null.
 
-    @Column(nullable = false)
-    private String provider;        // 리포트를 만든 분석기: ailabtools / model / mock
+    @Column
+    private String provider;        // 리포트를 만든 분석기: ailabtools / model / mock. 설문만 리포트는 null(V21).
 
     @Column
     private String modelVersion;    // 자체 모델 버전. 외부 API·Mock 은 null.
@@ -60,6 +63,11 @@ public class SkinReportJpaEntity {
     @Column
     private Double photoSharpness;
 
+    /** 사진 분석(PHOTO)인지 설문만(SURVEY)인지(V21). 설문만이면 categories가 빈 목록이다. */
+    @Enumerated(EnumType.STRING)
+    @Column(nullable = false, length = 16)
+    private SkinReportSource source;
+
     @Column(nullable = false)
     private int expiredReminderSequence;
 
@@ -67,7 +75,7 @@ public class SkinReportJpaEntity {
 
     private SkinReportJpaEntity(Long id, Long userId, String rawId, String provider, String modelVersion,
                                 String skinTypeCode, List<CategoryScore> categories, Instant analyzedAt,
-                                Double photoSharpness) {
+                                Double photoSharpness, SkinReportSource source) {
         this.id = id;
         this.userId = userId;
         this.rawId = rawId;
@@ -77,17 +85,18 @@ public class SkinReportJpaEntity {
         this.categories = categories;
         this.analyzedAt = analyzedAt;
         this.photoSharpness = photoSharpness;
+        this.source = source;
         this.expiredReminderSequence = 0;
     }
 
     static SkinReportJpaEntity fromDomain(SkinReport r) {
         return new SkinReportJpaEntity(r.id(), r.userId(), r.rawId(), r.provider(), r.modelVersion(),
-                r.skinTypeCode(), r.categories(), r.analyzedAt(), r.photoSharpness());
+                r.skinTypeCode(), r.categories(), r.analyzedAt(), r.photoSharpness(), r.source());
     }
 
     SkinReport toDomain() {
         return new SkinReport(id, userId, rawId, provider, modelVersion, skinTypeCode, categories,
-                analyzedAt, photoSharpness);
+                analyzedAt, photoSharpness, source);
     }
 
     public void markExpiredReminderSent(Instant sentAt) {

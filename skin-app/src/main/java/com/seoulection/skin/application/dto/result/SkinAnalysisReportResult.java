@@ -20,6 +20,7 @@ import java.util.List;
  * @param skinType     피부 타입 표기(영문). {@code skinTypeCode}가 없거나 모르는 코드면 {@code null}.
  * @param skinTypeCode 피부 타입 머신 코드. 모델 경로에서 설문이 "모름"이거나 없으면 {@code null}.
  * @param trustedCategoryKeys 사진으로 잰 지표 키({@link PhotoAnalysisProvider}). 나머지 지표는 설문에서 왔다.
+ * @param source       "PHOTO"(사진 분석) 또는 "SURVEY"(사진 없이 설문만). 화면이 설문 기준 리포트임을 표시할 때 쓴다.
  */
 public record SkinAnalysisReportResult(
         Long skinReportId,
@@ -28,7 +29,8 @@ public record SkinAnalysisReportResult(
         List<SkinCategoryResult> categories,
         List<String> topConcerns,
         Instant analyzedAt,
-        List<String> trustedCategoryKeys
+        List<String> trustedCategoryKeys,
+        String source
 ) {
 
     /** 저장된 리포트 + 설문과 합친 최종 지표. */
@@ -41,7 +43,8 @@ public record SkinAnalysisReportResult(
                 TopConcerns.of(combined),
                 report.analyzedAt(),
                 PhotoAnalysisProvider.trustedAmong(report.provider(),
-                        report.categories().stream().map(CategoryScore::key).toList()));
+                        report.categories().stream().map(CategoryScore::key).toList()),
+                report.source().name());
     }
 
     private static String displayNameOf(String code) {

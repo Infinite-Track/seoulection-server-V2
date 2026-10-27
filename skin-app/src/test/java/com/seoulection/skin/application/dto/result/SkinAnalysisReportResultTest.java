@@ -53,4 +53,19 @@ class SkinAnalysisReportResultTest {
         assertThat(result.skinTypeCode()).isNull();
         assertThat(result.topConcerns()).isEmpty();
     }
+
+    @Test
+    @DisplayName("사진 리포트는 source=PHOTO, 설문만 리포트는 source=SURVEY 이고 사진 지표가 없어 고민은 설문 점수에서 뽑는다")
+    void sourceFollowsReport() {
+        var combined = List.of(new CategoryScore("water_score", 0.2, "bad"), new CategoryScore("acne_score", 0.8, "good"));
+        var survey = SkinReport.surveyOnly(1L, "dry", Instant.parse("2026-10-27T00:00:00Z"));
+
+        var surveyResult = SkinAnalysisReportResult.from(survey, combined);
+
+        assertThat(SkinAnalysisReportResult.from(report("dry"), combined).source()).isEqualTo("PHOTO");
+        assertThat(surveyResult.source()).isEqualTo("SURVEY");
+        assertThat(surveyResult.skinTypeCode()).isEqualTo("dry");
+        assertThat(surveyResult.trustedCategoryKeys()).as("분석기가 없으니 사진 지표도 없다").isEmpty();
+        assertThat(surveyResult.topConcerns()).containsExactly("water_score", "acne_score");
+    }
 }
