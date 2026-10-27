@@ -106,6 +106,22 @@ class SkinScoreCombinerTest {
     }
 
     @Test
+    @DisplayName("비회원 상세가 다시 보낸 원점수는 사진 지표 목록에 있는 것만 사진 경계로 편다")
+    void calibrateForRecommendationUsesPhotoBoundariesOnlyForPhotoKeys() {
+        var melanin = new SkinScorePolicy("melanin_score", "Pigmentation", 0.0, 1.0, 0.7, 0.80, 0.93, "v1", 0.5, 0.25, 0.75);
+        given(policyRepository.findAll()).willReturn(List.of(melanin));
+        var scores = List.of(new CategoryScore("melanin_score", 0.78));
+
+        var asPhoto = combiner.calibrateForRecommendation(scores, Set.of("melanin_score"));
+        var asSurvey = combiner.calibrateForRecommendation(scores, Set.of());
+
+        assertThat(asPhoto.get(0).level()).isEqualTo("bad");
+        assertThat(asPhoto.get(0).score()).isCloseTo(0.2925, within(1e-9));
+        assertThat(asSurvey.get(0).level()).as("앱 비회원(설문만)은 설문 경계").isEqualTo("good");
+        assertThat(asSurvey.get(0).score()).isCloseTo(0.736, within(1e-9));
+    }
+
+    @Test
     void calibratedMapsEachBandLinearly() {
         assertThat(SkinScoreCombiner.calibrated(0.0, 0.80, 0.93)).isEqualTo(0.0);
         assertThat(SkinScoreCombiner.calibrated(0.80, 0.80, 0.93)).isCloseTo(0.3, within(1e-9));

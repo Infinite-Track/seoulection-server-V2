@@ -130,6 +130,7 @@ public class SecurityConfig {
                         // 서비스 간 내부 API(recommendation 의 비회원 설문 계산). 사용자 토큰은 요구하지 않지만
                         // 🔴 아래 ServiceKeyFilter 가 X-Service-Key 를 요구한다. 게이트웨이는 /internal 을 라우팅하지 않는다.
                         .requestMatchers("/internal/v1/survey/recommendation-input",
+                                "/internal/v1/recommendation-scores",
                                 "/internal/v1/guest/photo-recommendation-input",
                                 "/internal/v1/guest/demo-recommendation-input").permitAll()
                         .requestMatchers(HttpMethod.GET,

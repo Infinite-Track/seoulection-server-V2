@@ -72,6 +72,27 @@ public class SkinScoreCombiner {
     }
 
     /**
+     * 이미 합쳐진 점수(원점수)를 추천용으로 편다 — 비회원 추천 상세처럼 클라이언트가 원점수를 다시 보내는 경로용(V1 #90).
+     * 지표의 원천은 {@code photoKeys}에 있으면 사진, 아니면 설문으로 본다(비회원은 사진 흐름의 사진 지표만 사진이다).
+     */
+    public List<CategoryScore> calibrateForRecommendation(List<CategoryScore> scores, Set<String> photoKeys) {
+        Map<String, SkinScorePolicy> policies = policyRepository.findAll().stream()
+                .collect(Collectors.toMap(SkinScorePolicy::featureKey, Function.identity()));
+        return scores.stream()
+                .map(score -> {
+                    SkinScorePolicy policy = policies.get(score.key());
+                    Source source = photoKeys.contains(score.key()) ? Source.PHOTO : Source.SURVEY;
+                    CategoryScore classified = classified(score, policy, source);
+                    if (policy == null) {
+                        return classified;
+                    }
+                    double calibrated = calibrated(score.score(), policy.badBoundaryFor(source), policy.goodBoundaryFor(source));
+                    return new CategoryScore(classified.key(), calibrated, classified.level());
+                })
+                .toList();
+    }
+
+    /**
      * 경계 기준 구간별 선형 변환. 경계가 비정상(good ≤ bad)이면 원점수를 그대로 둔다 — 어드민 값을 잘못 넣어도 추천이
      * 멈추지 않게.
      */

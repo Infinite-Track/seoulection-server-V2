@@ -9,6 +9,7 @@ import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.web.bind.annotation.*;
 import org.springframework.web.server.ResponseStatusException;
 import org.springframework.http.HttpStatus;
+import com.seoulection.skin.domain.vo.CategoryScore;
 import java.util.Map;
 
 @RestController
@@ -54,6 +55,23 @@ public class RecommendationInputController {
         body.put("avoid_ingredient_groups", survey.avoidIngredientGroups());
         body.put("avoid_ingredient_names", survey.avoidIngredientNames());
         return body;
+    }
+
+    /** 비회원 추천 상세가 다시 보낸 원점수. photo_category_keys 는 그중 사진 분석에서 온 지표(웹 비회원 사진 흐름만). */
+    public record ScoresInput(java.util.List<CategoryScore> categories,
+                              @com.fasterxml.jackson.annotation.JsonProperty("photo_category_keys") java.util.List<String> photoCategoryKeys) {}
+
+    /**
+     * 원점수 → 추천용 점수(등급 경계에 맞춰 편 값). 추천 앱의 비회원 상세가 "왜 맞는지" 필요도를 회원과 같은 기준으로
+     * 계산하려고 부른다 — 경계는 skin-db(skin_score_policy)에만 있다.
+     */
+    @PostMapping("/internal/v1/recommendation-scores")
+    public Map<String, Object> recommendationScores(@RequestBody ScoresInput input) {
+        if (input.categories() == null || input.categories().size() > 30
+                || (input.photoCategoryKeys() != null && input.photoCategoryKeys().size() > 30))
+            throw new IllegalArgumentException("Invalid scores input.");
+        var photoKeys = input.photoCategoryKeys() == null ? java.util.Set.<String>of() : java.util.Set.copyOf(input.photoCategoryKeys());
+        return Map.of("categories", combiner.calibrateForRecommendation(input.categories(), photoKeys));
     }
 
     public record GuestInput(java.util.List<String> avoidances,

@@ -52,6 +52,21 @@ class GuestDetailRequest(BaseModel):
     feature_contributions: list[FeatureContribution] = Field(default_factory=list,max_length=20)
     survey_categories: list[SkinCategorySnapshot] = Field(default_factory=list,max_length=30)
     final_score: float = 0
+    # survey_categories 중 사진 분석에서 온 지표(웹 광고 유입 비회원 사진 흐름만). 없으면 전부 설문 점수로 본다.
+    photo_category_keys: list[str] = Field(default_factory=list,max_length=30)
+
+
+def recommendation_scores(categories: list[dict], photo_category_keys: list[str]) -> list[dict]:
+    """클라이언트가 다시 보낸 원점수를 skin-app 이 등급 경계에 맞춰 편 점수로 바꾼다(V1 #90) — 회원 상세와 같은 기준.
+    상세 화면의 필요도 표시용이라 skin-app 이 안 되면 원점수로 그냥 보여 준다(fail-open)."""
+    try:
+        response=httpx.post(settings.skin_base_url+"/internal/v1/recommendation-scores",
+            headers={"X-Service-Key":settings.service_api_key},
+            json={"categories":categories,"photo_category_keys":photo_category_keys}, timeout=3.0)
+        response.raise_for_status()
+        return response.json()["categories"]
+    except (httpx.HTTPError,ValueError,KeyError):
+        return categories
 
 def guard(identity, authorization, distinct_id):
     if identity is not None:
@@ -159,4 +174,5 @@ def guest_detail(body: GuestDetailRequest, identity: Identity | None = Depends(o
                  authorization: str = Header(default=""),
                  x_posthog_distinct_id: str | None = Header(default=None)):
     guard(identity,authorization,x_posthog_distinct_id)
-    return detail(body.model_dump(),[c.model_dump() for c in body.survey_categories])
+    return detail(body.model_dump(),
+        recommendation_scores([c.model_dump() for c in body.survey_categories], body.photo_category_keys))
