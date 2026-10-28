@@ -10,6 +10,7 @@ import com.seoulection.skin.application.dto.command.SkinImageSet;
 import com.seoulection.skin.application.dto.result.GuestSkinAnalysisResult;
 import com.seoulection.skin.application.dto.result.SkinAnalysisRequestResult;
 import com.seoulection.skin.application.dto.result.SkinAnalysisReportResult;
+import com.seoulection.skin.application.dto.result.SkinImageUploadResult;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.NotBlank;
 import lombok.RequiredArgsConstructor;
@@ -53,6 +54,9 @@ public class SkinAnalysisController {
     private String guestConsentVersion;
 
     public record GuestAnalysisClaimRequest(@NotBlank String claimToken) {
+    }
+
+    public record UploadedAnalysisRequest(@NotBlank String uploadId, Double sharpness) {
     }
 
     /**
@@ -108,6 +112,25 @@ public class SkinAnalysisController {
         SkinImageSet images = new SkinImageSet(readBytes(image), readBytes(leftImage), readBytes(rightImage));
         return ResponseEntity.accepted()
                 .body(skinAnalysisRequestService.request(images, user.userId(), sharpness));
+    }
+
+    /** 회원 웹이 얼굴 사진을 S3로 직접 올릴 수 있는 짧은 수명의 PUT URL 세 개를 발급한다. */
+    @PostMapping("/analysis-uploads")
+    public SkinImageUploadResult prepareAnalysisUpload(
+            @AuthenticationPrincipal AuthenticatedUser user) {
+        consentGate.requireSkinAnalysisConsents(user.userId());
+        return ApiResponse.bare(skinAnalysisRequestService.prepareUpload(user.userId()));
+    }
+
+    /** S3 직접 업로드가 끝난 뒤 작은 JSON만 받아 기존 DB 저장·Kafka 분석 흐름을 시작한다. */
+    @PostMapping(value = "/analysis-requests", consumes = MediaType.APPLICATION_JSON_VALUE)
+    public ResponseEntity<SkinAnalysisRequestResult> requestUploadedAnalysis(
+            @Valid @RequestBody UploadedAnalysisRequest request,
+            @AuthenticationPrincipal AuthenticatedUser user) {
+        consentGate.requireSkinAnalysisConsents(user.userId());
+        return ResponseEntity.accepted()
+                .body(skinAnalysisRequestService.requestUploaded(
+                        request.uploadId(), user.userId(), request.sharpness()));
     }
 
     /**

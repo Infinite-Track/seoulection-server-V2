@@ -11,6 +11,7 @@ import org.mockito.ArgumentCaptor;
 import org.springframework.kafka.core.KafkaTemplate;
 import org.springframework.kafka.support.SendResult;
 
+import java.time.Instant;
 import java.util.List;
 import java.util.concurrent.CompletableFuture;
 
@@ -74,6 +75,43 @@ class SkinAnalysisRequestServiceTest {
         verify(shadow).submit(result.requestId(), images);
         assertThat(result.status()).isEqualTo("PENDING");
         assertThat(result.report()).isNull();
+    }
+
+    @Test
+    @DisplayName("직접 업로드 URL은 저장소가 만든 uploadId·만료시각·세 방향 URL을 그대로 돌려준다")
+    void preparesDirectUpload() {
+        var expiresAt = Instant.parse("2026-10-28T05:00:00Z");
+        when(storage.prepareUpload(42L)).thenReturn(new SkinImageStorage.UploadReservation(
+                "upload-1", expiresAt, List.of(
+                new SkinImageStorage.UploadTarget("front", "https://s3/front", "image/jpeg"),
+                new SkinImageStorage.UploadTarget("left", "https://s3/left", "image/jpeg"),
+                new SkinImageStorage.UploadTarget("right", "https://s3/right", "image/jpeg"))));
+
+        var result = service.prepareUpload(42L);
+
+        assertThat(result.uploadId()).isEqualTo("upload-1");
+        assertThat(result.expiresAt()).isEqualTo(expiresAt);
+        assertThat(result.uploads()).extracting("pose")
+                .containsExactly("front", "left", "right");
+    }
+
+    @Test
+    @DisplayName("직접 업로드 완료 후에는 사진을 다시 읽지 않고 DB 행과 Kafka 이벤트를 만든다")
+    void confirmsDirectUploadAndPublishes() {
+        when(storage.confirmUpload(42L, "upload-1")).thenReturn(STORED);
+        when(requests.saveAndFlush(any())).thenAnswer(invocation -> invocation.getArgument(0));
+        when(kafka.send(anyString(), anyString(), any()))
+                .thenReturn(CompletableFuture.completedFuture(mock(SendResult.class)));
+
+        var result = service.requestUploaded("upload-1", 42L, 0.91);
+
+        var requestCaptor = ArgumentCaptor.forClass(SkinAnalysisRequestJpaEntity.class);
+        verify(requests).saveAndFlush(requestCaptor.capture());
+        assertThat(requestCaptor.getValue().getPoses()).containsExactly("front", "left", "right");
+        verify(kafka).send(eq(AnalysisRequestedV1.TOPIC), eq(result.requestId()), any());
+        verify(storage, never()).store(anyString(), any());
+        verify(shadow, never()).submit(anyString(), any());
+        assertThat(result.status()).isEqualTo("PENDING");
     }
 
     @Test
