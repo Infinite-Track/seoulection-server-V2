@@ -19,13 +19,16 @@ class DemoRecommendationInputControllerTest {
     void bodyShape() {
         var service = mock(DemoRecommendationInputService.class);
         when(service.resolve(List.of("DEMO_ACNE"))).thenReturn(new DemoRecommendationInputService.Result(
-                List.of(new CategoryScore("acne_score", 0.2, "bad")), List.of("DEMO_ACNE")));
+                List.of(new CategoryScore("acne_score", 0.2, "bad")), List.of(new CategoryScore("acne_score", 0.06, "bad")),
+                List.of("DEMO_ACNE")));
 
         var body = new DemoRecommendationInputController(service).input(new DemoRecommendationInputController.Input(List.of("DEMO_ACNE")));
 
         assertThat(body).containsKeys("skin_type_code", "categories", "avoidances", "avoid_ingredient_groups", "avoid_ingredient_names");
         assertThat(body.get("skin_type_code")).isNull();
         assertThat(body.get("demo_profile_codes")).isEqualTo(List.of("DEMO_ACNE"));
+        assertThat(body.get("recommendation_categories")).as("추천용 점수는 따로 싣는다")
+                .isEqualTo(List.of(new CategoryScore("acne_score", 0.06, "bad")));
     }
 
     @Test

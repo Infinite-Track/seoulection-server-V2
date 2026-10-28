@@ -39,6 +39,8 @@ public class GuestPhotoRecommendationInputController {
         Map<String, Object> body = new LinkedHashMap<>();
         body.put("skin_type_code", result.skinTypeCode());
         body.put("categories", result.categories());
+        // 추천 앱은 recommendation_categories(경계에 맞춰 편 점수)로 순위를 매기고, categories(원점수·등급)는 화면에 그대로 돌려준다.
+        body.put("recommendation_categories", result.recommendationCategories());
         body.put("avoidances", result.avoidances());
         body.put("avoid_ingredient_groups", result.avoidIngredientGroups());
         body.put("avoid_ingredient_names", result.avoidIngredientNames());

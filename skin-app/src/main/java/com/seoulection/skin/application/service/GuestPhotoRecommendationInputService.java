@@ -50,7 +50,8 @@ public class GuestPhotoRecommendationInputService {
                 ? SurveyDerivedInput.of(List.of(), List.of())
                 : surveyFeatureResolver.resolveFromSubmission(avoidances, answers);
         String finalSkinType = survey.skinTypeCode() != null ? survey.skinTypeCode() : blankToNull(skinTypeCode);
-        return new Result(finalSkinType, skinScoreCombiner.combine(trustedPhoto, survey), survey.avoidances(),
+        return new Result(finalSkinType, skinScoreCombiner.combine(trustedPhoto, survey),
+                skinScoreCombiner.combineForRecommendation(trustedPhoto, survey), survey.avoidances(),
                 survey.avoidIngredientGroups(), survey.avoidIngredientNames(),
                 trustedPhoto.stream().map(CategoryScore::key).toList());
     }
@@ -71,7 +72,9 @@ public class GuestPhotoRecommendationInputService {
      * @param categories          추천에 쓸 최종 지표(사진 + 설문, 등급 판정 포함)
      * @param trustedCategoryKeys 이 가운데 사진에서 온 지표
      */
-    public record Result(String skinTypeCode, List<CategoryScore> categories, List<String> avoidances,
+    /** categories: 화면용(원점수·등급), recommendationCategories: 추천 계산용(경계에 맞춰 편 점수). */
+    public record Result(String skinTypeCode, List<CategoryScore> categories, List<CategoryScore> recommendationCategories,
+                         List<String> avoidances,
                          List<String> avoidIngredientGroups, List<String> avoidIngredientNames,
                          List<String> trustedCategoryKeys) {
     }

@@ -35,14 +35,88 @@ public class SkinScoreCombiner {
             "water_score", "oily_intensity_score", "rough_score", "sensitivity_score"
     );
 
+    /** 추천용으로 편 점수의 Bad 구간 위끝과 Good 구간 아래끝. 필요도로는 0.7 이상이 Bad, 0.3 이하가 Good 이다. */
+    static final double CALIBRATED_BAD_TOP = 0.3;
+    static final double CALIBRATED_GOOD_BOTTOM = 0.7;
+
     private final SkinScorePolicyRepository policyRepository;
 
+    /** 화면·리포트용 — 원점수에 원천별 경계로 Good/Okay/Bad 를 붙인다. */
     public List<CategoryScore> combine(List<CategoryScore> photoScores, SurveyDerivedInput surveyInput) {
+        return resolve(photoScores, surveyInput).stream()
+                .map(r -> classified(r.score(), r.policy(), r.source()))
+                .toList();
+    }
+
+    /**
+     * 추천 계산용 — {@link #combine}과 같은 원천·경계로 판정하되, 점수를 그 경계에 맞춰 다시 편다(V1 #90 과 같다):
+     * Bad 구간(경계 이하)은 0~0.3, Okay 는 0.3~0.7, Good(경계 이상)은 0.7~1.
+     *
+     * <p>추천 앱은 "필요도 = 1 − 점수"로 순위를 매기는데, 사진 경계는 사람들 점수 분포의 P30/P70 이라 지표마다
+     * 높이가 다르다(예: 색소 Bad 0.80 이하). 원점수를 그대로 넘기면 화면에서 Bad 인 색소(0.78)의 필요도가 0.22 에
+     * 그쳐, Bad 인데도 추천에 거의 반영되지 않았다. 다시 펴면 어느 지표든 Bad 면 필요도 0.7 이상이 된다.
+     * 화면에 보여 주는 점수는 바꾸지 않는다 — recommendation-input 의 recommendation_categories 로만 나간다.
+     */
+    public List<CategoryScore> combineForRecommendation(List<CategoryScore> photoScores, SurveyDerivedInput surveyInput) {
+        return resolve(photoScores, surveyInput).stream()
+                .map(r -> {
+                    CategoryScore classified = classified(r.score(), r.policy(), r.source());
+                    if (r.policy() == null) {
+                        return classified;
+                    }
+                    double calibrated = calibrated(r.score().score(),
+                            r.policy().badBoundaryFor(r.source()), r.policy().goodBoundaryFor(r.source()));
+                    return new CategoryScore(classified.key(), calibrated, classified.level());
+                })
+                .toList();
+    }
+
+    /**
+     * 이미 합쳐진 점수(원점수)를 추천용으로 편다 — 비회원 추천 상세처럼 클라이언트가 원점수를 다시 보내는 경로용(V1 #90).
+     * 지표의 원천은 {@code photoKeys}에 있으면 사진, 아니면 설문으로 본다(비회원은 사진 흐름의 사진 지표만 사진이다).
+     */
+    public List<CategoryScore> calibrateForRecommendation(List<CategoryScore> scores, Set<String> photoKeys) {
+        Map<String, SkinScorePolicy> policies = policyRepository.findAll().stream()
+                .collect(Collectors.toMap(SkinScorePolicy::featureKey, Function.identity()));
+        return scores.stream()
+                .map(score -> {
+                    SkinScorePolicy policy = policies.get(score.key());
+                    Source source = photoKeys.contains(score.key()) ? Source.PHOTO : Source.SURVEY;
+                    CategoryScore classified = classified(score, policy, source);
+                    if (policy == null) {
+                        return classified;
+                    }
+                    double calibrated = calibrated(score.score(), policy.badBoundaryFor(source), policy.goodBoundaryFor(source));
+                    return new CategoryScore(classified.key(), calibrated, classified.level());
+                })
+                .toList();
+    }
+
+    /**
+     * 경계 기준 구간별 선형 변환. 경계가 비정상(good ≤ bad)이면 원점수를 그대로 둔다 — 어드민 값을 잘못 넣어도 추천이
+     * 멈추지 않게.
+     */
+    static double calibrated(double score, double bad, double good) {
+        double value = Math.max(0.0, Math.min(1.0, score));
+        if (good <= bad) {
+            return value;
+        }
+        if (value <= bad) {
+            return bad <= 0 ? 0.0 : CALIBRATED_BAD_TOP * value / bad;
+        }
+        if (value < good) {
+            return CALIBRATED_BAD_TOP + (CALIBRATED_GOOD_BOTTOM - CALIBRATED_BAD_TOP) * (value - bad) / (good - bad);
+        }
+        return good >= 1 ? 1.0 : CALIBRATED_GOOD_BOTTOM + (1 - CALIBRATED_GOOD_BOTTOM) * (value - good) / (1 - good);
+    }
+
+    /** 지표마다 쓸 점수·정책·원천을 고른다. 정책 행이 없는 지표는 policy 가 null 이다. */
+    private List<Resolved> resolve(List<CategoryScore> photoScores, SurveyDerivedInput surveyInput) {
         Map<String, SkinScorePolicy> policies = policyRepository.findAll().stream()
                 .collect(Collectors.toMap(SkinScorePolicy::featureKey, Function.identity()));
         Map<String, CategoryScore> surveyByKey = surveyInput.categoryScores().stream()
                 .collect(Collectors.toMap(CategoryScore::key, Function.identity()));
-        Map<String, CategoryScore> result = new LinkedHashMap<>();
+        Map<String, Resolved> result = new LinkedHashMap<>();
 
         for (CategoryScore photo : photoScores) {
             CategoryScore survey = surveyByKey.remove(photo.key());
@@ -58,13 +132,16 @@ public class SkinScoreCombiner {
                 selected = photo;
                 source = Source.PHOTO;
             }
-            result.put(photo.key(), classified(selected, policies.get(photo.key()), source));
+            result.put(photo.key(), new Resolved(selected, policies.get(photo.key()), source));
         }
 
         // 사진 분석기가 주지 않는 항목은 설문값만으로라도 결과에 포함한다 — 설문 경계로 판정.
         new ArrayList<>(surveyByKey.values())
-                .forEach(score -> result.put(score.key(), classified(score, policies.get(score.key()), Source.SURVEY)));
+                .forEach(score -> result.put(score.key(), new Resolved(score, policies.get(score.key()), Source.SURVEY)));
         return List.copyOf(result.values());
+    }
+
+    private record Resolved(CategoryScore score, SkinScorePolicy policy, Source source) {
     }
 
     /** 정책(분포 경계)이 있으면 원천에 맞는 경계로 good/okay/bad 를 매긴다. 정책 행이 없는 지표는 판정 없이 그대로. */

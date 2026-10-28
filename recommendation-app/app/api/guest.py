@@ -5,7 +5,7 @@ from app.core.auth import Identity, optional_identity
 from app.core.config import settings
 from app.core.errors import ServiceError
 from app.services.guest_policy import check_experiment
-from app.services.service_clients import RemoteProductRepository
+from app.services.service_clients import RemoteProductRepository, scoring_categories
 from app.services.recommendation_service import RecommendationService, normalize_category, PRODUCT_CATEGORY_KEYWORDS
 from app.schemas.recommendation import SkinCategorySnapshot, FeatureContribution
 from app.scoring.algorithms import resolve_match_algorithm
@@ -52,6 +52,21 @@ class GuestDetailRequest(BaseModel):
     feature_contributions: list[FeatureContribution] = Field(default_factory=list,max_length=20)
     survey_categories: list[SkinCategorySnapshot] = Field(default_factory=list,max_length=30)
     final_score: float = 0
+    # survey_categories 중 사진 분석에서 온 지표(웹 광고 유입 비회원 사진 흐름만). 없으면 전부 설문 점수로 본다.
+    photo_category_keys: list[str] = Field(default_factory=list,max_length=30)
+
+
+def recommendation_scores(categories: list[dict], photo_category_keys: list[str]) -> list[dict]:
+    """클라이언트가 다시 보낸 원점수를 skin-app 이 등급 경계에 맞춰 편 점수로 바꾼다(V1 #90) — 회원 상세와 같은 기준.
+    상세 화면의 필요도 표시용이라 skin-app 이 안 되면 원점수로 그냥 보여 준다(fail-open)."""
+    try:
+        response=httpx.post(settings.skin_base_url+"/internal/v1/recommendation-scores",
+            headers={"X-Service-Key":settings.service_api_key},
+            json={"categories":categories,"photo_category_keys":photo_category_keys}, timeout=3.0)
+        response.raise_for_status()
+        return response.json()["categories"]
+    except (httpx.HTTPError,ValueError,KeyError):
+        return categories
 
 def guard(identity, authorization, distinct_id):
     if identity is not None:
@@ -88,7 +103,7 @@ def recommend_guest(body: GuestRequest, identity: Identity | None = Depends(opti
         raise ServiceError(503,"SERVICE_UNAVAILABLE","Please try again shortly.")
     results=RecommendationService(RemoteProductRepository(),None).recommend(
         user_id=None,skin_type_code=skin["skin_type_code"],
-        categories=[SkinCategorySnapshot.model_validate(c) for c in skin["categories"]],
+        categories=[SkinCategorySnapshot.model_validate(c) for c in scoring_categories(skin)],
         limit=body.limit,match_algorithm=algorithm,category=category,avoidances=skin["avoidances"],
         avoid_ingredient_groups=skin.get("avoid_ingredient_groups", []), avoid_ingredient_names=skin.get("avoid_ingredient_names", []),
         requested_excluded_product_ids=body.excludeProductIds)
@@ -119,7 +134,7 @@ def recommend_guest_photo(body: GuestPhotoRequest):
         raise ServiceError(503,"SERVICE_UNAVAILABLE","Please try again shortly.")
     results=RecommendationService(RemoteProductRepository(),None).recommend(
         user_id=None,skin_type_code=skin["skin_type_code"],
-        categories=[SkinCategorySnapshot.model_validate(c) for c in skin["categories"]],
+        categories=[SkinCategorySnapshot.model_validate(c) for c in scoring_categories(skin)],
         limit=body.limit,match_algorithm=algorithm,category=category,avoidances=skin["avoidances"],
         avoid_ingredient_groups=skin.get("avoid_ingredient_groups", []), avoid_ingredient_names=skin.get("avoid_ingredient_names", []),
         requested_excluded_product_ids=body.excludeProductIds)
@@ -148,7 +163,7 @@ def recommend_guest_demo(body: GuestDemoRequest):
         raise ServiceError(503,"SERVICE_UNAVAILABLE","Please try again shortly.")
     results=RecommendationService(RemoteProductRepository(),None).recommend(
         user_id=None,skin_type_code=skin.get("skin_type_code") or "",
-        categories=[SkinCategorySnapshot.model_validate(c) for c in skin["categories"]],
+        categories=[SkinCategorySnapshot.model_validate(c) for c in scoring_categories(skin)],
         limit=body.limit,match_algorithm=algorithm,category=category,avoidances=[],
         avoid_ingredient_groups=[], avoid_ingredient_names=[])
     return {"user_id":None,"algorithm":algorithm.version,"results":results,"survey_categories":skin["categories"],
@@ -159,4 +174,5 @@ def guest_detail(body: GuestDetailRequest, identity: Identity | None = Depends(o
                  authorization: str = Header(default=""),
                  x_posthog_distinct_id: str | None = Header(default=None)):
     guard(identity,authorization,x_posthog_distinct_id)
-    return detail(body.model_dump(),[c.model_dump() for c in body.survey_categories])
+    return detail(body.model_dump(),
+        recommendation_scores([c.model_dump() for c in body.survey_categories], body.photo_category_keys))

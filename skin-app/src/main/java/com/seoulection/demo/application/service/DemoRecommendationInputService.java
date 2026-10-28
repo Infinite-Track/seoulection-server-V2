@@ -31,7 +31,9 @@ public class DemoRecommendationInputService {
     private final SkinScoreCombiner skinScoreCombiner;
 
     /** @param categories 등급 판정까지 붙은 지표 10개. @param profileCodes 실제로 쓴(활성) 얼굴 코드, 중복 제거. */
-    public record Result(List<CategoryScore> categories, List<String> profileCodes) {
+    /** categories: 화면용(원점수·등급), recommendationCategories: 추천 계산용(경계에 맞춰 편 점수). */
+    public record Result(List<CategoryScore> categories, List<CategoryScore> recommendationCategories,
+                         List<String> profileCodes) {
     }
 
     /** 모르는 코드·비활성 얼굴이 섞여 있으면 400 — 비회원이 보낸 값이라 조용히 빼지 않는다. */
@@ -51,8 +53,8 @@ public class DemoRecommendationInputService {
                                 .orElse(DemoFaceProfile.DEFAULT_SCORE)))
                 .toList();
         // 등급은 설문 경계로 — 병합기에 설문 입력으로 넘기면 같은 규칙으로 판정된다.
-        List<CategoryScore> classified = skinScoreCombiner.combine(List.of(),
-                new SurveyDerivedInput(List.of(), demoScores, null, Set.of()));
-        return new Result(classified, codes);
+        SurveyDerivedInput demoInput = new SurveyDerivedInput(List.of(), demoScores, null, Set.of());
+        return new Result(skinScoreCombiner.combine(List.of(), demoInput),
+                skinScoreCombiner.combineForRecommendation(List.of(), demoInput), codes);
     }
 }
