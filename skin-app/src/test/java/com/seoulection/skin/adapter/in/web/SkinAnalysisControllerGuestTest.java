@@ -80,6 +80,22 @@ class SkinAnalysisControllerGuestTest {
     }
 
     @Test
+    @DisplayName("S3 직접 업로드 URL 발급과 uploadId 제출 모두 회원 동의를 확인한다")
+    void directUploadFlowRequiresMemberConsent() {
+        var member = new AuthenticatedUser(7L, "token", Instant.now().plusSeconds(60));
+
+        controller.prepareAnalysisUpload(member);
+        controller.requestUploadedAnalysis(
+                new SkinAnalysisController.UploadedAnalysisRequest("3e5c8f9f-8946-4b46-a018-624ef4bd939b", 0.91),
+                member);
+
+        verify(consentGate, org.mockito.Mockito.times(2)).requireSkinAnalysisConsents(7L);
+        verify(requestService).prepareUpload(7L);
+        verify(requestService).requestUploaded(
+                "3e5c8f9f-8946-4b46-a018-624ef4bd939b", 7L, 0.91);
+    }
+
+    @Test
     @DisplayName("저장(claim)은 회원의 현재 피부 분석 동의를 먼저 확인한다")
     void claimRequiresMemberConsent() {
         doThrow(new IllegalStateException("no consent")).when(consentGate).requireSkinAnalysisConsents(7L);

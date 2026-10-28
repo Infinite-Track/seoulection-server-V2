@@ -5,6 +5,7 @@ import com.seoulection.skin.adapter.out.persistence.jpa.SkinAnalysisRequestJpaEn
 import com.seoulection.skin.adapter.out.persistence.jpa.SkinAnalysisRequestJpaRepository;
 import com.seoulection.skin.application.dto.command.SkinImageSet;
 import com.seoulection.skin.application.dto.result.SkinAnalysisRequestResult;
+import com.seoulection.skin.application.dto.result.SkinImageUploadResult;
 import com.seoulection.skin.application.port.out.SkinImageStorage;
 import lombok.RequiredArgsConstructor;
 import org.springframework.kafka.core.KafkaTemplate;
@@ -41,8 +42,32 @@ public class SkinAnalysisRequestService {
     public SkinAnalysisRequestResult request(SkinImageSet images, Long userId, Double sharpness) {
         String requestId = UUID.randomUUID().toString();
         var stored = imageStorage.store(requestId, images);
+        var result = createRequest(requestId, stored, userId, sharpness);
+        shadow.submit(requestId, images);
+        return result;
+    }
+
+    /** 사진 바이트를 Gateway와 skin-app으로 다시 보내지 않고, S3 직접 업로드를 시작한다. */
+    public SkinImageUploadResult prepareUpload(Long userId) {
+        var reservation = imageStorage.prepareUpload(userId);
+        var uploads = reservation.uploads().stream()
+                .map(upload -> new SkinImageUploadResult.UploadTarget(
+                        upload.pose(), upload.uploadUrl(), upload.contentType()))
+                .toList();
+        return new SkinImageUploadResult(reservation.uploadId(), reservation.expiresAt(), uploads);
+    }
+
+    /** 직접 업로드된 세 객체를 확인한 뒤 DB 요청 행과 Kafka 이벤트만 만든다. */
+    public SkinAnalysisRequestResult requestUploaded(String uploadId, Long userId, Double sharpness) {
+        var stored = imageStorage.confirmUpload(userId, uploadId);
+        return createRequest(UUID.randomUUID().toString(), stored, userId, sharpness);
+    }
+
+    private SkinAnalysisRequestResult createRequest(String requestId, List<SkinImageStorage.StoredImage> stored,
+                                                    Long userId, Double sharpness) {
         try {
-            requests.saveAndFlush(new SkinAnalysisRequestJpaEntity(requestId, userId, sharpness, images.poses()));
+            var poses = stored.stream().map(SkinImageStorage.StoredImage::pose).toList();
+            requests.saveAndFlush(new SkinAnalysisRequestJpaEntity(requestId, userId, sharpness, poses));
             var eventImages = toEventImages(stored);
             // 계약 0.5.0 부터 sharpness 는 이벤트에 싣지 않는다 — 요청 행이 들고 있다가 리포트가 만들어질 때 옮긴다.
             var event = new AnalysisRequestedV1(
@@ -59,8 +84,6 @@ public class SkinAnalysisRequestService {
             imageStorage.delete(stored);
             throw new IllegalStateException("Failed to create skin analysis request", exception);
         }
-
-        shadow.submit(requestId, images);
         return SkinAnalysisRequestResult.pending(requestId);
     }
 
