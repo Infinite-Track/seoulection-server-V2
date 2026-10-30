@@ -43,6 +43,11 @@ dependencies {
     //    redis: 블랙리스트(로그아웃)·세대(비밀번호 변경) 조회. identity 와 **같은 Redis** 여야 한다.
     implementation("org.springframework.security:spring-security-oauth2-jose")
     implementation("org.springframework.boot:spring-boot-starter-data-redis")
+    // JVM·Tomcat 지표(/actuator/prometheus) — 부하테스트에서 gateway 가 OOMKilled 됐는데 힙/비힙을 가를 지표가 없었다.
+    // 🔴 관리 포트(MANAGEMENT_PORT)에서만 연다(GatewaySecurityConfig 의 관리 체인). 앱 포트는 인터넷에 열린 ALB 뒤다.
+    // runtimeOnly 인 이유는 product·skin 과 같다 — 클래스패스에 있기만 하면 Boot 가 엔드포인트를 자동 구성한다.
+    implementation("org.springframework.boot:spring-boot-starter-actuator")
+    runtimeOnly("io.micrometer:micrometer-registry-prometheus")
 
     testImplementation("org.springframework.boot:spring-boot-starter-webmvc-test")
     testImplementation("org.springframework.security:spring-security-test")

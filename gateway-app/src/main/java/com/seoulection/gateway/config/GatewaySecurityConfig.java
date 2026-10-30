@@ -4,8 +4,11 @@ import com.seoulection.gateway.adapter.in.filter.GatewayIdentityHeaderFilter;
 import com.seoulection.configuration.security.ApiResponseAuthenticationEntryPoint;
 import com.seoulection.configuration.security.RequestIdentityFilter;
 import lombok.RequiredArgsConstructor;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
+import org.springframework.core.annotation.Order;
+import org.springframework.core.env.Environment;
 import org.springframework.http.HttpMethod;
 import org.springframework.security.config.annotation.web.builders.HttpSecurity;
 import org.springframework.security.config.http.SessionCreationPolicy;
@@ -36,8 +39,55 @@ public class GatewaySecurityConfig {
     private final RequestIdentityFilter requestIdentityFilter;
     /** 401 본문은 하류와 바이트 단위로 같다(INV-4). 토큰 저장소 장애면 401 이 아니라 503 을 쓴다. */
     private final ApiResponseAuthenticationEntryPoint authenticationEntryPoint;
+    private final Environment environment;
+
+    @Value("${server.port:8080}")
+    private int serverPort;
+
+    @Value("${management.server.port:-1}")
+    private int configuredManagementPort;
+
+    /**
+     * 관리 포트(actuator) 전용 체인 — {@code /actuator/health}·{@code /actuator/prometheus} 만 연다.
+     * product-app 의 {@code SecurityConfig} 와 같은 방식이다.
+     *
+     * <p><b>왜 경로가 아니라 포트로 매칭하나:</b> 아래 체인에 {@code "/actuator/**"} 를 permitAll 하면
+     * <b>앱 포트에서도 열린다</b> — 게이트웨이의 앱 포트는 인터넷에 열린 ALB 바로 뒤다.
+     * 포트로 가르면 매칭 조건 자체가 "ALB 가 닿지 않는 문"이 된다.
+     *
+     * <p>🔴 {@code port > 0} 검사를 빼지 말 것. 관리 포트를 끄면({@code -1}) {@code getLocalPort()} 가
+     * -1 인 요청과 우연히 같아져 이 체인이 <b>전 경로를 permitAll</b> 하게 된다.
+     */
+    @Bean
+    @Order(1)
+    SecurityFilterChain managementSecurityFilterChain(HttpSecurity http) throws Exception {
+        // 🔴 두 포트가 같으면 이 체인의 permitAll 이 게이트웨이 전체에 걸린다 — 그 상태로 뜨느니 안 뜨는 게 낫다.
+        if (configuredManagementPort > 0 && configuredManagementPort == serverPort) {
+            throw new IllegalStateException(
+                    "management.server.port와 server.port가 같다(" + serverPort + ")."
+                            + " 관리 포트를 분리하지 않으면 actuator가 인터넷에 노출되고,"
+                            + " 관리 체인의 permitAll이 전 경로에 적용된다.");
+        }
+        return http
+                .securityMatcher(request -> {
+                    int port = managementPort();
+                    return port > 0 && request.getLocalPort() == port;
+                })
+                // 이 포트는 클러스터 안의 Prometheus 만 부른다(NetworkPolicy 가 monitoring 네임스페이스에만 연다).
+                .csrf(csrf -> csrf.disable())
+                .sessionManagement(s -> s.sessionCreationPolicy(SessionCreationPolicy.STATELESS))
+                .authorizeHttpRequests(auth -> auth.anyRequest().permitAll())
+                .build();
+    }
+
+    /** 관리 커넥터가 <b>실제로</b> 열린 포트 — {@code management.server.port=0}(랜덤) 이면 설정값이 아니라 이쪽이 맞다. */
+    private int managementPort() {
+        Integer actual = environment.getProperty("local.management.port", Integer.class);
+        return actual != null ? actual : configuredManagementPort;
+    }
 
     @Bean
+    @Order(2)
     SecurityFilterChain gatewayFilterChain(HttpSecurity http) throws Exception {
         return http
                 // 토큰을 Authorization 헤더로 보내므로 쿠키가 없다 → CSRF 가 성립하지 않는다.

@@ -98,6 +98,10 @@ server:
   #    승계한다 — 그래야 프론트를 한 줄도 안 고치고 전환된다(SC-001).
   #    검증 기간에는 두 문을 나란히 열어 두고 대조한다(T029).
   port: ${SERVER_PORT:8084}
+  tomcat:
+    # tomcat_threads_busy/config_max 지표. 끄면 요청 스레드풀(기본 200)이 다 찼는지 볼 수 없다(skin 도 같은 이유로 켰다).
+    mbeanregistry:
+      enabled: true
 
 # 🔴 기본값을 두지 않는다 — 미주입 시 기동을 실패시킨다.
 #    ⚠️ 이 값은 identity(발급자)와 **반드시 같아야** 한다. 갈리면 로그인은 되는데
@@ -111,6 +115,23 @@ jwt:
 app:
   auth:
     mode: token
+
+# 관리 포트(actuator) — JVM 힙/비힙·GC·스레드·Tomcat 지표를 Prometheus 가 긁어 간다.
+# 🔴 server.port 와 같게 두지 말 것 — 관리 체인의 permitAll 이 전 경로에 걸린다(GatewaySecurityConfig 가 기동을 막는다).
+# ⚠️ 기본 포트 9184 는 로컬용이다(앱 8084 와 짝). 운영은 MANAGEMENT_PORT=9091 로 다른 앱과 맞춘다.
+management:
+  server:
+    port: ${MANAGEMENT_PORT:9184}
+  endpoints:
+    web:
+      exposure:
+        include: health,prometheus   # env·configprops·heapdump 는 JWT_SECRET 과 힙 전체를 싣는다 — 열지 않는다
+  endpoint:
+    health:
+      show-details: never
+  metrics:
+    tags:
+      application: ${spring.application.name}
 
 logging:
   level:
