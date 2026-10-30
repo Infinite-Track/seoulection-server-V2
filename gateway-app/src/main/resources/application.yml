@@ -1,6 +1,19 @@
 spring:
   application:
     name: gateway
+  # 요청마다 가상 스레드. 게이트웨이는 하류 응답을 기다리는 일이 대부분이라 플랫폼 스레드(스택 고정)를 붙잡을 이유가 없다.
+  # 🔴 Tomcat 스레드 200개라는 우연한 상한이 사라진다 — 그 자리를 app.gateway.concurrency 가 맡는다. 같이 지우지 말 것.
+  # ⚠️ 켜면 tomcat_threads_* 지표는 의미가 없어진다(풀이 없다). 동시 처리량은 gateway_concurrency_in_flight 로 본다.
+  threads:
+    virtual:
+      enabled: true
+  # 하류 호출(RestClient) 타임아웃. 게이트웨이 MVC 는 라우트별 타임아웃을 지원하지 않아 전체에 하나만 건다.
+  # ⚠️ read-timeout 은 가장 느린 정상 경로에 맞춘다 — skin 비회원 분석이 모델을 동기로 최대 45초 기다린다.
+  #    느린 하류가 요청을 쌓는 것은 타임아웃이 아니라 경로별 동시 요청 상한이 막는다(아래 app.gateway.concurrency).
+  http:
+    clients:
+      connect-timeout: 2s
+      read-timeout: 60s
   # 토큰 취소(블랙리스트)·세대 조회용. 🔴 identity 와 **같은 Redis** 여야 한다 — 갈리면 로그아웃해도
   #    게이트웨이는 모르고 통과시키는데, header 모드 서비스는 토큰을 보지 않으니 **아무도 막지 않는다.**
   # ⚠️ 기본 포트 6680 은 로컬 compose 의 호스트 포트다(컨테이너 안에서는 REDIS_PORT=6379 로 덮는다).
@@ -115,6 +128,25 @@ jwt:
 app:
   auth:
     mode: token
+  # 포드당 동시 요청 상한(ConcurrencyLimitFilter). 넘치면 기다리지 않고 503 + Retry-After: 1.
+  # 값의 근거는 2026-10-29~30 운영 부하테스트(EC2 k6) — 바꿀 때는 다시 재고 바꾼다.
+  gateway:
+    concurrency:
+      enabled: ${GATEWAY_CONCURRENCY_ENABLED:true}
+      # 조회 1000 RPS(포드당 ~500)에서도 동시 처리는 순간 수십 개였다. 300 은 그 몇 배 여유다.
+      default-limit: ${GATEWAY_CONCURRENCY_DEFAULT:300}
+      rules:
+        # 모델을 동기로 최대 45초 기다린다. 모델 서버는 1대 — 몰리면 여기서 끊어야 skin 의 다른 경로가 산다.
+        - name: skin-sync-analysis
+          paths: [/api/v1/skin/guest-analyze]
+          limit: ${GATEWAY_CONCURRENCY_SKIN_SYNC:10}
+        # BCrypt(강도 10) — 로그인 1번에 identity CPU ~70ms. 2026-10-30 부하테스트: 30/s 까지 평균 ~100ms,
+        # 41/s 에서 노드 CPU 포화로 322ms, 43/s 에서 1s 를 넘었다(identity 2포드 합 ~35~40/s 가 한계).
+        # 동시 처리 = 처리량 × 지연 ≈ 40/s × 0.3~0.5s ≈ 전체 12~20 → gateway 2포드라 포드당 10.
+        # ⚠️ identity 포드·CPU 를 늘리면 이 값도 같이 올린다. 너무 낮으면 평소 로그인이 503 을 받는다.
+        - name: auth
+          paths: [/api/v1/auth/login, /api/v1/auth/signup, /api/v1/auth/google, /api/v1/auth/apple]
+          limit: ${GATEWAY_CONCURRENCY_AUTH:10}
 
 # 관리 포트(actuator) — JVM 힙/비힙·GC·스레드·Tomcat 지표를 Prometheus 가 긁어 간다.
 # 🔴 server.port 와 같게 두지 말 것 — 관리 체인의 permitAll 이 전 경로에 걸린다(GatewaySecurityConfig 가 기동을 막는다).
