@@ -56,10 +56,31 @@ public class GatewayExceptionAdvice {
      */
     @ExceptionHandler(ResourceAccessException.class)
     public ResponseEntity<ApiResponse<Void>> handleDownstreamUnreachable(ResourceAccessException e) {
+        // 하류가 응답을 늦게 준 것(spring.http.clients.read-timeout)은 504 로 가른다 — 503(닿지 못함)과 원인이 다르고,
+        // 하류가 이미 처리했을 수 있어 클라이언트가 POST 를 그대로 재시도하면 안 된다.
+        if (isTimeout(e)) {
+            log.warn("하류 서비스 응답 시간 초과: {}", e.getMessage());
+            return ResponseEntity.status(HttpStatus.GATEWAY_TIMEOUT)
+                    .body(ApiResponse.fail("GATEWAY_TIMEOUT",
+                            "This is taking longer than expected. Please try again shortly."));
+        }
         log.error("하류 서비스 도달 실패", e);
         return ResponseEntity.status(HttpStatus.SERVICE_UNAVAILABLE)
                 .body(ApiResponse.fail("SERVICE_UNAVAILABLE",
                         "Something went wrong. Please try again shortly."));
+    }
+
+    /** 연결 시도 시간 초과({@code connect-timeout})는 "닿지 못함"이라 503 쪽에 둔다 — 응답 대기 초과만 504 다. */
+    private static boolean isTimeout(Throwable e) {
+        for (Throwable t = e; t != null; t = t.getCause()) {
+            if (t instanceof java.net.http.HttpConnectTimeoutException) {
+                return false;
+            }
+            if (t instanceof java.net.SocketTimeoutException || t instanceof java.net.http.HttpTimeoutException) {
+                return !(t.getMessage() != null && t.getMessage().toLowerCase().contains("connect"));
+            }
+        }
+        return false;
     }
 
     @ExceptionHandler(Exception.class)

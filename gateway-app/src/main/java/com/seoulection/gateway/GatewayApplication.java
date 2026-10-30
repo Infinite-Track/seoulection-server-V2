@@ -2,6 +2,7 @@ package com.seoulection.gateway;
 
 import org.springframework.boot.SpringApplication;
 import org.springframework.boot.autoconfigure.SpringBootApplication;
+import org.springframework.boot.context.properties.ConfigurationPropertiesScan;
 
 /**
  * 외부 트래픽의 유일한 진입점.
@@ -19,6 +20,7 @@ import org.springframework.boot.autoconfigure.SpringBootApplication;
  * {@code common.exception} 의 {@code CommonExceptionHandler} 까지 들어온다 — 게이트웨이는 그걸 쓰지 않는다(#36).
  */
 @SpringBootApplication(scanBasePackages = {"com.seoulection.gateway", "com.seoulection.configuration.security"})
+@ConfigurationPropertiesScan("com.seoulection.gateway.config")
 public class GatewayApplication {
 
     public static void main(String[] args) {
