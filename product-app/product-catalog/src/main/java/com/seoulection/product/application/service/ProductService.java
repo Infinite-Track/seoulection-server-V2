@@ -24,6 +24,7 @@ import com.seoulection.product.domain.vo.ProductId;
 import com.seoulection.product.application.port.out.ProductReviewRepository;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
 
 import java.util.ArrayList;
 import java.util.List;
@@ -113,6 +114,11 @@ public class ProductService {
         );
     }
 
+    /**
+     * 상세는 쿼리 6개(상품·판매 링크, 리뷰, 유튜버 리뷰, 성분, 효능, 리뷰 키워드)를 읽는다. 트랜잭션 하나로 묶어 커넥션을 한 번만 빌린다 —
+     * 묶지 않으면 리포지토리 호출마다 각자 트랜잭션을 열어 커넥션을 6번 빌리고 돌려준다. 외부 호출이 없어 오래 쥘 일도 없다.
+     */
+    @Transactional(readOnly = true)
     public ProductDetailResult getProduct(String rawProductId) {
         ProductId productId = new ProductId(rawProductId);
         ProductCatalog product = productCatalogRepository.findById(productId)

@@ -23,7 +23,9 @@ import java.util.Set;
  */
 @Service
 @RequiredArgsConstructor
-@Transactional(readOnly = true)
+// ⚠️ 클래스 레벨에 @Transactional 을 두지 말 것 — resolve·resolveRequired·resolveSurvey 는 DB 를 쓰지 않는데,
+//    readOnly 트랜잭션이 열리면 그때마다 커넥션을 빌려 읽기 전용 설정·커밋을 왕복한다(상품 목록 1건에 빈 트랜잭션 2번).
+//    DB 를 읽는 getGroups·suggest 에만 붙인다.
 public class AvoidIngredientService {
 
     /** 자동완성은 두 글자부터 — 한 글자는 거의 모든 성분에 걸려 후보로서 의미가 없다. */
@@ -36,6 +38,7 @@ public class AvoidIngredientService {
     private final AvoidIngredientRepository avoidIngredientRepository;
 
     /** 지금 상품에 하나도 걸리지 않는 그룹은 뺀다 — 눌러도 목록이 변하지 않는 선택지는 고장으로 읽힌다. */
+    @Transactional(readOnly = true)
     public List<AvoidIngredientGroupResult> getGroups() {
         return Arrays.stream(AvoidIngredientGroup.values())
                 .map(group -> AvoidIngredientGroupResult.of(
@@ -46,6 +49,7 @@ public class AvoidIngredientService {
                 .toList();
     }
 
+    @Transactional(readOnly = true)
     public List<String> suggest(String query) {
         String normalized = normalize(query);
         if (normalized.length() < MIN_QUERY_LENGTH) {
