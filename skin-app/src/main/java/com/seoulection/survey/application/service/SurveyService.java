@@ -17,7 +17,11 @@ import org.springframework.stereotype.Service;
 
 import java.time.Instant;
 import java.util.Comparator;
+import java.util.LinkedHashSet;
 import java.util.List;
+import java.util.Map;
+import java.util.Set;
+import java.util.stream.Collectors;
 import java.util.stream.Stream;
 
 /**
@@ -47,12 +51,21 @@ public class SurveyService {
         }
 
         Instant now = Instant.now();
+        Set<String> catalogKeys = Stream.concat(
+                        Stream.of(AVOIDANCE),
+                        command.answers().stream().map(SubmitSurveyCommand.AnswerInput::questionKey))
+                .filter(key -> !AvoidIngredientNames.QUESTION_KEY.equals(key))
+                .collect(Collectors.toCollection(LinkedHashSet::new));
+        Map<String, SurveyOptionCatalog> catalogs = surveyOptionRepository.findCatalogs(catalogKeys);
 
         List<SurveyAnswer> toSave = Stream.concat(
-                Stream.of(SurveyAnswer.of(AVOIDANCE, normalize(AVOIDANCE, command.avoidances()), now)),
+                Stream.of(SurveyAnswer.of(
+                        AVOIDANCE, normalize(AVOIDANCE, command.avoidances(), catalogs), now)),
                 command.answers().stream()
                         .map(input -> SurveyAnswer.of(
-                                input.questionKey(), normalize(input.questionKey(), input.codes()), now))
+                                input.questionKey(),
+                                normalize(input.questionKey(), input.codes(), catalogs),
+                                now))
         ).toList();
 
         List<SurveyAnswer> saved = surveyAnswerRepository.saveAll(command.userId(), toSave);
@@ -77,20 +90,36 @@ public class SurveyService {
     public SurveyQuestionsResult findQuestions() {
         // 분석기 신뢰 지표는 한 번만 읽는다(문항마다 읽으면 문항 수만큼 쿼리).
         java.util.Set<String> photoCoveredKeys = skinAnalyzerFeatureCatalog.trustedKeySet();
-        List<SurveyQuestionsResult.Question> questions = surveyQuestionRepository.findAllOrdered().stream()
+        List<SurveyQuestion> activeQuestions = surveyQuestionRepository.findAllOrdered().stream()
                 .filter(SurveyQuestion::active)
-                .map(q -> SurveyQuestionsResult.question(q, surveyOptionRepository.findCatalog(q.questionKey()),
+                .toList();
+        Map<String, SurveyOptionCatalog> catalogs = surveyOptionRepository.findCatalogs(
+                activeQuestions.stream().map(SurveyQuestion::questionKey).toList());
+        List<SurveyQuestionsResult.Question> questions = activeQuestions.stream()
+                .map(q -> SurveyQuestionsResult.question(q, catalog(catalogs, q.questionKey()),
                         q.featureKey() != null && photoCoveredKeys.contains(q.featureKey())))
                 .toList();
         return new SurveyQuestionsResult(questions);
     }
 
-    private List<String> normalize(String questionKey, List<String> submittedCodes) {
+    private List<String> normalize(
+            String questionKey,
+            List<String> submittedCodes,
+            Map<String, SurveyOptionCatalog> catalogs
+    ) {
         // 이름으로 고른 기피 성분은 선택지 마스터가 없다 — 카탈로그 대신 이름 규칙으로 정규화한다.
         if (AvoidIngredientNames.QUESTION_KEY.equals(questionKey)) {
             return AvoidIngredientNames.normalize(submittedCodes);
         }
-        return surveyOptionRepository.findCatalog(questionKey).normalize(submittedCodes);
+        return catalog(catalogs, questionKey).normalize(submittedCodes);
+    }
+
+    private static SurveyOptionCatalog catalog(Map<String, SurveyOptionCatalog> catalogs, String questionKey) {
+        SurveyOptionCatalog catalog = catalogs.get(questionKey);
+        if (catalog == null) {
+            throw new IllegalStateException("Survey option catalog was not loaded: " + questionKey);
+        }
+        return catalog;
     }
 
     /** 응답 배열의 문항 순서를 {@code GET /survey/questions}와 동일하게 맞춘다(문항 노출 순서). */

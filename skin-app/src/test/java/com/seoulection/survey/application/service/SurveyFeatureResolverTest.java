@@ -25,14 +25,19 @@ import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 
 import java.time.Instant;
+import java.util.Collection;
+import java.util.HashMap;
+import java.util.LinkedHashMap;
 import java.util.List;
-import java.util.Optional;
 import java.util.Map;
+import java.util.Optional;
 import java.util.stream.Stream;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.assertj.core.api.Assertions.within;
+import static org.mockito.ArgumentMatchers.anyCollection;
+import static org.mockito.ArgumentMatchers.argThat;
 import static org.mockito.BDDMockito.given;
 import static org.mockito.BDDMockito.then;
 import static org.mockito.Mockito.lenient;
@@ -64,6 +69,8 @@ class SurveyFeatureResolverTest {
 
     @InjectMocks
     SurveyFeatureResolver resolver;
+
+    private final Map<String, SurveyOptionCatalog> catalogs = new HashMap<>();
 
     // ── 기본 매핑(V11과 동일) ──────────────────────────────────────────────────────────────
     private static SurveyQuestion core(String key, String featureKey, int weight) {
@@ -100,11 +107,20 @@ class SurveyFeatureResolverTest {
 
     @BeforeEach
     void defaultMapping() {
+        catalogs.clear();
         // 매핑·정책은 대부분의 테스트가 쓰지만 전부는 아니다(예: 제출 거부 테스트) → lenient.
         lenient().when(surveyQuestionRepository.findAllOrdered()).thenReturn(DEFAULT_QUESTIONS);
         lenient().when(skinScorePolicyRepository.findAll()).thenReturn(DEFAULT_POLICIES);
         // 규칙 행이 없으면 V17 초깃값 — T존·볼 문항은 _V24 키라 옛 문항만 쓰는 테스트에는 영향이 없다.
         lenient().when(skinTypeRuleRepository.find()).thenReturn(Optional.empty());
+        lenient().when(surveyOptionRepository.findCatalogs(anyCollection())).thenAnswer(invocation -> {
+            Collection<String> questionKeys = invocation.getArgument(0);
+            Map<String, SurveyOptionCatalog> selected = new LinkedHashMap<>();
+            questionKeys.forEach(questionKey -> selected.put(
+                    questionKey,
+                    catalogs.getOrDefault(questionKey, SurveyOptionCatalog.of(questionKey, List.of()))));
+            return selected;
+        });
     }
 
     private static SurveyOption option(String questionKey, String code, Integer value) {
@@ -116,8 +132,7 @@ class SurveyFeatureResolverTest {
     }
 
     private void catalog(String questionKey, SurveyOption... options) {
-        given(surveyOptionRepository.findCatalog(questionKey))
-                .willReturn(SurveyOptionCatalog.of(questionKey, List.of(options)));
+        catalogs.put(questionKey, SurveyOptionCatalog.of(questionKey, List.of(options)));
     }
 
     // ── 전부터 있던 규칙 ──────────────────────────────────────────────────────────────────
@@ -156,7 +171,8 @@ class SurveyFeatureResolverTest {
         assertThat(result.avoidances()).isEmpty();
         assertThat(result.avoidIngredientGroups()).containsExactly("FRAGRANCE", "DRYING_ALCOHOL");
         assertThat(result.avoidIngredientNames()).containsExactly("niacinamide");
-        then(surveyOptionRepository).should(org.mockito.Mockito.never()).findCatalog("AVOID_INGREDIENT_NAME");
+        then(surveyOptionRepository).should().findCatalogs(argThat(
+                keys -> !keys.contains("AVOID_INGREDIENT_NAME")));
     }
 
     @Test
@@ -319,8 +335,8 @@ class SurveyFeatureResolverTest {
         SurveyDerivedInput result = resolver.resolve(7L);
 
         assertThat(result.categoryScores()).containsExactly(new CategoryScore("acne_score", 1.0));
-        then(surveyOptionRepository).should(org.mockito.Mockito.never()).findCatalog("NEW_UNMAPPED_QUESTION");
-        then(surveyOptionRepository).should(org.mockito.Mockito.never()).findCatalog("DELETED_QUESTION");
+        then(surveyOptionRepository).should().findCatalogs(argThat(
+                keys -> !keys.contains("NEW_UNMAPPED_QUESTION") && !keys.contains("DELETED_QUESTION")));
     }
 
     @Test

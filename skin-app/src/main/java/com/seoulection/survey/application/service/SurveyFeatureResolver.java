@@ -15,6 +15,7 @@ import com.seoulection.survey.application.port.out.SkinTypeRuleRepository;
 import com.seoulection.survey.application.port.out.SurveyQuestionRepository;
 import com.seoulection.survey.domain.entity.SkinTypeRule;
 import com.seoulection.survey.domain.vo.AvoidIngredientNames;
+import com.seoulection.survey.domain.vo.SurveyOptionCatalog;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 
@@ -106,28 +107,52 @@ public class SurveyFeatureResolver {
                     "Submit the '%s' question through avoidances, not answers.".formatted(AVOIDANCE));
         }
 
+        Set<String> catalogKeys = answers.stream()
+                .map(SubmitSurveyCommand.AnswerInput::questionKey)
+                .filter(key -> !AvoidIngredientNames.QUESTION_KEY.equals(key))
+                .collect(Collectors.toCollection(LinkedHashSet::new));
+        catalogKeys.add(AVOIDANCE);
+        Map<String, SurveyOptionCatalog> catalogs = surveyOptionRepository.findCatalogs(catalogKeys);
+
         Map<String, List<String>> codesByQuestion = new HashMap<>();
-        codesByQuestion.put(AVOIDANCE, surveyOptionRepository.findCatalog(AVOIDANCE).normalize(avoidances));
+        codesByQuestion.put(AVOIDANCE, catalog(catalogs, AVOIDANCE).normalize(avoidances));
         for (SubmitSurveyCommand.AnswerInput input : answers) {
             codesByQuestion.put(input.questionKey(),
                     AvoidIngredientNames.QUESTION_KEY.equals(input.questionKey())
                             ? AvoidIngredientNames.normalize(input.codes())
-                            : surveyOptionRepository.findCatalog(input.questionKey()).normalize(input.codes()));
+                            : catalog(catalogs, input.questionKey()).normalize(input.codes()));
         }
 
-        return resolveFrom(codesByQuestion);
+        return resolveFrom(codesByQuestion, catalogs);
     }
 
     private SurveyDerivedInput resolveFrom(Map<String, List<String>> codesByQuestion) {
+        return resolveFrom(codesByQuestion, Map.of());
+    }
+
+    private SurveyDerivedInput resolveFrom(
+            Map<String, List<String>> codesByQuestion,
+            Map<String, SurveyOptionCatalog> preloadedCatalogs
+    ) {
         List<String> avoidances = codesByQuestion.getOrDefault(AVOIDANCE, List.of());
 
         // 지표에 묶인 문항을 비활성까지 본다(옛 답 보존 — 클래스 주석). 답이 없는 문항은 선택지 카탈로그를 조회하지 않는다.
         List<SurveyQuestion> featureQuestions = surveyQuestionRepository.findAllOrdered().stream()
                 .filter(q -> q.featureKey() != null)
                 .toList();
+        Set<String> missingCatalogKeys = featureQuestions.stream()
+                .map(SurveyQuestion::questionKey)
+                .filter(questionKey -> hasCodes(codesByQuestion, questionKey))
+                .filter(questionKey -> !preloadedCatalogs.containsKey(questionKey))
+                .collect(Collectors.toCollection(LinkedHashSet::new));
+        Map<String, SurveyOptionCatalog> catalogs = new HashMap<>(preloadedCatalogs);
+        if (!missingCatalogKeys.isEmpty()) {
+            catalogs.putAll(surveyOptionRepository.findCatalogs(missingCatalogKeys));
+        }
+
         Map<String, SurveyOption> selectedByQuestion = new HashMap<>();
         for (SurveyQuestion question : featureQuestions) {
-            SurveyOption selected = resolveSelectedOption(question.questionKey(), codesByQuestion);
+            SurveyOption selected = resolveSelectedOption(question.questionKey(), codesByQuestion, catalogs);
             if (selected != null) {
                 selectedByQuestion.put(question.questionKey(), selected);
             }
@@ -291,16 +316,36 @@ public class SurveyFeatureResolver {
     }
 
     /** 이 문항에 답했으면 고른 선택지(첫 코드 기준), 아니면 null. 답이 없으면 카탈로그를 읽지 않는다. */
-    private SurveyOption resolveSelectedOption(String questionKey, Map<String, List<String>> codesByQuestion) {
+    private static boolean hasCodes(Map<String, List<String>> codesByQuestion, String questionKey) {
+        List<String> codes = codesByQuestion.get(questionKey);
+        return codes != null && !codes.isEmpty();
+    }
+
+    private SurveyOption resolveSelectedOption(
+            String questionKey,
+            Map<String, List<String>> codesByQuestion,
+            Map<String, SurveyOptionCatalog> catalogs
+    ) {
         List<String> codes = codesByQuestion.get(questionKey);
         if (codes == null || codes.isEmpty()) {
             return null;
         }
         String selectedCode = codes.get(0);
-        return surveyOptionRepository.findCatalog(questionKey).options().stream()
+        return catalog(catalogs, questionKey).options().stream()
                 .filter(option -> option.code().equals(selectedCode))
                 .filter(Objects::nonNull)
                 .findFirst()
                 .orElse(null);
+    }
+
+    private static SurveyOptionCatalog catalog(
+            Map<String, SurveyOptionCatalog> catalogs,
+            String questionKey
+    ) {
+        SurveyOptionCatalog catalog = catalogs.get(questionKey);
+        if (catalog == null) {
+            throw new IllegalStateException("Survey option catalog was not loaded: " + questionKey);
+        }
+        return catalog;
     }
 }
