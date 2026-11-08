@@ -43,8 +43,11 @@ class GatewayOverloadProtectionTest {
 
     private static HttpServer skinStub;
     private static HttpServer productStub;
+    private static HttpServer recommendationStub;
     private static final CountDownLatch analysisArrived = new CountDownLatch(1);
     private static final CountDownLatch releaseAnalysis = new CountDownLatch(1);
+    private static final CountDownLatch recommendArrived = new CountDownLatch(1);
+    private static final CountDownLatch releaseRecommend = new CountDownLatch(1);
 
     private final HttpClient client = HttpClient.newBuilder().connectTimeout(Duration.ofSeconds(5)).build();
 
@@ -77,20 +80,37 @@ class GatewayOverloadProtectionTest {
             respond(exchange, "{\"late\":true}");
         });
         productStub.start();
+
+        recommendationStub = HttpServer.create(new InetSocketAddress("127.0.0.1", 0), 0);
+        recommendationStub.setExecutor(Executors.newCachedThreadPool());
+        recommendationStub.createContext("/", exchange -> {
+            recommendArrived.countDown();
+            try {
+                releaseRecommend.await(10, TimeUnit.SECONDS); // 워커가 CPU 에 막혀 답을 못 하는 추천을 흉내
+            } catch (InterruptedException e) {
+                Thread.currentThread().interrupt();
+            }
+            respond(exchange, "{\"ok\":true}");
+        });
+        recommendationStub.start();
     }
 
     @AfterAll
     static void stopStubs() {
         releaseAnalysis.countDown();
+        releaseRecommend.countDown();
         skinStub.stop(0);
         productStub.stop(0);
+        recommendationStub.stop(0);
     }
 
     @DynamicPropertySource
     static void properties(DynamicPropertyRegistry registry) {
         registry.add("GATEWAY_SKIN_URI", () -> "http://127.0.0.1:" + skinStub.getAddress().getPort());
         registry.add("GATEWAY_PRODUCT_URI", () -> "http://127.0.0.1:" + productStub.getAddress().getPort());
+        registry.add("GATEWAY_RECOMMENDATION_URI", () -> "http://127.0.0.1:" + recommendationStub.getAddress().getPort());
         registry.add("GATEWAY_CONCURRENCY_SKIN_SYNC", () -> "1");
+        registry.add("GATEWAY_CONCURRENCY_RECOMMENDATION", () -> "1");
         registry.add("spring.http.clients.read-timeout", () -> "500ms");
     }
 
@@ -121,6 +141,38 @@ class GatewayOverloadProtectionTest {
         HttpResponse<String> home = client.send(get("/api/v1/home"), HttpResponse.BodyHandlers.ofString());
         assertThat(home.statusCode()).isNotEqualTo(503);
         assertThat(home.body()).doesNotContain("TOO_BUSY");
+    }
+
+    @Test
+    @DisplayName("★ 추천은 자기 버킷을 쓴다 — 추천 경로 전부가 함께 막히고, 홈은 막히지 않는다")
+    void recommendationRoutesShareTheirOwnBudget() throws Exception {
+        // 상한 1 — 추천 하나가 하류에서 붙잡혀 있는 동안 나머지 추천 경로를 보낸다(2026-10-30 회원 흐름: 추천이 멈추자 기본 버킷이 찼다).
+        // 붙잡는 쪽은 공개 경로여야 한다 — 회원 경로는 상한을 지난 뒤 Security 가 401 로 끊어 하류에 닿지 않는다.
+        // 나머지는 회원 경로도 503 이어야 한다(상한이 Security 앞이다).
+        CompletableFuture<HttpResponse<String>> first =
+                client.sendAsync(post("/api/v1/products/guest-recommend"), HttpResponse.BodyHandlers.ofString());
+        assertThat(recommendArrived.await(5, TimeUnit.SECONDS)).as("첫 추천이 하류에 도착").isTrue();
+
+        for (String path : List.of("/api/v1/products/recommend", "/api/v1/products/guest-recommend/detail",
+                "/api/v1/products/guest-photo-recommend", "/api/v1/products/guest-demo-recommend")) {
+            HttpResponse<String> res = client.send(post(path), HttpResponse.BodyHandlers.ofString());
+            assertThat(res.statusCode()).as(path).isEqualTo(503);
+            assertThat(res.body()).as(path).contains("\"code\":\"TOO_BUSY\"");
+        }
+        for (String path : List.of("/api/v1/products/for-you", "/api/v1/recommendations/reports")) {
+            HttpResponse<String> res = client.send(get(path), HttpResponse.BodyHandlers.ofString());
+            assertThat(res.statusCode()).as(path).isEqualTo(503);
+            assertThat(res.body()).as(path).contains("\"code\":\"TOO_BUSY\"");
+        }
+
+        HttpResponse<String> home = client.send(get("/api/v1/home"), HttpResponse.BodyHandlers.ofString());
+        assertThat(home.body()).as("홈은 기본 버킷 — 추천이 막혀도 상한에 걸리지 않는다").doesNotContain("TOO_BUSY");
+
+        // 붙잡힌 추천은 read-timeout(500ms)에 504 로 끝나고 자리를 돌려준다 — 하류가 안 풀려도 버킷이 영영 막히지 않는다
+        assertThat(first.get(10, TimeUnit.SECONDS).statusCode()).isEqualTo(504);
+        releaseRecommend.countDown();
+        HttpResponse<String> after = client.send(post("/api/v1/products/guest-recommend"), HttpResponse.BodyHandlers.ofString());
+        assertThat(after.statusCode()).isEqualTo(200);
     }
 
     @Test
