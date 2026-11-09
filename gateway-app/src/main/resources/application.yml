@@ -133,8 +133,10 @@ app:
   gateway:
     concurrency:
       enabled: ${GATEWAY_CONCURRENCY_ENABLED:true}
-      # 조회 1000 RPS(포드당 ~500)에서도 동시 처리는 순간 수십 개였다. 300 은 그 몇 배 여유다.
-      default-limit: ${GATEWAY_CONCURRENCY_DEFAULT:300}
+      # 조회 1000 RPS(포드당 ~500)에서도 동시 처리는 순간 수십 개였다(회원 흐름 평소 3~6). 150 은 그 몇 배 여유다.
+      # 300 은 640Mi 포드에 너무 컸다 — 기다리는 요청 하나가 힙 ~0.5Mi 를 잡아 300 이면 +150Mi, 기본 ~385Mi 와 합쳐 limit 근처다.
+      # ⚠️ 느린 하류는 여기 넣지 말고 규칙으로 뗀다. 기본 버킷에 남으면 그 하류가 멈출 때 홈·상품 자리를 먹는다.
+      default-limit: ${GATEWAY_CONCURRENCY_DEFAULT:150}
       rules:
         # 모델을 동기로 최대 45초 기다린다. 모델 서버는 1대 — 몰리면 여기서 끊어야 skin 의 다른 경로가 산다.
         - name: skin-sync-analysis
@@ -147,6 +149,22 @@ app:
         - name: auth
           paths: [/api/v1/auth/login, /api/v1/auth/signup, /api/v1/auth/google, /api/v1/auth/apple]
           limit: ${GATEWAY_CONCURRENCY_AUTH:10}
+        # recommendation-app 으로 가는 경로 전부(위 라우트 recommendation-requests · monolith-recommendations 와 같은 목록).
+        # uvicorn 워커 1개 — 2026-10-30 회원 흐름 부하테스트에서 ~20 세션/s 에 CPU 1코어로 막혀 두 포드가 재시작됐고,
+        # 그동안 추천 요청이 기본 버킷에 포드당 ~250 쌓여 gateway 힙이 76 → 223Mi 가 됐다(홈 p95 3.6s).
+        # 정상일 때 동시 처리 ≈ 2포드 합 ~40/s × ~0.5s ≈ 20 → 포드당 30 은 여유를 둔 값이다. 30 × 0.5Mi ≈ 15Mi.
+        # ⚠️ 추천 라우트에 경로를 더하면 여기도 더한다. 빠지면 그 경로는 기본 버킷으로 간다.
+        # ⚠️ recommendation 워커·포드를 늘리면 이 값도 같이 올린다.
+        - name: recommendation
+          paths:
+            - /api/v1/products/recommend
+            - /api/v1/products/guest-recommend
+            - /api/v1/products/guest-recommend/detail
+            - /api/v1/products/guest-photo-recommend
+            - /api/v1/products/guest-demo-recommend
+            - /api/v1/products/for-you
+            - /api/v1/recommendations/**
+          limit: ${GATEWAY_CONCURRENCY_RECOMMENDATION:30}
 
 # 관리 포트(actuator) — JVM 힙/비힙·GC·스레드·Tomcat 지표를 Prometheus 가 긁어 간다.
 # 🔴 server.port 와 같게 두지 말 것 — 관리 체인의 permitAll 이 전 경로에 걸린다(GatewaySecurityConfig 가 기동을 막는다).
