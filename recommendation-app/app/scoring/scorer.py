@@ -6,11 +6,6 @@ from app.scoring.similarity import (
 )
 
 
-MATCH_WEIGHT = 0.85
-SKIN_TYPE_WEIGHT = 0.15
-RISK_WEIGHT = 1
-
-
 def clamp_score(value: float) -> float:
     return max(0.0, min(1.0, value))
 
@@ -73,11 +68,11 @@ def score_product(
         product=product,
     )
 
-    final_score = clamp_score(
-        match_result["match_score"] * MATCH_WEIGHT
-        + skin_type_score * SKIN_TYPE_WEIGHT
-        - risk_penalty * RISK_WEIGHT
-    )
+    # 최종 점수에는 피부 고민 매칭만 담는다. 피부 타입 적합도와 위험도를 가중합하면
+    # 서로 단위가 다른 값을 임의의 계수로 섞게 되고, 높은 위험도가 좋은 매칭 자체를
+    # 뒤집을 수 있다. 두 값은 RecommendationService 의 명시적인 정렬 우선순위에서
+    # 각각 tie-breaker 로 사용한다.
+    final_score = clamp_score(match_result["match_score"])
 
     if filter_reasons:
         final_score = -9999.0
