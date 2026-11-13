@@ -2,10 +2,60 @@ import unittest
 from types import SimpleNamespace
 from unittest.mock import MagicMock, patch
 
-from app.services.recommendation_service import RecommendationService
+from app.services.recommendation_service import RecommendationService, match_score_bucket
 
 
 class RecommendationServiceTest(unittest.TestCase):
+    @staticmethod
+    def scored(product_id, match_score, risk_penalty=0.0, skin_type_score=0.0):
+        return {
+            "product_id": product_id,
+            "final_score": match_score,
+            "match_score": match_score,
+            "risk_penalty": risk_penalty,
+            "skin_type_score": skin_type_score,
+        }
+
+    @patch("app.services.recommendation_service.score_product")
+    def test_ranks_by_match_bucket_then_low_risk_then_skin_type(self, score_product):
+        product_repository = MagicMock()
+        exclusion_repository = MagicMock()
+        product_repository.find_all.return_value = [
+            {"product_id": "lower-match", "product_name": "a", "category": "Serum"},
+            {"product_id": "higher-risk", "product_name": "b", "category": "Serum"},
+            {"product_id": "lower-skin-type", "product_name": "c", "category": "Serum"},
+            {"product_id": "best-tie", "product_name": "d", "category": "Serum"},
+            {"product_id": "higher-bucket", "product_name": "e", "category": "Serum"},
+        ]
+        exclusion_repository.find_product_ids.return_value = set()
+        scores = {
+            "lower-match": self.scored("lower-match", 0.89, 0.0, 1.0),
+            "higher-risk": self.scored("higher-risk", 0.904, 0.2, 1.0),
+            "lower-skin-type": self.scored("lower-skin-type", 0.901, 0.1, 0.4),
+            "best-tie": self.scored("best-tie", 0.909, 0.1, 0.8),
+            "higher-bucket": self.scored("higher-bucket", 0.91, 0.9, 0.0),
+        }
+        score_product.side_effect = lambda **kwargs: dict(scores[kwargs["product"]["product_id"]])
+        service = RecommendationService(product_repository, exclusion_repository)
+
+        results = service.recommend(
+            user_id=7,
+            skin_report_id=11,
+            skin_type_code="dry",
+            categories=[],
+            limit=10,
+        )
+
+        self.assertEqual(
+            ["higher-bucket", "best-tie", "lower-skin-type", "higher-risk", "lower-match"],
+            [item["product_id"] for item in results],
+        )
+
+    def test_match_score_bucket_uses_one_percentage_point_intervals(self):
+        self.assertEqual(82, match_score_bucket(0.82))
+        self.assertEqual(82, match_score_bucket(0.829999))
+        self.assertEqual(83, match_score_bucket(0.83))
+
     @patch("app.services.recommendation_service.score_product")
     def test_excludes_recent_products_and_stores_only_selected_results(
             self,

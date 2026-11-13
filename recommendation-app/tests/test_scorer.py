@@ -65,6 +65,35 @@ class ScorerTest(unittest.TestCase):
 
         self.assertEqual(10.0, result["dot_product"])
 
+    def test_final_score_is_match_score_without_skin_type_bonus_or_risk_penalty(self):
+        user_features = {
+            "acne_score": 0.0,
+            "blackhead_score": 1.0,
+            "pores_score": 1.0,
+            "sensitivity_score": 0.0,
+        }
+        product = {
+            "product_id": "product-1",
+            "product_name": "Acne serum",
+            "acne": 0.8,
+            "skin_type_dry": 1.0,
+            "comedogenicity_risk": 0.5,
+            "irritancy_risk": 0.25,
+        }
+
+        result = score_product(
+            user_features=user_features,
+            skin_type_code="dry",
+            product=product,
+            filter_reasons=[],
+            match_algorithm=NormalizedDotProductAlgorithm(),
+        )
+
+        self.assertEqual(0.4, result["match_score"])
+        self.assertEqual(result["match_score"], result["final_score"])
+        self.assertEqual(1.0, result["skin_type_score"])
+        self.assertEqual(0.75, result["risk_penalty"])
+
 
 if __name__ == "__main__":
     unittest.main()

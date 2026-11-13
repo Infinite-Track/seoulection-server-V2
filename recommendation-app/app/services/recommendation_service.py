@@ -40,6 +40,15 @@ PRODUCT_CLASSIFICATION_ORDER = (
     "moisturizers",
 )
 
+# 개인화 적합도 1%p 이내는 실질적으로 비슷한 후보로 보고, 그 안에서는 더 안전한
+# 상품을 우선한다. 0~1 점수에 100을 곱한 정수부가 같은 상품이 같은 구간이다.
+MATCH_SCORE_BUCKETS_PER_UNIT = 100
+
+
+def match_score_bucket(score: float) -> int:
+    # 부동소수점 표현 때문에 0.82 * 100 이 81.999...가 되는 경계를 보정한다.
+    return int((float(score) + 1e-12) * MATCH_SCORE_BUCKETS_PER_UNIT)
+
 
 def normalize_category(category: str | None) -> str:
     return (category or "all").strip().lower().replace(" ", "_")
@@ -164,9 +173,18 @@ class RecommendationService:
 
             scored_products.append(scored)
 
+        # 서로 의미와 단위가 다른 값을 가중합하지 않고 우선순위가 드러나는 사전식 정렬을 쓴다.
+        # 1) 피부 고민 매칭의 1%p 구간이 높은 상품, 2) 같은 구간이면 위험도가 낮은 상품,
+        # 3) 그래도 같으면 피부 타입 적합도가 높은 상품 순이다. 원점수와 상품 id 는 모든 조건이
+        # 같은 경우 결과 순서를 안정적으로 유지하는 마지막 tie-breaker 다.
         scored_products.sort(
-            key=lambda item: item["final_score"],
-            reverse=True,
+            key=lambda item: (
+                -match_score_bucket(item["final_score"]),
+                item.get("risk_penalty", 0.0),
+                -item.get("skin_type_score", 0.0),
+                -item["final_score"],
+                str(item.get("product_id") or ""),
+            ),
         )
 
         # limit은 항상 이 요청 전체(카테고리 하나든 all이든)의 총 개수다. all 요청은
