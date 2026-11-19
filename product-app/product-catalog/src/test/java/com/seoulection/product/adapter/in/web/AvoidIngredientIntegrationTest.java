@@ -109,6 +109,25 @@ class AvoidIngredientIntegrationTest {
     }
 
     @Test
+    @DisplayName("★ 기피 성분 필터를 켠 채 한 개씩 페이지를 넘겨도 빠지거나 겹치는 상품이 없다 — 세 정렬 모두")
+    void list_avoidGroups_paginatesWithCursorAcrossSorts() throws Exception {
+        for (String sort : new String[]{null, "price_asc", "price_desc"}) {
+            assertThat(pagedNames(sort, "avoidGroups", "SILICONE", "avoidGroups", "DRYING_ALCOHOL"))
+                    .as("sort=%s", sort)
+                    .containsExactlyInAnyOrder("fatty", "plain")
+                    .doesNotHaveDuplicates();
+        }
+    }
+
+    @Test
+    @DisplayName("기피와 포함을 함께 걸면 둘 다 만족하는 상품만 — 켜진 조건만 SQL 에 들어가도 조합이 같다")
+    void list_avoidAndInclude_combined() throws Exception {
+        assertThat(listedNames(get("/api/v1/products")
+                .param("avoidGroups", "SILICONE").param("includeIngredients", "niacinamide")))
+                .containsExactlyInAnyOrder("alcohol", "plain");
+    }
+
+    @Test
     @DisplayName("화면에서 온 모르는 그룹 코드는 조용히 무시하지 않고 400 으로 거부한다")
     void list_unknownGroup_is400() throws Exception {
         mockMvc.perform(get("/api/v1/products").param("avoidGroups", "NOT_A_GROUP"))
@@ -195,6 +214,28 @@ class AvoidIngredientIntegrationTest {
     }
 
     // ── helpers ──────────────────────────────────────────────────────────────
+
+    /** size=1 로 next_cursor 를 따라가며 끝까지 모은다. params 는 이름·값 쌍이다. */
+    private List<String> pagedNames(String sort, String... params) throws Exception {
+        List<String> names = new java.util.ArrayList<>();
+        String cursor = null;
+        for (int page = 0; page < 20; page++) {
+            MockHttpServletRequestBuilder request = get("/api/v1/products").param("brand", brand).param("size", "1");
+            for (int i = 0; i < params.length; i += 2) {
+                request.param(params[i], params[i + 1]);
+            }
+            if (sort != null) request.param("sort", sort);
+            if (cursor != null) request.param("cursor", cursor);
+            String body = mockMvc.perform(request).andExpect(status().isOk())
+                    .andReturn().getResponse().getContentAsString();
+            names.addAll(JsonPath.read(body, "$.items[*].product_name"));
+            if (!Boolean.TRUE.equals(JsonPath.read(body, "$.has_next"))) {
+                return names;
+            }
+            cursor = JsonPath.read(body, "$.next_cursor");
+        }
+        throw new AssertionError("pagination did not end: " + names);
+    }
 
     private List<String> listedNames(MockHttpServletRequestBuilder request) throws Exception {
         String body = mockMvc.perform(request.param("brand", brand).param("size", "50"))
