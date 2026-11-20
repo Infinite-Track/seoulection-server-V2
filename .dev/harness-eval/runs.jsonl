@@ -1,0 +1,5 @@
+{"arm":"pre-change","pass":8,"fail":3,"tests":25,"task":"T019+T020","model":"-","ts":"2026-07-10T07:24:24Z","note":"채점기 검증용 기준점"}
+{"arm":"baseline","pass":11,"fail":0,"tests":36,"task":"T019+T020","model":"opus","ts":"2026-07-10T07:28:14Z"}
+{"arm":"harness","pass":11,"fail":0,"tests":35,"task":"T019+T020","model":"opus","ts":"2026-07-10T07:30:01Z"}
+{"arm":"solo","pass":2,"fail":2,"false_findings":1,"tests":27,"task":"T001+T007+T008","model":"opus","tokens":54603,"duration_s":210,"ts":"2026-07-10T08:05:00Z","note":"NonNull 제거 주장은 거짓(spring-core-7.0.8.jar에 NonNull.class 존재). [P]결함·500버그 미발견"}
+{"arm":"harness-pipeline","pass":4,"fail":0,"false_findings":0,"tests":27,"task":"T001+T007+T008","model":"opus","tokens":173128,"duration_s":627,"ts":"2026-07-10T08:05:00Z","note":"4개 에이전트 합산. [P]결함·500버그 발견"}
